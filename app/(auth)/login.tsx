@@ -14,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AlertCircle, CheckCircle2, Info, KeyRound, Mail, User } from 'lucide-react-native';
 
 import { useAuth } from '@/store';
-import { Card } from '@/ui';
+import { Card, COLORS, RADIUS } from '@/ui';
 
 export default function LoginScreen() {
   const { sendMagicLink, continueAsGuest, isSupabaseConfigured } = useAuth();
@@ -54,9 +54,9 @@ export default function LoginScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-slate-950">
+    <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.bg }}>
       <KeyboardAvoidingView
-        className="flex-1"
+        style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ScrollView
@@ -64,29 +64,68 @@ export default function LoginScreen() {
           keyboardShouldPersistTaps="handled"
         >
           {/* Branded Header */}
-          <View className="items-center mb-8">
+          <View style={{ alignItems: 'center', marginBottom: 28 }}>
             <Image
               source={require('../../assets/images/logo.png')}
-              style={{ width: 72, height: 72, marginBottom: 16 }}
+              style={{ width: 68, height: 68, marginBottom: 14, borderRadius: 16 }}
               accessibilityLabel="Logo Iriscore"
             />
-            <Text className="text-3xl font-bold text-slate-50 tracking-tight">
+            <Text
+              style={{
+                fontSize: 28,
+                fontWeight: '800',
+                color: COLORS.text,
+                letterSpacing: -0.5,
+              }}
+            >
               Iriscore
             </Text>
-            <Text className="text-sm font-medium text-slate-400 mt-1.5 text-center">
+            <Text
+              style={{
+                fontSize: 13,
+                fontWeight: '500',
+                color: COLORS.textMuted,
+                marginTop: 4,
+                textAlign: 'center',
+              }}
+            >
               Football · Cyclisme · Échecs — 100 % Natif
             </Text>
           </View>
 
           {/* Info Banner when Supabase is not configured */}
           {!isSupabaseConfigured && (
-            <View className="flex-row items-start bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 mb-5">
-              <Info size={18} color="#FBBF24" style={{ marginTop: 2, marginRight: 10 }} />
-              <View className="flex-1">
-                <Text className="text-sm font-semibold text-amber-300 mb-1">
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'flex-start',
+                backgroundColor: COLORS.warnSoft,
+                borderWidth: 1,
+                borderColor: 'rgba(245, 158, 11, 0.35)',
+                borderRadius: RADIUS.tile,
+                padding: 12,
+                marginBottom: 16,
+              }}
+            >
+              <Info size={16} color={COLORS.warnText} style={{ marginTop: 2, marginRight: 10 }} />
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={{
+                    fontSize: 13,
+                    fontWeight: '700',
+                    color: COLORS.warnText,
+                    marginBottom: 3,
+                  }}
+                >
                   Configuration Supabase manquante
                 </Text>
-                <Text className="text-xs text-amber-200/80 leading-relaxed">
+                <Text
+                  style={{
+                    fontSize: 12,
+                    color: COLORS.textSecondary,
+                    lineHeight: 17,
+                  }}
+                >
                   Le fichier .env n’est pas encore configuré (EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_ANON_KEY). Tu peux tout de même explorer l’application en mode aperçu.
                 </Text>
               </View>
@@ -94,76 +133,184 @@ export default function LoginScreen() {
           )}
 
           {/* Login Form Card */}
-          <Card className="mb-5">
-            <Text className="text-lg font-semibold text-slate-100 mb-1">
+          <Card style={{ marginBottom: 14 }}>
+            <Text
+              style={{
+                fontSize: 16,
+                fontWeight: '700',
+                color: COLORS.text,
+                marginBottom: 3,
+              }}
+            >
               Connexion par lien magique
             </Text>
-            <Text className="text-xs text-slate-400 mb-5">
+            <Text
+              style={{
+                fontSize: 12,
+                color: COLORS.textMuted,
+                marginBottom: 18,
+                lineHeight: 17,
+              }}
+            >
               Synchronise tes favoris, règles d’alertes et préférences Sans Spoiler.
             </Text>
 
             {/* Invite Code */}
-            <View className="mb-4">
-              <Text className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            <View style={{ marginBottom: 14 }}>
+              <Text
+                style={{
+                  fontSize: 11,
+                  fontWeight: '700',
+                  textTransform: 'uppercase',
+                  letterSpacing: 0.6,
+                  color: COLORS.textMuted,
+                  marginBottom: 6,
+                }}
+              >
                 Code d'invitation (optionnel si déjà inscrit)
               </Text>
-              <View className="flex-row items-center bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5">
-                <KeyRound size={18} color="#64748B" style={{ marginRight: 10 }} />
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  backgroundColor: COLORS.surfaceInset,
+                  borderWidth: 1,
+                  borderColor: COLORS.border,
+                  borderRadius: RADIUS.md,
+                  paddingHorizontal: 12,
+                  minHeight: 44,
+                }}
+              >
+                <KeyRound size={16} color={COLORS.placeholder} style={{ marginRight: 10 }} />
                 <TextInput
                   value={inviteCode}
                   onChangeText={(text) => setInviteCode(text.toUpperCase())}
                   placeholder="EX: AMIS2026"
-                  placeholderTextColor="#475569"
+                  placeholderTextColor={COLORS.placeholder}
                   autoCapitalize="characters"
                   autoCorrect={false}
-                  className="flex-1 text-slate-100 text-sm font-medium"
+                  style={{
+                    flex: 1,
+                    color: COLORS.text,
+                    fontSize: 14,
+                    fontWeight: '600',
+                    paddingVertical: 10,
+                  }}
                 />
               </View>
             </View>
 
             {/* Display Name */}
-            <View className="mb-4">
-              <Text className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            <View style={{ marginBottom: 14 }}>
+              <Text
+                style={{
+                  fontSize: 11,
+                  fontWeight: '700',
+                  textTransform: 'uppercase',
+                  letterSpacing: 0.6,
+                  color: COLORS.textMuted,
+                  marginBottom: 6,
+                }}
+              >
                 Prénom / Pseudo (optionnel)
               </Text>
-              <View className="flex-row items-center bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5">
-                <User size={18} color="#64748B" style={{ marginRight: 10 }} />
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  backgroundColor: COLORS.surfaceInset,
+                  borderWidth: 1,
+                  borderColor: COLORS.border,
+                  borderRadius: RADIUS.md,
+                  paddingHorizontal: 12,
+                  minHeight: 44,
+                }}
+              >
+                <User size={16} color={COLORS.placeholder} style={{ marginRight: 10 }} />
                 <TextInput
                   value={displayName}
                   onChangeText={setDisplayName}
                   placeholder="Ton prénom ou pseudo"
-                  placeholderTextColor="#475569"
+                  placeholderTextColor={COLORS.placeholder}
                   autoCapitalize="words"
-                  className="flex-1 text-slate-100 text-sm"
+                  style={{
+                    flex: 1,
+                    color: COLORS.text,
+                    fontSize: 14,
+                    paddingVertical: 10,
+                  }}
                 />
               </View>
             </View>
 
             {/* Email */}
-            <View className="mb-5">
-              <Text className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            <View style={{ marginBottom: 18 }}>
+              <Text
+                style={{
+                  fontSize: 11,
+                  fontWeight: '700',
+                  textTransform: 'uppercase',
+                  letterSpacing: 0.6,
+                  color: COLORS.textMuted,
+                  marginBottom: 6,
+                }}
+              >
                 Adresse e-mail *
               </Text>
-              <View className="flex-row items-center bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5">
-                <Mail size={18} color="#64748B" style={{ marginRight: 10 }} />
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  backgroundColor: COLORS.surfaceInset,
+                  borderWidth: 1,
+                  borderColor: COLORS.border,
+                  borderRadius: RADIUS.md,
+                  paddingHorizontal: 12,
+                  minHeight: 44,
+                }}
+              >
+                <Mail size={16} color={COLORS.placeholder} style={{ marginRight: 10 }} />
                 <TextInput
                   value={email}
                   onChangeText={setEmail}
                   placeholder="prenom@exemple.fr"
-                  placeholderTextColor="#475569"
+                  placeholderTextColor={COLORS.placeholder}
                   keyboardType="email-address"
                   autoCapitalize="none"
                   autoCorrect={false}
-                  className="flex-1 text-slate-100 text-sm"
+                  style={{
+                    flex: 1,
+                    color: COLORS.text,
+                    fontSize: 14,
+                    paddingVertical: 10,
+                  }}
                 />
               </View>
             </View>
 
             {/* Error Banner */}
             {errorMsg && (
-              <View className="flex-row items-center bg-red-500/10 border border-red-500/30 rounded-xl p-3 mb-4">
-                <AlertCircle size={16} color="#F87171" style={{ marginRight: 8 }} />
-                <Text className="flex-1 text-xs font-medium text-red-300">
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  backgroundColor: COLORS.lossSoft,
+                  borderWidth: 1,
+                  borderColor: COLORS.liveBorder,
+                  borderRadius: RADIUS.md,
+                  padding: 10,
+                  marginBottom: 14,
+                }}
+              >
+                <AlertCircle size={15} color={COLORS.lossText} style={{ marginRight: 8 }} />
+                <Text
+                  style={{
+                    flex: 1,
+                    fontSize: 12,
+                    fontWeight: '600',
+                    color: COLORS.liveText,
+                  }}
+                >
                   {errorMsg}
                 </Text>
               </View>
@@ -171,9 +318,27 @@ export default function LoginScreen() {
 
             {/* Success Banner */}
             {successMsg && (
-              <View className="flex-row items-center bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-3 mb-4">
-                <CheckCircle2 size={16} color="#34D399" style={{ marginRight: 8 }} />
-                <Text className="flex-1 text-xs font-medium text-emerald-300">
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  backgroundColor: COLORS.winSoft,
+                  borderWidth: 1,
+                  borderColor: 'rgba(16, 185, 129, 0.38)',
+                  borderRadius: RADIUS.md,
+                  padding: 10,
+                  marginBottom: 14,
+                }}
+              >
+                <CheckCircle2 size={15} color={COLORS.winText} style={{ marginRight: 8 }} />
+                <Text
+                  style={{
+                    flex: 1,
+                    fontSize: 12,
+                    fontWeight: '600',
+                    color: COLORS.winText,
+                  }}
+                >
                   {successMsg}
                 </Text>
               </View>
@@ -183,21 +348,47 @@ export default function LoginScreen() {
             <Pressable
               onPress={handleSendMagicLink}
               disabled={isSubmitting || !isSupabaseConfigured}
-              style={({ pressed }) => [
-                pressed ? { opacity: 0.85 } : undefined,
-                isSubmitting || !isSupabaseConfigured ? { opacity: 0.5 } : undefined,
-              ]}
-              className="bg-blue-600 rounded-xl py-3.5 items-center justify-center flex-row"
+              style={({ pressed }) => ({
+                backgroundColor: COLORS.primary,
+                borderRadius: RADIUS.md,
+                minHeight: 46,
+                paddingVertical: 12,
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexDirection: 'row',
+                opacity:
+                  isSubmitting || !isSupabaseConfigured
+                    ? 0.45
+                    : pressed
+                      ? 0.85
+                      : 1,
+              })}
             >
               {isSubmitting ? (
                 <>
-                  <ActivityIndicator size="small" color="#FFFFFF" style={{ marginRight: 8 }} />
-                  <Text className="text-sm font-semibold text-white">
+                  <ActivityIndicator
+                    size="small"
+                    color={COLORS.onBright}
+                    style={{ marginRight: 8 }}
+                  />
+                  <Text
+                    style={{
+                      fontSize: 14,
+                      fontWeight: '700',
+                      color: COLORS.onBright,
+                    }}
+                  >
                     Envoi en cours...
                   </Text>
                 </>
               ) : (
-                <Text className="text-sm font-semibold text-white">
+                <Text
+                  style={{
+                    fontSize: 14,
+                    fontWeight: '700',
+                    color: COLORS.onBright,
+                  }}
+                >
                   Recevoir un lien magique
                 </Text>
               )}
@@ -207,10 +398,24 @@ export default function LoginScreen() {
           {/* Guest Mode Secondary Button */}
           <Pressable
             onPress={continueAsGuest}
-            style={({ pressed }) => [pressed ? { opacity: 0.8 } : undefined]}
-            className="bg-slate-900 border border-slate-800 rounded-xl py-3.5 items-center justify-center"
+            style={({ pressed }) => ({
+              backgroundColor: pressed ? COLORS.surfaceHover : COLORS.surface,
+              borderWidth: 1,
+              borderColor: COLORS.border,
+              borderRadius: RADIUS.md,
+              minHeight: 46,
+              paddingVertical: 12,
+              alignItems: 'center',
+              justifyContent: 'center',
+            })}
           >
-            <Text className="text-sm font-medium text-slate-300">
+            <Text
+              style={{
+                fontSize: 13.5,
+                fontWeight: '600',
+                color: COLORS.textSecondary,
+              }}
+            >
               Continuer en mode aperçu (sans compte)
             </Text>
           </Pressable>

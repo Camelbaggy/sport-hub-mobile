@@ -11,7 +11,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowLeft,
   ArrowRight,
   ArrowUpDown,
   Award,
@@ -47,10 +46,39 @@ import type {
   MatchTeam,
 } from '@/portals/football/types';
 import { usePreferences } from '@/store';
-import { Badge, EmptyState } from '@/ui';
+import {
+  Badge,
+  Card,
+  COLORS,
+  EmptyState,
+  FilterChips,
+  RADIUS,
+  ScreenHeader,
+  SectionHeader,
+  TabsBar,
+  TABULAR_NUMS,
+} from '@/ui';
 
 type MatchTab = 'resume' | 'stats' | 'compos';
 type StatsPeriod = 'all' | '1st' | '2nd';
+
+function getCompetitionAccent(code?: string): string {
+  const norm = (code ?? '').toLowerCase().trim();
+  const map: Record<string, string> = {
+    ucl: '#38BDF8',
+    uel: '#FB923C',
+    uecl: '#34D399',
+    fl1: '#FACC15',
+    epl: '#C084FC',
+    laliga: '#F87171',
+    seriea: '#22D3EE',
+    bundesliga: '#A3E635',
+    cdm: '#F472B6',
+    euro: '#818CF8',
+    ldn: '#2DD4BF',
+  };
+  return map[norm] ?? COLORS.primary;
+}
 
 function paramStr(val: string | string[] | undefined): string | undefined {
   if (Array.isArray(val)) return val[0];
@@ -94,17 +122,16 @@ function formatStatValue(val: number, key: string): string {
   return Number.isInteger(val) ? String(val) : val.toFixed(1);
 }
 
-function getRatingColors(rating: number): { bg: string; text: string; border: string } {
-  if (rating >= 8.0) {
-    return { bg: 'bg-emerald-500/20', text: 'text-emerald-300', border: 'border-emerald-500/40' };
-  }
-  if (rating >= 7.0) {
-    return { bg: 'bg-sky-500/20', text: 'text-sky-300', border: 'border-sky-500/40' };
-  }
-  if (rating >= 6.0) {
-    return { bg: 'bg-amber-500/20', text: 'text-amber-300', border: 'border-amber-500/40' };
-  }
-  return { bg: 'bg-rose-500/20', text: 'text-rose-300', border: 'border-rose-500/40' };
+/**
+ * Compact rating pill colors matching coupes-europe:
+ * sky #38BDF8 / green #22C55E / yellow #EAB308 / orange #F97316 / red #EF4444 with dark #0B0F17 text.
+ */
+function getRatingPillBg(rating: number): string {
+  if (rating >= 8.5) return '#38BDF8';
+  if (rating >= 7.5) return '#22C55E';
+  if (rating >= 6.5) return '#EAB308';
+  if (rating >= 5.5) return '#F97316';
+  return '#EF4444';
 }
 
 function formatPlayerStatLabel(key: string): string {
@@ -173,8 +200,22 @@ function resolveStatusBadge(match: FootballMatch): {
   variant: 'live' | 'upcoming' | 'finished' | 'neutral';
 } {
   const statusUpper = (match.status || '').toUpperCase();
-  if (match.finished || statusUpper === 'FT' || statusUpper === 'FINISHED' || statusUpper === 'AET' || statusUpper === 'PEN') {
-    return { label: statusUpper === 'AET' ? 'Terminé (a.p.)' : statusUpper === 'PEN' ? 'Terminé (t.a.b.)' : 'Terminé', variant: 'finished' };
+  if (
+    match.finished ||
+    statusUpper === 'FT' ||
+    statusUpper === 'FINISHED' ||
+    statusUpper === 'AET' ||
+    statusUpper === 'PEN'
+  ) {
+    return {
+      label:
+        statusUpper === 'AET'
+          ? 'Terminé (a.p.)'
+          : statusUpper === 'PEN'
+            ? 'Terminé (t.a.b.)'
+            : 'Terminé',
+      variant: 'finished',
+    };
   }
   if (
     statusUpper.includes('LIVE') ||
@@ -243,6 +284,7 @@ export default function FootballMatchScreen() {
 
   const ctx = matchQuery.data;
   const match = ctx?.match;
+  const compAccent = getCompetitionAccent(ctx?.competitionCode ?? comp ?? league);
 
   const clubsColorMap = useMemo(() => {
     const map = new Map<string, { principale?: string; secondaire?: string | null }>();
@@ -347,14 +389,21 @@ export default function FootballMatchScreen() {
     router.push(`/football/player/${encodeURIComponent(playerId)}${qs}`);
   };
 
-  const headerSubtitle = useMemo(() => {
-    if (!ctx || !match) return '';
-    const round = match.tour_court || match.matchday_short || match.matchday || match.stage || match.round?.name;
-    return [ctx.competitionName, round].filter(Boolean).join(' · ');
-  }, [ctx, match]);
+  const roundSubtitle = useMemo(() => {
+    if (!match) return undefined;
+    return (
+      match.tour_court ||
+      match.matchday_short ||
+      match.matchday ||
+      match.stage ||
+      match.round?.name ||
+      undefined
+    );
+  }, [match]);
 
   const statusBadge = match ? resolveStatusBadge(match) : null;
-  const hasScore = match != null && match.home_team.score !== null && match.away_team.score !== null;
+  const hasScore =
+    match != null && match.home_team.score !== null && match.away_team.score !== null;
 
   const periodStats: MatchStat[] = useMemo(() => {
     if (!match?.stats) return [];
@@ -377,42 +426,104 @@ export default function FootballMatchScreen() {
     const t = type.toLowerCase();
     if (t === 'goal') {
       return (
-        <View className="w-6 h-6 rounded-full bg-emerald-500/20 border border-emerald-500/40 items-center justify-center">
-          <Text className="text-xs">⚽</Text>
+        <View
+          style={{
+            width: 24,
+            height: 24,
+            borderRadius: 12,
+            backgroundColor: COLORS.winSoft,
+            borderWidth: 1,
+            borderColor: 'rgba(16, 185, 129, 0.4)',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Text style={{ fontSize: 11 }}>⚽</Text>
         </View>
       );
     }
     if (t === 'yellow_card') {
       return (
-        <View className="w-6 h-6 rounded-full bg-slate-800 items-center justify-center">
-          <View className="w-2.5 h-3.5 rounded-[2px] bg-amber-400" />
+        <View
+          style={{
+            width: 24,
+            height: 24,
+            borderRadius: 12,
+            backgroundColor: COLORS.surfaceElevated,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <View style={{ width: 9, height: 13, borderRadius: 2, backgroundColor: '#FACC15' }} />
         </View>
       );
     }
     if (t === 'red_card') {
       return (
-        <View className="w-6 h-6 rounded-full bg-slate-800 items-center justify-center">
-          <View className="w-2.5 h-3.5 rounded-[2px] bg-rose-500" />
+        <View
+          style={{
+            width: 24,
+            height: 24,
+            borderRadius: 12,
+            backgroundColor: COLORS.surfaceElevated,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <View style={{ width: 9, height: 13, borderRadius: 2, backgroundColor: COLORS.loss }} />
         </View>
       );
     }
     if (t === 'sub') {
       return (
-        <View className="w-6 h-6 rounded-full bg-sky-500/15 border border-sky-500/30 items-center justify-center">
-          <ArrowUpDown size={12} color="#38BDF8" />
+        <View
+          style={{
+            width: 24,
+            height: 24,
+            borderRadius: 12,
+            backgroundColor: COLORS.primarySoft,
+            borderWidth: 1,
+            borderColor: 'rgba(56, 189, 248, 0.35)',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <ArrowUpDown size={12} color={COLORS.primary} />
         </View>
       );
     }
     if (t === 'var') {
       return (
-        <View className="w-6 h-6 rounded-full bg-purple-500/15 border border-purple-500/30 items-center justify-center">
+        <View
+          style={{
+            width: 24,
+            height: 24,
+            borderRadius: 12,
+            backgroundColor: 'rgba(192, 132, 252, 0.16)',
+            borderWidth: 1,
+            borderColor: 'rgba(192, 132, 252, 0.35)',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
           <Monitor size={12} color="#C084FC" />
         </View>
       );
     }
     return (
-      <View className="w-6 h-6 rounded-full bg-slate-800 items-center justify-center">
-        <View className="w-2 h-2 rounded-full bg-slate-400" />
+      <View
+        style={{
+          width: 24,
+          height: 24,
+          borderRadius: 12,
+          backgroundColor: COLORS.surfaceElevated,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <View
+          style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.textMuted }}
+        />
       </View>
     );
   };
@@ -431,46 +542,102 @@ export default function FootballMatchScreen() {
       : [];
 
     return (
-      <View className="mt-2 bg-slate-950/90 border border-slate-800 rounded-xl p-3">
+      <View
+        style={{
+          marginTop: 8,
+          backgroundColor: COLORS.surfaceInset,
+          borderWidth: 1,
+          borderColor: COLORS.border,
+          borderRadius: RADIUS.tile,
+          padding: 11,
+        }}
+      >
         {detail ? (
           <>
-            <View className="flex-row flex-wrap items-center gap-2 mb-2.5">
+            <View
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: 8,
+                marginBottom: 10,
+              }}
+            >
               {detail.pos_fr || detail.pos ? (
-                <View className="bg-slate-800 px-2 py-0.5 rounded-md">
-                  <Text className="text-xs text-slate-300 font-medium">
+                <View
+                  style={{
+                    backgroundColor: COLORS.surfaceElevated,
+                    paddingHorizontal: 8,
+                    paddingVertical: 2,
+                    borderRadius: 6,
+                  }}
+                >
+                  <Text style={{ fontSize: 11.5, color: COLORS.textSecondary, fontWeight: '600' }}>
                     {detail.pos_fr || detail.pos}
                   </Text>
                 </View>
               ) : null}
               {detail.flag ? (
-                <Text className="text-xs text-slate-300">
+                <Text style={{ fontSize: 12, color: COLORS.textSecondary }}>
                   {flagCodeToEmoji(detail.flag)} {detail.nationality}
                 </Text>
               ) : null}
               {detail.age > 0 ? (
-                <Text className="text-xs text-slate-400">{detail.age} ans</Text>
+                <Text style={[TABULAR_NUMS, { fontSize: 12, color: COLORS.textMuted }]}>
+                  {detail.age} ans
+                </Text>
               ) : null}
-              <Text className="text-xs text-emerald-400 font-medium">
+              <Text
+                style={[
+                  TABULAR_NUMS,
+                  { fontSize: 12, color: COLORS.primary, fontWeight: '700' },
+                ]}
+              >
                 {detail.minutes}&apos; jouées
               </Text>
             </View>
 
             {Array.isArray(detail.factors) && detail.factors.length > 0 && (
-              <View className="mb-2.5">
-                <Text className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold mb-1.5">
+              <View style={{ marginBottom: 10 }}>
+                <Text
+                  style={{
+                    fontSize: 10.5,
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.6,
+                    color: COLORS.textMuted,
+                    fontWeight: '700',
+                    marginBottom: 6,
+                  }}
+                >
                   Facteurs de note
                 </Text>
-                <View className="flex-row flex-wrap gap-1.5">
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                   {detail.factors.map((f, idx) => (
                     <View
                       key={`${f.label}-${idx}`}
-                      className="flex-row items-center bg-slate-900 border border-slate-800 rounded-lg px-2 py-1"
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        backgroundColor: COLORS.surface,
+                        borderWidth: 1,
+                        borderColor: COLORS.border,
+                        borderRadius: RADIUS.sm,
+                        paddingHorizontal: 8,
+                        paddingVertical: 4,
+                      }}
                     >
-                      <Text className="text-xs text-slate-300 mr-1.5">{f.label}</Text>
+                      <Text style={{ fontSize: 11.5, color: COLORS.textSecondary, marginRight: 6 }}>
+                        {f.label}
+                      </Text>
                       <Text
-                        className={`text-xs font-bold ${
-                          f.value >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                        }`}
+                        style={[
+                          TABULAR_NUMS,
+                          {
+                            fontSize: 11.5,
+                            fontWeight: '800',
+                            color: f.value >= 0 ? COLORS.winText : COLORS.lossText,
+                          },
+                        ]}
                       >
                         {f.value >= 0 ? `+${f.value.toFixed(1)}` : f.value.toFixed(1)}
                       </Text>
@@ -481,20 +648,42 @@ export default function FootballMatchScreen() {
             )}
 
             {statEntries.length > 0 && (
-              <View className="mb-3">
-                <Text className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold mb-1.5">
+              <View style={{ marginBottom: 10 }}>
+                <Text
+                  style={{
+                    fontSize: 10.5,
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.6,
+                    color: COLORS.textMuted,
+                    fontWeight: '700',
+                    marginBottom: 6,
+                  }}
+                >
                   Statistiques du match
                 </Text>
-                <View className="flex-row flex-wrap gap-2">
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                   {statEntries.map(([k, v]) => (
                     <View
                       key={k}
-                      className="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 min-w-[82px]"
+                      style={{
+                        backgroundColor: COLORS.surface,
+                        borderWidth: 1,
+                        borderColor: COLORS.border,
+                        borderRadius: RADIUS.sm,
+                        paddingHorizontal: 9,
+                        paddingVertical: 6,
+                        minWidth: 80,
+                      }}
                     >
-                      <Text className="text-[10px] text-slate-400" numberOfLines={1}>
+                      <Text style={{ fontSize: 10, color: COLORS.textMuted }} numberOfLines={1}>
                         {formatPlayerStatLabel(k)}
                       </Text>
-                      <Text className="text-sm font-bold text-slate-100">
+                      <Text
+                        style={[
+                          TABULAR_NUMS,
+                          { fontSize: 13.5, fontWeight: '800', color: COLORS.text, marginTop: 1 },
+                        ]}
+                      >
                         {Number.isInteger(v) ? v : v.toFixed(2)}
                       </Text>
                     </View>
@@ -504,7 +693,7 @@ export default function FootballMatchScreen() {
             )}
           </>
         ) : (
-          <Text className="text-xs text-slate-400 mb-2.5">
+          <Text style={{ fontSize: 12, color: COLORS.textMuted, marginBottom: 10 }}>
             Statistiques détaillées non disponibles pour ce match.
           </Text>
         )}
@@ -519,13 +708,22 @@ export default function FootballMatchScreen() {
               teamName,
             )
           }
-          style={({ pressed }) => (pressed ? { opacity: 0.8 } : undefined)}
-          className="flex-row items-center justify-center bg-emerald-500/15 border border-emerald-500/35 rounded-lg py-2 px-3"
+          style={({ pressed }) => ({
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: pressed ? COLORS.surfaceElevated : COLORS.primarySoft,
+            borderWidth: 1,
+            borderColor: 'rgba(56, 189, 248, 0.35)',
+            borderRadius: RADIUS.sm,
+            paddingVertical: 8,
+            paddingHorizontal: 12,
+          })}
         >
-          <Text className="text-xs font-semibold text-emerald-300 mr-1.5">
+          <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.primary, marginRight: 6 }}>
             Voir la fiche joueur
           </Text>
-          <ArrowRight size={14} color="#6EE7B7" />
+          <ArrowRight size={14} color={COLORS.primary} />
         </Pressable>
       </View>
     );
@@ -535,69 +733,146 @@ export default function FootballMatchScreen() {
     item: LineupStarter | LineupSub,
     isStarter: boolean,
     teamName: string,
+    isLast: boolean,
   ) => {
     const isExpanded = expandedPlayerId === item.id;
     const starter = isStarter ? (item as LineupStarter) : null;
     const sub = !isStarter ? (item as LineupSub) : null;
-    const ratingStyle = item.rating !== null ? getRatingColors(item.rating) : null;
 
     return (
       <View
         key={`${isStarter ? 's' : 'b'}-${item.id}-${item.number}`}
-        className="border-b border-slate-800/70 py-2.5"
+        style={{
+          borderBottomWidth: isLast ? 0 : 1,
+          borderBottomColor: COLORS.borderSubtle,
+          paddingVertical: 9,
+        }}
       >
         <Pressable
           onPress={() => setExpandedPlayerId(isExpanded ? null : item.id)}
-          style={({ pressed }) => (pressed ? { opacity: 0.75 } : undefined)}
-          className="flex-row items-center justify-between"
+          style={({ pressed }) => ({
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            opacity: pressed ? 0.75 : 1,
+          })}
         >
-          <View className="flex-row items-center flex-1 pr-2">
-            <View className="w-7 h-7 rounded-lg bg-slate-800 border border-slate-700/70 items-center justify-center mr-2.5">
-              <Text className="text-xs font-bold text-slate-200">{item.number || '—'}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, paddingRight: 8 }}>
+            <View
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: RADIUS.sm,
+                backgroundColor: COLORS.surfaceElevated,
+                borderWidth: 1,
+                borderColor: COLORS.border,
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginRight: 10,
+              }}
+            >
+              <Text
+                style={[TABULAR_NUMS, { fontSize: 12, fontWeight: '700', color: COLORS.text }]}
+              >
+                {item.number || '—'}
+              </Text>
             </View>
-            <View className="flex-1">
-              <View className="flex-row items-center flex-wrap gap-1.5">
-                <Text className="text-sm font-semibold text-slate-100" numberOfLines={1}>
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 5 }}>
+                <Text
+                  style={{ fontSize: 13.5, fontWeight: '700', color: COLORS.text }}
+                  numberOfLines={1}
+                >
                   {item.name}
                 </Text>
                 {starter?.captain && (
-                  <View className="bg-amber-500/20 border border-amber-500/40 px-1.5 py-0.5 rounded">
-                    <Text className="text-[10px] font-bold text-amber-300">C</Text>
+                  <View
+                    style={{
+                      backgroundColor: COLORS.warnSoft,
+                      borderWidth: 1,
+                      borderColor: 'rgba(245, 158, 11, 0.4)',
+                      paddingHorizontal: 5,
+                      paddingVertical: 1,
+                      borderRadius: 4,
+                    }}
+                  >
+                    <Text style={{ fontSize: 10, fontWeight: '800', color: COLORS.warnText }}>
+                      C
+                    </Text>
                   </View>
                 )}
                 {item.potm && (
-                  <View className="flex-row items-center bg-emerald-500/20 border border-emerald-500/40 px-1.5 py-0.5 rounded">
-                    <Award size={10} color="#6EE7B7" />
-                    <Text className="text-[10px] font-bold text-emerald-300 ml-0.5">HDM</Text>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      backgroundColor: COLORS.primarySoft,
+                      borderWidth: 1,
+                      borderColor: 'rgba(56, 189, 248, 0.4)',
+                      paddingHorizontal: 5,
+                      paddingVertical: 1,
+                      borderRadius: 4,
+                    }}
+                  >
+                    <Award size={10} color={COLORS.primary} />
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        fontWeight: '800',
+                        color: COLORS.primary,
+                        marginLeft: 3,
+                      }}
+                    >
+                      HDM
+                    </Text>
                   </View>
                 )}
               </View>
-              <View className="flex-row items-center gap-2 mt-0.5">
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 }}>
                 {starter?.pos ? (
-                  <Text className="text-xs text-slate-400">{starter.pos}</Text>
+                  <Text style={{ fontSize: 11.5, color: COLORS.textMuted }}>{starter.pos}</Text>
                 ) : null}
                 {starter?.subbed_out ? (
-                  <Text className="text-xs text-rose-400">↓ {starter.subbed_out}</Text>
+                  <Text style={[TABULAR_NUMS, { fontSize: 11.5, color: COLORS.lossText }]}>
+                    ↓ {starter.subbed_out}
+                  </Text>
                 ) : null}
                 {sub?.minute ? (
-                  <Text className="text-xs text-emerald-400">↑ {sub.minute}</Text>
+                  <Text style={[TABULAR_NUMS, { fontSize: 11.5, color: COLORS.winText }]}>
+                    ↑ {sub.minute}
+                  </Text>
                 ) : null}
               </View>
             </View>
           </View>
 
-          <View className="flex-row items-center gap-2">
-            {ratingStyle && item.rating !== null && (
-              <View className={`px-2 py-0.5 rounded-md border ${ratingStyle.bg} ${ratingStyle.border}`}>
-                <Text className={`text-xs font-bold ${ratingStyle.text}`}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {item.rating !== null && (
+              <View
+                style={{
+                  minWidth: 34,
+                  paddingHorizontal: 6,
+                  paddingVertical: 3,
+                  borderRadius: 6,
+                  backgroundColor: getRatingPillBg(item.rating),
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text
+                  style={[
+                    TABULAR_NUMS,
+                    { fontSize: 11.5, fontWeight: '800', color: COLORS.onBright },
+                  ]}
+                >
                   {item.rating.toFixed(1)}
                 </Text>
               </View>
             )}
             {isExpanded ? (
-              <ChevronUp size={16} color="#94A3B8" />
+              <ChevronUp size={16} color={COLORS.textMuted} />
             ) : (
-              <ChevronDown size={16} color="#64748B" />
+              <ChevronDown size={16} color={COLORS.placeholder} />
             )}
           </View>
         </Pressable>
@@ -608,48 +883,44 @@ export default function FootballMatchScreen() {
   };
 
   return (
-    <SafeAreaView edges={['top']} className="flex-1 bg-slate-950">
-      {/* Top bar */}
-      <View className="flex-row items-center justify-between px-4 py-3 border-b border-slate-800/80 bg-slate-950">
-        <Pressable
-          onPress={handleBack}
-          style={({ pressed }) => (pressed ? { opacity: 0.7 } : undefined)}
-          className="w-9 h-9 rounded-full bg-slate-900 border border-slate-800 items-center justify-center"
-          accessibilityRole="button"
-          accessibilityLabel="Retour"
-        >
-          <ArrowLeft size={18} color="#F8FAFC" />
-        </Pressable>
-
-        <View className="flex-1 mx-3 items-center">
-          <Text className="text-xs font-semibold text-emerald-400 uppercase tracking-wider" numberOfLines={1}>
-            {ctx?.competitionName || 'Fiche Match'}
-          </Text>
-          {headerSubtitle.includes('·') && (
-            <Text className="text-xs text-slate-400 mt-0.5" numberOfLines={1}>
-              {headerSubtitle.split('·').slice(1).join('·').trim()}
-            </Text>
-          )}
-        </View>
-
-        <Pressable
-          onPress={() => void handleShare()}
-          style={({ pressed }) => (pressed ? { opacity: 0.7 } : undefined)}
-          className="w-9 h-9 rounded-full bg-slate-900 border border-slate-800 items-center justify-center"
-          accessibilityRole="button"
-          accessibilityLabel="Partager le match"
-        >
-          <Share2 size={16} color="#F8FAFC" />
-        </Pressable>
-      </View>
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: COLORS.bg }}>
+      <ScreenHeader
+        title={ctx?.competitionName || 'Fiche Match'}
+        subtitle={roundSubtitle}
+        onBack={handleBack}
+        accentColor={compAccent}
+        bordered
+        rightSlot={
+          <Pressable
+            onPress={() => void handleShare()}
+            hitSlop={8}
+            style={({ pressed }) => ({
+              width: 36,
+              height: 36,
+              borderRadius: RADIUS.md,
+              backgroundColor: pressed ? COLORS.surfaceElevated : COLORS.surface,
+              borderWidth: 1,
+              borderColor: COLORS.border,
+              alignItems: 'center',
+              justifyContent: 'center',
+            })}
+            accessibilityRole="button"
+            accessibilityLabel="Partager le match"
+          >
+            <Share2 size={16} color={COLORS.text} />
+          </Pressable>
+        }
+      />
 
       {matchQuery.isLoading ? (
-        <View className="flex-1 items-center justify-center p-8">
-          <ActivityIndicator size="large" color="#10B981" />
-          <Text className="text-sm text-slate-400 mt-3">Chargement de la fiche match...</Text>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
+          <ActivityIndicator size="large" color={COLORS.primary} />
+          <Text style={{ fontSize: 13, color: COLORS.textMuted, marginTop: 12 }}>
+            Chargement de la fiche match...
+          </Text>
         </View>
       ) : !match || !ctx ? (
-        <View className="flex-1 justify-center p-5">
+        <View style={{ flex: 1, justifyContent: 'center', padding: 20 }}>
           <EmptyState
             title="Match introuvable"
             description="Impossible de charger les données de cette rencontre. Vérifiez votre connexion ou réessayez."
@@ -659,629 +930,1068 @@ export default function FootballMatchScreen() {
         </View>
       ) : (
         <ScrollView
-          className="flex-1"
-          contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingBottom: 40 }}
           showsVerticalScrollIndicator={false}
         >
           {/* Scoreboard Hero Card */}
-          <View className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden mb-4">
-            {/* Dual team color top bar */}
-            <View className="flex-row h-1.5 w-full">
-              <View style={{ backgroundColor: resolvedColors.dom.fond }} className="flex-1" />
-              <View style={{ backgroundColor: resolvedColors.ext.fond }} className="flex-1" />
-            </View>
-
-            <View className="p-4">
-              {/* Status & Date */}
-              <View className="flex-row items-center justify-between mb-4">
-                <View className="flex-row items-center gap-1.5">
-                  <Calendar size={13} color="#94A3B8" />
-                  <Text className="text-xs text-slate-400">
-                    {formatDateFr(match.date || ctx.date)}
-                    {match.kickoff ? ` · ${match.kickoff}` : ''}
-                  </Text>
-                </View>
-                {statusBadge && <Badge variant={statusBadge.variant} label={statusBadge.label} />}
+          <View style={{ paddingHorizontal: 14, paddingTop: 14, paddingBottom: 10 }}>
+            <Card noPadding style={{ borderRadius: RADIUS.card, overflow: 'hidden' }}>
+              {/* Dual team color top bar */}
+              <View style={{ flexDirection: 'row', height: 4, width: '100%' }}>
+                <View style={{ flex: 1, backgroundColor: resolvedColors.dom.fond }} />
+                <View style={{ flex: 1, backgroundColor: resolvedColors.ext.fond }} />
               </View>
 
-              {/* Teams & Score */}
-              <View className="flex-row items-center justify-between">
-                {/* Home team */}
-                <Pressable
-                  onPress={() => navigateToTeam(match.home_team)}
-                  style={({ pressed }) => (pressed ? { opacity: 0.75 } : undefined)}
-                  className="flex-1 items-center px-1"
+              <View style={{ padding: 14 }}>
+                {/* Status & Date */}
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    marginBottom: 14,
+                  }}
                 >
-                  <TeamBadge
-                    name={match.home_team.name}
-                    shortName={match.home_team.short}
-                    logo={match.home_team.logo}
-                    color={resolvedColors.dom.fond}
-                    textColor={resolvedColors.dom.texte}
-                    borderColor={resolvedColors.dom.bord}
-                    size={54}
-                    isFrench={match.home_team.is_french}
-                  />
-                  <Text
-                    className="text-sm font-bold text-slate-100 text-center mt-2"
-                    numberOfLines={2}
-                  >
-                    {match.home_team.name}
-                  </Text>
-                </Pressable>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Calendar size={13} color={COLORS.textMuted} />
+                    <Text style={[TABULAR_NUMS, { fontSize: 12, color: COLORS.textMuted }]}>
+                      {formatDateFr(match.date || ctx.date)}
+                      {match.kickoff ? ` · ${match.kickoff}` : ''}
+                    </Text>
+                  </View>
+                  {statusBadge && <Badge variant={statusBadge.variant} label={statusBadge.label} />}
+                </View>
 
-                {/* Center Score */}
-                <View className="items-center justify-center px-3 min-w-[100px]">
-                  {hideSpoiler && hasScore ? (
-                    <View className="items-center">
-                      <View className="bg-amber-500/15 border border-amber-500/40 rounded-xl px-3 py-1.5 mb-2">
-                        <Text className="text-base font-bold text-amber-300 tracking-widest">
-                          • - •
+                {/* Teams & Inset Scoreline Box */}
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  {/* Home team */}
+                  <Pressable
+                    onPress={() => navigateToTeam(match.home_team)}
+                    style={({ pressed }) => ({
+                      flex: 1,
+                      alignItems: 'center',
+                      paddingHorizontal: 4,
+                      opacity: pressed ? 0.75 : 1,
+                    })}
+                  >
+                    <TeamBadge
+                      name={match.home_team.name}
+                      shortName={match.home_team.short}
+                      logo={match.home_team.logo}
+                      color={resolvedColors.dom.fond}
+                      textColor={resolvedColors.dom.texte}
+                      borderColor={resolvedColors.dom.bord}
+                      size={50}
+                      isFrench={match.home_team.is_french}
+                    />
+                    <Text
+                      style={{
+                        fontSize: 13.5,
+                        fontWeight: '700',
+                        color: COLORS.text,
+                        textAlign: 'center',
+                        marginTop: 8,
+                      }}
+                      numberOfLines={2}
+                    >
+                      {match.home_team.name}
+                    </Text>
+                  </Pressable>
+
+                  {/* Center Inset Score Box */}
+                  <View style={{ alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 }}>
+                    {hideSpoiler && hasScore ? (
+                      <View style={{ alignItems: 'center' }}>
+                        <View
+                          style={{
+                            backgroundColor: COLORS.surfaceInset,
+                            borderWidth: 1,
+                            borderColor: 'rgba(245, 158, 11, 0.4)',
+                            borderRadius: RADIUS.tile,
+                            paddingHorizontal: 14,
+                            paddingVertical: 8,
+                            marginBottom: 8,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 18,
+                              fontWeight: '800',
+                              color: COLORS.warnText,
+                              letterSpacing: 3,
+                            }}
+                          >
+                            • - •
+                          </Text>
+                        </View>
+                        <Pressable
+                          onPress={() => setSpoilerRevealed(true)}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            backgroundColor: COLORS.surfaceElevated,
+                            borderWidth: 1,
+                            borderColor: COLORS.border,
+                            borderRadius: RADIUS.pill,
+                            paddingHorizontal: 10,
+                            paddingVertical: 4,
+                          }}
+                        >
+                          <Eye size={12} color={COLORS.primary} />
+                          <Text
+                            style={{
+                              fontSize: 11,
+                              fontWeight: '700',
+                              color: COLORS.primary,
+                              marginLeft: 5,
+                            }}
+                          >
+                            Révéler
+                          </Text>
+                        </Pressable>
+                      </View>
+                    ) : hasScore ? (
+                      <View style={{ alignItems: 'center' }}>
+                        <View
+                          style={{
+                            backgroundColor: COLORS.surfaceInset,
+                            borderWidth: 1,
+                            borderColor:
+                              statusBadge?.variant === 'live'
+                                ? COLORS.liveBorder
+                                : COLORS.border,
+                            borderRadius: RADIUS.tile,
+                            paddingHorizontal: 16,
+                            paddingVertical: 9,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 8,
+                          }}
+                        >
+                          <Text
+                            style={[
+                              TABULAR_NUMS,
+                              {
+                                fontSize: 24,
+                                fontWeight: '800',
+                                color:
+                                  statusBadge?.variant === 'live'
+                                    ? COLORS.liveText
+                                    : COLORS.text,
+                              },
+                            ]}
+                          >
+                            {match.home_team.score}
+                          </Text>
+                          <Text
+                            style={{
+                              fontSize: 18,
+                              fontWeight: '700',
+                              color: COLORS.placeholder,
+                            }}
+                          >
+                            -
+                          </Text>
+                          <Text
+                            style={[
+                              TABULAR_NUMS,
+                              {
+                                fontSize: 24,
+                                fontWeight: '800',
+                                color:
+                                  statusBadge?.variant === 'live'
+                                    ? COLORS.liveText
+                                    : COLORS.text,
+                              },
+                            ]}
+                          >
+                            {match.away_team.score}
+                          </Text>
+                        </View>
+                        {match.penalties ? (
+                          <Text
+                            style={[
+                              TABULAR_NUMS,
+                              {
+                                fontSize: 11.5,
+                                fontWeight: '700',
+                                color: COLORS.warnText,
+                                marginTop: 6,
+                              },
+                            ]}
+                          >
+                            t.a.b. {match.penalties}
+                          </Text>
+                        ) : null}
+                        {globalSpoilerHidden && spoilerRevealed && (
+                          <Pressable
+                            onPress={() => setSpoilerRevealed(false)}
+                            style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}
+                          >
+                            <EyeOff size={11} color={COLORS.textMuted} />
+                            <Text style={{ fontSize: 10.5, color: COLORS.textMuted, marginLeft: 4 }}>
+                              Masquer
+                            </Text>
+                          </Pressable>
+                        )}
+                      </View>
+                    ) : (
+                      <View
+                        style={{
+                          backgroundColor: COLORS.surfaceInset,
+                          borderWidth: 1,
+                          borderColor: COLORS.border,
+                          borderRadius: RADIUS.tile,
+                          paddingHorizontal: 14,
+                          paddingVertical: 9,
+                        }}
+                      >
+                        <Text
+                          style={[
+                            TABULAR_NUMS,
+                            { fontSize: 16, fontWeight: '800', color: COLORS.textSecondary },
+                          ]}
+                        >
+                          {match.kickoff || 'vs'}
                         </Text>
                       </View>
+                    )}
+                  </View>
+
+                  {/* Away team */}
+                  <Pressable
+                    onPress={() => navigateToTeam(match.away_team)}
+                    style={({ pressed }) => ({
+                      flex: 1,
+                      alignItems: 'center',
+                      paddingHorizontal: 4,
+                      opacity: pressed ? 0.75 : 1,
+                    })}
+                  >
+                    <TeamBadge
+                      name={match.away_team.name}
+                      shortName={match.away_team.short}
+                      logo={match.away_team.logo}
+                      color={resolvedColors.ext.fond}
+                      textColor={resolvedColors.ext.texte}
+                      borderColor={resolvedColors.ext.bord}
+                      size={50}
+                      isFrench={match.away_team.is_french}
+                    />
+                    <Text
+                      style={{
+                        fontSize: 13.5,
+                        fontWeight: '700',
+                        color: COLORS.text,
+                        textAlign: 'center',
+                        marginTop: 8,
+                      }}
+                      numberOfLines={2}
+                    >
+                      {match.away_team.name}
+                    </Text>
+                  </Pressable>
+                </View>
+
+                {/* Venue & Attendance */}
+                {(match.venue || formatAttendance(match.attendance)) && (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 12,
+                      marginTop: 14,
+                      paddingTop: 10,
+                      borderTopWidth: 1,
+                      borderTopColor: COLORS.borderSubtle,
+                    }}
+                  >
+                    {match.venue ? (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <MapPin size={12} color={COLORS.placeholder} />
+                        <Text style={{ fontSize: 11.5, color: COLORS.textMuted }} numberOfLines={1}>
+                          {match.venue}
+                        </Text>
+                      </View>
+                    ) : null}
+                    {formatAttendance(match.attendance) ? (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <Users size={12} color={COLORS.placeholder} />
+                        <Text style={[TABULAR_NUMS, { fontSize: 11.5, color: COLORS.textMuted }]}>
+                          {formatAttendance(match.attendance)}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+                )}
+              </View>
+            </Card>
+          </View>
+
+          {/* Underline TabsBar */}
+          <TabsBar<MatchTab>
+            tabs={[
+              { key: 'resume', label: 'Résumé & Timeline' },
+              { key: 'stats', label: 'Stats & xG' },
+              { key: 'compos', label: 'Compositions' },
+            ]}
+            activeKey={activeTab}
+            onChange={setActiveTab}
+            accentColor={compAccent}
+          />
+
+          <View style={{ padding: 14 }}>
+            {/* TAB 1: Résumé & Timeline */}
+            {activeTab === 'resume' && (
+              <View style={{ gap: 14 }}>
+                {/* Crisp AI Summary Box */}
+                {ctx.frenchFocus?.ai_summary ? (
+                  <View
+                    style={{
+                      backgroundColor: 'rgba(56, 189, 248, 0.08)',
+                      borderWidth: 1,
+                      borderColor: 'rgba(56, 189, 248, 0.22)',
+                      borderRadius: RADIUS.card,
+                      padding: 14,
+                    }}
+                  >
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        marginBottom: 9,
+                      }}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Sparkles size={15} color={COLORS.primary} />
+                        <Text style={{ fontSize: 13.5, fontWeight: '700', color: COLORS.text }}>
+                          Résumé du match
+                        </Text>
+                      </View>
+                      <Badge
+                        label={
+                          ctx.frenchFocus.summary_source?.toLowerCase().includes('gemini')
+                            ? 'IA Gemini'
+                            : 'Résumé officiel'
+                        }
+                        color={COLORS.primary}
+                      />
+                    </View>
+
+                    {hideSpoiler ? (
                       <Pressable
                         onPress={() => setSpoilerRevealed(true)}
-                        className="flex-row items-center bg-slate-800 border border-slate-700 rounded-full px-2.5 py-1"
+                        style={{
+                          backgroundColor: COLORS.surfaceInset,
+                          borderWidth: 1,
+                          borderColor: 'rgba(245, 158, 11, 0.35)',
+                          borderRadius: RADIUS.tile,
+                          padding: 14,
+                          alignItems: 'center',
+                        }}
                       >
-                        <Eye size={12} color="#10B981" />
-                        <Text className="text-[11px] font-semibold text-emerald-400 ml-1">
-                          Révéler le score
+                        <Eye size={18} color={COLORS.warn} />
+                        <Text
+                          style={{
+                            fontSize: 12,
+                            fontWeight: '700',
+                            color: COLORS.warnText,
+                            marginTop: 6,
+                          }}
+                        >
+                          Résumé masqué (mode anti-spoiler)
+                        </Text>
+                        <Text style={{ fontSize: 11, color: COLORS.textMuted, marginTop: 2 }}>
+                          Appuyez pour révéler le score et le résumé
                         </Text>
                       </Pressable>
-                    </View>
-                  ) : hasScore ? (
-                    <View className="items-center">
-                      <View className="flex-row items-center gap-2">
-                        <Text className="text-3xl font-extrabold text-white">
-                          {match.home_team.score}
-                        </Text>
-                        <Text className="text-xl font-bold text-slate-600">-</Text>
-                        <Text className="text-3xl font-extrabold text-white">
-                          {match.away_team.score}
-                        </Text>
-                      </View>
-                      {match.penalties ? (
-                        <Text className="text-xs font-semibold text-amber-300 mt-1">
-                          t.a.b. {match.penalties}
-                        </Text>
-                      ) : null}
-                      {globalSpoilerHidden && spoilerRevealed && (
-                        <Pressable
-                          onPress={() => setSpoilerRevealed(false)}
-                          className="flex-row items-center mt-1.5"
-                        >
-                          <EyeOff size={11} color="#94A3B8" />
-                          <Text className="text-[10px] text-slate-400 ml-1">Masquer</Text>
-                        </Pressable>
-                      )}
-                    </View>
-                  ) : (
-                    <Text className="text-lg font-bold text-slate-400">
-                      {match.kickoff || 'vs'}
-                    </Text>
-                  )}
-                </View>
-
-                {/* Away team */}
-                <Pressable
-                  onPress={() => navigateToTeam(match.away_team)}
-                  style={({ pressed }) => (pressed ? { opacity: 0.75 } : undefined)}
-                  className="flex-1 items-center px-1"
-                >
-                  <TeamBadge
-                    name={match.away_team.name}
-                    shortName={match.away_team.short}
-                    logo={match.away_team.logo}
-                    color={resolvedColors.ext.fond}
-                    textColor={resolvedColors.ext.texte}
-                    borderColor={resolvedColors.ext.bord}
-                    size={54}
-                    isFrench={match.away_team.is_french}
-                  />
-                  <Text
-                    className="text-sm font-bold text-slate-100 text-center mt-2"
-                    numberOfLines={2}
-                  >
-                    {match.away_team.name}
-                  </Text>
-                </Pressable>
-              </View>
-
-              {/* Venue & Attendance */}
-              {(match.venue || formatAttendance(match.attendance)) && (
-                <View className="flex-row flex-wrap items-center justify-center gap-3 mt-4 pt-3 border-t border-slate-800/80">
-                  {match.venue ? (
-                    <View className="flex-row items-center gap-1">
-                      <MapPin size={12} color="#64748B" />
-                      <Text className="text-xs text-slate-400" numberOfLines={1}>
-                        {match.venue}
+                    ) : (
+                      <Text style={{ fontSize: 13.5, lineHeight: 21, color: '#DBEAFE' }}>
+                        {ctx.frenchFocus.ai_summary}
                       </Text>
-                    </View>
-                  ) : null}
-                  {formatAttendance(match.attendance) ? (
-                    <View className="flex-row items-center gap-1">
-                      <Users size={12} color="#64748B" />
-                      <Text className="text-xs text-slate-400">
-                        {formatAttendance(match.attendance)}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
-              )}
-            </View>
-          </View>
-
-          {/* 3 Internal Tabs */}
-          <View className="flex-row bg-slate-900 border border-slate-800 rounded-xl p-1 mb-4">
-            {(
-              [
-                { key: 'resume', label: 'Résumé & Timeline' },
-                { key: 'stats', label: 'Stats & xG' },
-                { key: 'compos', label: 'Compositions' },
-              ] as const
-            ).map((tab) => {
-              const active = activeTab === tab.key;
-              return (
-                <Pressable
-                  key={tab.key}
-                  onPress={() => setActiveTab(tab.key)}
-                  className={`flex-1 py-2 px-2 rounded-lg items-center ${
-                    active ? 'bg-emerald-500/20 border border-emerald-500/40' : ''
-                  }`}
-                >
-                  <Text
-                    className={`text-xs font-semibold ${
-                      active ? 'text-emerald-300' : 'text-slate-400'
-                    }`}
-                    numberOfLines={1}
-                  >
-                    {tab.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          {/* TAB 1: Résumé & Timeline */}
-          {activeTab === 'resume' && (
-            <View className="gap-4">
-              {/* AI Summary */}
-              {ctx.frenchFocus?.ai_summary ? (
-                <View className="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-                  <View className="flex-row items-center justify-between mb-2.5">
-                    <View className="flex-row items-center gap-1.5">
-                      <Sparkles size={15} color="#10B981" />
-                      <Text className="text-sm font-bold text-slate-100">Résumé du match</Text>
-                    </View>
-                    <View className="bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded-full">
-                      <Text className="text-[11px] font-semibold text-emerald-300">
-                        {ctx.frenchFocus.summary_source?.toLowerCase().includes('gemini')
-                          ? 'IA Gemini'
-                          : 'Résumé officiel'}
-                      </Text>
-                    </View>
+                    )}
                   </View>
+                ) : null}
+
+                {/* Player of the Match */}
+                {match.player_of_match ? (
+                  <Card
+                    accentColor={COLORS.primary}
+                    style={{ flexDirection: 'row', alignItems: 'center' }}
+                  >
+                    <View
+                      style={{
+                        width: 38,
+                        height: 38,
+                        borderRadius: 19,
+                        backgroundColor: COLORS.primarySoft,
+                        borderWidth: 1,
+                        borderColor: 'rgba(56, 189, 248, 0.4)',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        marginRight: 12,
+                      }}
+                    >
+                      <Award size={19} color={COLORS.primary} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          textTransform: 'uppercase',
+                          letterSpacing: 0.6,
+                          color: COLORS.primary,
+                          fontWeight: '700',
+                        }}
+                      >
+                        Homme du match
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 15,
+                          fontWeight: '700',
+                          color: COLORS.text,
+                          marginTop: 2,
+                        }}
+                      >
+                        {hideSpoiler ? 'Masqué (anti-spoiler)' : match.player_of_match}
+                      </Text>
+                    </View>
+                  </Card>
+                ) : null}
+
+                {/* Timeline */}
+                <Card>
+                  <SectionHeader
+                    title={`Fil du match (${timelineEvents.length})`}
+                    accentColor={compAccent}
+                  />
 
                   {hideSpoiler ? (
                     <Pressable
                       onPress={() => setSpoilerRevealed(true)}
-                      className="bg-slate-950/80 border border-amber-500/30 rounded-xl p-4 items-center"
+                      style={{
+                        backgroundColor: COLORS.surfaceInset,
+                        borderWidth: 1,
+                        borderColor: 'rgba(245, 158, 11, 0.35)',
+                        borderRadius: RADIUS.tile,
+                        padding: 18,
+                        alignItems: 'center',
+                      }}
                     >
-                      <Eye size={18} color="#F59E0B" />
-                      <Text className="text-xs font-semibold text-amber-300 mt-1.5">
-                        Résumé masqué (mode anti-spoiler)
+                      <Eye size={20} color={COLORS.warn} />
+                      <Text
+                        style={{
+                          fontSize: 13,
+                          fontWeight: '700',
+                          color: COLORS.warnText,
+                          marginTop: 8,
+                        }}
+                      >
+                        Chronologie masquée
                       </Text>
-                      <Text className="text-[11px] text-slate-400 mt-0.5">
-                        Appuyez pour révéler le score et le résumé
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          color: COLORS.textMuted,
+                          marginTop: 4,
+                          textAlign: 'center',
+                        }}
+                      >
+                        Appuyez pour révéler le score et les événements du match.
                       </Text>
                     </Pressable>
+                  ) : timelineEvents.length === 0 ? (
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        color: COLORS.textMuted,
+                        textAlign: 'center',
+                        paddingVertical: 14,
+                      }}
+                    >
+                      Aucun événement enregistré pour cette rencontre.
+                    </Text>
                   ) : (
-                    <Text className="text-sm text-slate-300 leading-6">
-                      {ctx.frenchFocus.ai_summary}
-                    </Text>
-                  )}
-                </View>
-              ) : null}
-
-              {/* Player of the Match */}
-              {match.player_of_match ? (
-                <View className="bg-slate-900 border border-emerald-500/30 rounded-2xl p-4 flex-row items-center">
-                  <View className="w-10 h-10 rounded-full bg-emerald-500/15 border border-emerald-500/40 items-center justify-center mr-3">
-                    <Award size={20} color="#10B981" />
-                  </View>
-                  <View className="flex-1">
-                    <Text className="text-[11px] uppercase tracking-wider text-emerald-400 font-semibold">
-                      Homme du match
-                    </Text>
-                    <Text className="text-base font-bold text-slate-100 mt-0.5">
-                      {hideSpoiler ? 'Masqué (anti-spoiler)' : match.player_of_match}
-                    </Text>
-                  </View>
-                </View>
-              ) : null}
-
-              {/* Timeline */}
-              <View className="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-                <Text className="text-sm font-bold text-slate-100 mb-3">
-                  Fil du match ({timelineEvents.length})
-                </Text>
-
-                {hideSpoiler ? (
-                  <Pressable
-                    onPress={() => setSpoilerRevealed(true)}
-                    className="bg-slate-950/80 border border-amber-500/30 rounded-xl p-5 items-center"
-                  >
-                    <Eye size={20} color="#F59E0B" />
-                    <Text className="text-sm font-semibold text-amber-300 mt-2">
-                      Chronologie masquée
-                    </Text>
-                    <Text className="text-xs text-slate-400 mt-1 text-center">
-                      Appuyez pour révéler le score et les événements du match.
-                    </Text>
-                  </Pressable>
-                ) : timelineEvents.length === 0 ? (
-                  <Text className="text-sm text-slate-400 text-center py-4">
-                    Aucun événement enregistré pour cette rencontre.
-                  </Text>
-                ) : (
-                  <View className="gap-2.5">
-                    {timelineEvents.map((ev, idx) => {
-                      const isHome = ev.team === 'home';
-                      const accent = isHome ? resolvedColors.dom.fond : resolvedColors.ext.fond;
-                      const teamShort = isHome ? match.home_team.short : match.away_team.short;
-                      return (
-                        <View
-                          key={`${ev.minute}-${ev.type}-${ev.player}-${idx}`}
-                          className="flex-row items-center bg-slate-950/70 border border-slate-800/80 rounded-xl px-3 py-2.5"
-                        >
-                          <Text className="w-11 text-xs font-bold text-slate-400">
-                            {ev.minute_label || `${ev.minute}'`}
-                          </Text>
-                          <View className="mr-2.5">{renderEventIcon(ev.type)}</View>
-                          <View className="flex-1 pr-2">
-                            <Text className="text-sm font-semibold text-slate-100" numberOfLines={1}>
-                              {ev.player}
-                            </Text>
-                            {ev.detail ? (
-                              <Text className="text-xs text-slate-400 mt-0.5" numberOfLines={2}>
-                                {ev.detail}
-                              </Text>
-                            ) : null}
-                          </View>
-                          <View className="flex-row items-center gap-1.5">
-                            <Text className="text-[11px] font-semibold text-slate-400">
-                              {teamShort}
-                            </Text>
-                            <View
-                              style={{ backgroundColor: accent }}
-                              className="w-2.5 h-2.5 rounded-full"
-                            />
-                          </View>
-                        </View>
-                      );
-                    })}
-                  </View>
-                )}
-              </View>
-            </View>
-          )}
-
-          {/* TAB 2: Stats & xG */}
-          {activeTab === 'stats' && (
-            <View className="gap-4">
-              {/* Period switcher + Source badge */}
-              <View className="flex-row items-center justify-between gap-2">
-                <View className="flex-row bg-slate-900 border border-slate-800 rounded-xl p-1 flex-1">
-                  {(
-                    [
-                      { key: 'all', label: 'Match' },
-                      { key: '1st', label: '1ère MT' },
-                      { key: '2nd', label: '2ème MT' },
-                    ] as const
-                  ).map((p) => {
-                    const active = statsPeriod === p.key;
-                    return (
-                      <Pressable
-                        key={p.key}
-                        onPress={() => setStatsPeriod(p.key)}
-                        className={`flex-1 py-1.5 rounded-lg items-center ${
-                          active ? 'bg-slate-800' : ''
-                        }`}
-                      >
-                        <Text
-                          className={`text-xs font-semibold ${
-                            active ? 'text-emerald-400' : 'text-slate-400'
-                          }`}
-                        >
-                          {p.label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-
-                {(match.xg_source || match.source) && (
-                  <View className="bg-slate-900 border border-slate-800 px-2.5 py-2 rounded-xl">
-                    <Text className="text-[11px] font-semibold text-slate-300">
-                      {match.xg_source || match.source}
-                    </Text>
-                  </View>
-                )}
-              </View>
-
-              {/* Stats Bars */}
-              <View className="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-                <View className="flex-row items-center justify-between mb-4 pb-2 border-b border-slate-800/80">
-                  <View className="flex-row items-center gap-1.5">
-                    <View
-                      style={{ backgroundColor: resolvedColors.dom.fond }}
-                      className="w-2.5 h-2.5 rounded-full"
-                    />
-                    <Text className="text-xs font-bold text-slate-200">
-                      {match.home_team.short || match.home_team.name}
-                    </Text>
-                  </View>
-                  <BarChart3 size={14} color="#64748B" />
-                  <View className="flex-row items-center gap-1.5">
-                    <Text className="text-xs font-bold text-slate-200">
-                      {match.away_team.short || match.away_team.name}
-                    </Text>
-                    <View
-                      style={{ backgroundColor: resolvedColors.ext.fond }}
-                      className="w-2.5 h-2.5 rounded-full"
-                    />
-                  </View>
-                </View>
-
-                {periodStats.length === 0 ? (
-                  <Text className="text-sm text-slate-400 text-center py-6">
-                    Statistiques non disponibles pour cette période.
-                  </Text>
-                ) : (
-                  <View className="gap-4">
-                    {periodStats.map((st) => {
-                      const total = Math.max(0, st.home) + Math.max(0, st.away);
-                      const homePct = total > 0 ? (Math.max(0, st.home) / total) * 100 : 50;
-                      const awayPct = 100 - homePct;
-                      return (
-                        <View key={st.key}>
-                          <View className="flex-row items-center justify-between mb-1.5">
-                            <Text className="text-sm font-bold text-slate-100 w-16">
-                              {formatStatValue(st.home, st.key)}
-                            </Text>
-                            <Text
-                              className="text-xs font-medium text-slate-400 flex-1 text-center px-2"
-                              numberOfLines={1}
-                            >
-                              {st.label}
-                            </Text>
-                            <Text className="text-sm font-bold text-slate-100 w-16 text-right">
-                              {formatStatValue(st.away, st.key)}
-                            </Text>
-                          </View>
-                          <View className="flex-row h-2 rounded-full overflow-hidden bg-slate-800 gap-0.5">
-                            <View
-                              style={{
-                                width: `${homePct}%`,
-                                backgroundColor: resolvedColors.dom.fond,
-                              }}
-                              className="h-full rounded-l-full"
-                            />
-                            <View
-                              style={{
-                                width: `${awayPct}%`,
-                                backgroundColor: resolvedColors.ext.fond,
-                              }}
-                              className="h-full rounded-r-full"
-                            />
-                          </View>
-                        </View>
-                      );
-                    })}
-                  </View>
-                )}
-              </View>
-
-              {/* Momentum Bar Chart */}
-              {momentumPoints.length > 0 && (
-                <View className="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-                  <View className="flex-row items-center justify-between mb-3">
-                    <Text className="text-sm font-bold text-slate-100">Momentum</Text>
-                    <View className="flex-row items-center gap-3">
-                      <View className="flex-row items-center gap-1">
-                        <View
-                          style={{ backgroundColor: resolvedColors.dom.fond }}
-                          className="w-2 h-2 rounded-full"
-                        />
-                        <Text className="text-[11px] text-slate-400">{match.home_team.short}</Text>
-                      </View>
-                      <View className="flex-row items-center gap-1">
-                        <View
-                          style={{ backgroundColor: resolvedColors.ext.fond }}
-                          className="w-2 h-2 rounded-full"
-                        />
-                        <Text className="text-[11px] text-slate-400">{match.away_team.short}</Text>
-                      </View>
-                    </View>
-                  </View>
-
-                  {/* Vertical bars centered around 0 */}
-                  <View className="h-28 justify-center bg-slate-950/70 border border-slate-800/80 rounded-xl px-2 py-2">
-                    <View className="flex-1 flex-row items-center gap-[1px]">
-                      {momentumPoints.map((pt, idx) => {
-                        const ratio = Math.min(1, Math.abs(pt.value) / maxMomentumAbs);
-                        const barHeight = Math.max(2, Math.round(ratio * 42));
-                        const isHomeDom = pt.value >= 0;
+                    <View style={{ gap: 7 }}>
+                      {timelineEvents.map((ev, idx) => {
+                        const isHome = ev.team === 'home';
+                        const accent = isHome ? resolvedColors.dom.fond : resolvedColors.ext.fond;
+                        const teamShort = isHome ? match.home_team.short : match.away_team.short;
                         return (
                           <View
-                            key={`${pt.minute}-${idx}`}
-                            className="flex-1 h-full items-center justify-center"
+                            key={`${ev.minute}-${ev.type}-${ev.player}-${idx}`}
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              backgroundColor: COLORS.surfaceInset,
+                              borderWidth: 1,
+                              borderColor: COLORS.borderSubtle,
+                              borderRadius: RADIUS.md,
+                              paddingHorizontal: 10,
+                              paddingVertical: 8,
+                            }}
                           >
-                            {/* Top half (Home) */}
-                            <View className="flex-1 w-full justify-end items-center">
-                              {isHomeDom && pt.value !== 0 && (
-                                <View
+                            <Text
+                              style={[
+                                TABULAR_NUMS,
+                                {
+                                  width: 40,
+                                  fontSize: 12,
+                                  fontWeight: '700',
+                                  color: COLORS.textMuted,
+                                },
+                              ]}
+                            >
+                              {ev.minute_label || `${ev.minute}'`}
+                            </Text>
+                            <View style={{ marginRight: 9 }}>{renderEventIcon(ev.type)}</View>
+                            <View style={{ flex: 1, paddingRight: 8 }}>
+                              <Text
+                                style={{ fontSize: 13.5, fontWeight: '700', color: COLORS.text }}
+                                numberOfLines={1}
+                              >
+                                {ev.player}
+                              </Text>
+                              {ev.detail ? (
+                                <Text
                                   style={{
-                                    height: barHeight,
-                                    backgroundColor: resolvedColors.dom.fond,
+                                    fontSize: 11.5,
+                                    color: COLORS.textMuted,
+                                    marginTop: 2,
                                   }}
-                                  className="w-full rounded-t-[1px]"
-                                />
-                              )}
+                                  numberOfLines={2}
+                                >
+                                  {ev.detail}
+                                </Text>
+                              ) : null}
                             </View>
-                            {/* Zero baseline */}
-                            <View className="h-[1px] w-full bg-slate-700" />
-                            {/* Bottom half (Away) */}
-                            <View className="flex-1 w-full justify-start items-center">
-                              {!isHomeDom && (
-                                <View
-                                  style={{
-                                    height: barHeight,
-                                    backgroundColor: resolvedColors.ext.fond,
-                                  }}
-                                  className="w-full rounded-b-[1px]"
-                                />
-                              )}
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                              <Text
+                                style={{
+                                  fontSize: 11,
+                                  fontWeight: '700',
+                                  color: COLORS.textSecondary,
+                                }}
+                              >
+                                {teamShort}
+                              </Text>
+                              <View
+                                style={{
+                                  width: 9,
+                                  height: 9,
+                                  borderRadius: 5,
+                                  backgroundColor: accent,
+                                }}
+                              />
                             </View>
                           </View>
                         );
                       })}
                     </View>
-                  </View>
-                  <View className="flex-row justify-between mt-1.5 px-1">
-                    <Text className="text-[10px] text-slate-500">0&apos;</Text>
-                    <Text className="text-[10px] text-slate-500">45&apos;</Text>
-                    <Text className="text-[10px] text-slate-500">90&apos;</Text>
-                  </View>
-                </View>
-              )}
-            </View>
-          )}
-
-          {/* TAB 3: Compositions */}
-          {activeTab === 'compos' && (
-            <View className="gap-4">
-              {/* Team selector */}
-              <View className="flex-row bg-slate-900 border border-slate-800 rounded-xl p-1">
-                <Pressable
-                  onPress={() => {
-                    setLineupSide('home');
-                    setExpandedPlayerId(null);
-                  }}
-                  className={`flex-1 py-2 px-2 rounded-lg flex-row items-center justify-center gap-1.5 ${
-                    lineupSide === 'home' ? 'bg-slate-800' : ''
-                  }`}
-                >
-                  <View
-                    style={{ backgroundColor: resolvedColors.dom.fond }}
-                    className="w-2.5 h-2.5 rounded-full"
-                  />
-                  <Text
-                    className={`text-xs font-semibold ${
-                      lineupSide === 'home' ? 'text-white' : 'text-slate-400'
-                    }`}
-                    numberOfLines={1}
-                  >
-                    {match.home_team.short || match.home_team.name}
-                  </Text>
-                  {match.lineups?.home_formation ? (
-                    <Text className="text-[11px] text-emerald-400 font-semibold">
-                      {match.lineups.home_formation}
-                    </Text>
-                  ) : null}
-                </Pressable>
-
-                <Pressable
-                  onPress={() => {
-                    setLineupSide('away');
-                    setExpandedPlayerId(null);
-                  }}
-                  className={`flex-1 py-2 px-2 rounded-lg flex-row items-center justify-center gap-1.5 ${
-                    lineupSide === 'away' ? 'bg-slate-800' : ''
-                  }`}
-                >
-                  <View
-                    style={{ backgroundColor: resolvedColors.ext.fond }}
-                    className="w-2.5 h-2.5 rounded-full"
-                  />
-                  <Text
-                    className={`text-xs font-semibold ${
-                      lineupSide === 'away' ? 'text-white' : 'text-slate-400'
-                    }`}
-                    numberOfLines={1}
-                  >
-                    {match.away_team.short || match.away_team.name}
-                  </Text>
-                  {match.lineups?.away_formation ? (
-                    <Text className="text-[11px] text-emerald-400 font-semibold">
-                      {match.lineups.away_formation}
-                    </Text>
-                  ) : null}
-                </Pressable>
+                  )}
+                </Card>
               </View>
+            )}
 
-              {(() => {
-                const isHome = lineupSide === 'home';
-                const team = isHome ? match.home_team : match.away_team;
-                const formation = isHome
-                  ? match.lineups?.home_formation
-                  : match.lineups?.away_formation;
-                const coach = isHome ? match.lineups?.home_coach : match.lineups?.away_coach;
-                const starters = isHome ? match.lineups?.home ?? [] : match.lineups?.away ?? [];
-                const subs = isHome ? match.lineups?.home_subs ?? [] : match.lineups?.away_subs ?? [];
-
-                if (starters.length === 0 && subs.length === 0) {
-                  return (
-                    <EmptyState
-                      title="Compositions indisponibles"
-                      description="Les feuilles de match ne sont pas encore publiées pour cette rencontre."
+            {/* TAB 2: Stats & xG */}
+            {activeTab === 'stats' && (
+              <View style={{ gap: 14 }}>
+                {/* Period switcher + Source badge */}
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <FilterChips<StatsPeriod>
+                      options={[
+                        { key: 'all', label: 'Match' },
+                        { key: '1st', label: '1ère MT' },
+                        { key: '2nd', label: '2ème MT' },
+                      ]}
+                      activeKey={statsPeriod}
+                      onChange={setStatsPeriod}
+                      accentColor={compAccent}
+                      contentPaddingHorizontal={0}
                     />
-                  );
-                }
+                  </View>
 
-                return (
-                  <>
-                    {/* Coach & Formation header */}
-                    {(coach || formation) && (
-                      <View className="bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 flex-row items-center justify-between">
-                        <View>
-                          <Text className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">
-                            Entraîneur
-                          </Text>
-                          <Text className="text-sm font-semibold text-slate-200 mt-0.5">
-                            {coach || 'Non renseigné'}
-                          </Text>
-                        </View>
-                        {formation ? (
-                          <View className="bg-emerald-500/15 border border-emerald-500/35 px-3 py-1 rounded-lg">
-                            <Text className="text-xs font-bold text-emerald-300">{formation}</Text>
-                          </View>
-                        ) : null}
-                      </View>
-                    )}
+                  {(match.xg_source || match.source) && (
+                    <Badge variant="neutral" label={match.xg_source || match.source || ''} />
+                  )}
+                </View>
 
-                    {/* Starters */}
-                    <View className="bg-slate-900 border border-slate-800 rounded-2xl px-4 py-3">
-                      <Text className="text-xs uppercase tracking-wider text-emerald-400 font-bold mb-1">
-                        Titulaires ({starters.length})
+                {/* Stats Bars */}
+                <Card>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      marginBottom: 14,
+                      paddingBottom: 9,
+                      borderBottomWidth: 1,
+                      borderBottomColor: COLORS.borderSubtle,
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <View
+                        style={{
+                          width: 9,
+                          height: 9,
+                          borderRadius: 5,
+                          backgroundColor: resolvedColors.dom.fond,
+                        }}
+                      />
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.text }}>
+                        {match.home_team.short || match.home_team.name}
                       </Text>
-                      {starters.map((p) => renderLineupRow(p, true, team.name))}
                     </View>
+                    <BarChart3 size={14} color={COLORS.placeholder} />
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.text }}>
+                        {match.away_team.short || match.away_team.name}
+                      </Text>
+                      <View
+                        style={{
+                          width: 9,
+                          height: 9,
+                          borderRadius: 5,
+                          backgroundColor: resolvedColors.ext.fond,
+                        }}
+                      />
+                    </View>
+                  </View>
 
-                    {/* Substitutes */}
-                    {subs.length > 0 && (
-                      <View className="bg-slate-900 border border-slate-800 rounded-2xl px-4 py-3">
-                        <Text className="text-xs uppercase tracking-wider text-slate-400 font-bold mb-1">
-                          Remplaçants entrés ({subs.length})
-                        </Text>
-                        {subs.map((p) => renderLineupRow(p, false, team.name))}
+                  {periodStats.length === 0 ? (
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        color: COLORS.textMuted,
+                        textAlign: 'center',
+                        paddingVertical: 20,
+                      }}
+                    >
+                      Statistiques non disponibles pour cette période.
+                    </Text>
+                  ) : (
+                    <View style={{ gap: 14 }}>
+                      {periodStats.map((st) => {
+                        const total = Math.max(0, st.home) + Math.max(0, st.away);
+                        const homePct = total > 0 ? (Math.max(0, st.home) / total) * 100 : 50;
+                        const awayPct = 100 - homePct;
+                        return (
+                          <View key={st.key}>
+                            <View
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                marginBottom: 5,
+                              }}
+                            >
+                              <Text
+                                style={[
+                                  TABULAR_NUMS,
+                                  {
+                                    fontSize: 13,
+                                    fontWeight: '800',
+                                    color: COLORS.text,
+                                    width: 60,
+                                  },
+                                ]}
+                              >
+                                {formatStatValue(st.home, st.key)}
+                              </Text>
+                              <Text
+                                style={{
+                                  fontSize: 12,
+                                  fontWeight: '600',
+                                  color: COLORS.textMuted,
+                                  flex: 1,
+                                  textAlign: 'center',
+                                  paddingHorizontal: 6,
+                                }}
+                                numberOfLines={1}
+                              >
+                                {st.label}
+                              </Text>
+                              <Text
+                                style={[
+                                  TABULAR_NUMS,
+                                  {
+                                    fontSize: 13,
+                                    fontWeight: '800',
+                                    color: COLORS.text,
+                                    width: 60,
+                                    textAlign: 'right',
+                                  },
+                                ]}
+                              >
+                                {formatStatValue(st.away, st.key)}
+                              </Text>
+                            </View>
+                            <View
+                              style={{
+                                flexDirection: 'row',
+                                height: 7,
+                                borderRadius: 4,
+                                overflow: 'hidden',
+                                backgroundColor: COLORS.surfaceElevated,
+                                gap: 2,
+                              }}
+                            >
+                              <View
+                                style={{
+                                  width: `${homePct}%`,
+                                  backgroundColor: resolvedColors.dom.fond,
+                                  height: '100%',
+                                  borderTopLeftRadius: 4,
+                                  borderBottomLeftRadius: 4,
+                                }}
+                              />
+                              <View
+                                style={{
+                                  width: `${awayPct}%`,
+                                  backgroundColor: resolvedColors.ext.fond,
+                                  height: '100%',
+                                  borderTopRightRadius: 4,
+                                  borderBottomRightRadius: 4,
+                                }}
+                              />
+                            </View>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  )}
+                </Card>
+
+                {/* Momentum Bar Chart */}
+                {momentumPoints.length > 0 && (
+                  <Card>
+                    <SectionHeader
+                      title="Momentum"
+                      accentColor={compAccent}
+                      rightSlot={
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                            <View
+                              style={{
+                                width: 8,
+                                height: 8,
+                                borderRadius: 4,
+                                backgroundColor: resolvedColors.dom.fond,
+                              }}
+                            />
+                            <Text style={{ fontSize: 11, color: COLORS.textMuted }}>
+                              {match.home_team.short}
+                            </Text>
+                          </View>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                            <View
+                              style={{
+                                width: 8,
+                                height: 8,
+                                borderRadius: 4,
+                                backgroundColor: resolvedColors.ext.fond,
+                              }}
+                            />
+                            <Text style={{ fontSize: 11, color: COLORS.textMuted }}>
+                              {match.away_team.short}
+                            </Text>
+                          </View>
+                        </View>
+                      }
+                    />
+
+                    {/* Vertical bars centered around 0 */}
+                    <View
+                      style={{
+                        height: 112,
+                        justifyContent: 'center',
+                        backgroundColor: COLORS.surfaceInset,
+                        borderWidth: 1,
+                        borderColor: COLORS.border,
+                        borderRadius: RADIUS.tile,
+                        paddingHorizontal: 8,
+                        paddingVertical: 8,
+                      }}
+                    >
+                      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 1 }}>
+                        {momentumPoints.map((pt, idx) => {
+                          const ratio = Math.min(1, Math.abs(pt.value) / maxMomentumAbs);
+                          const barHeight = Math.max(2, Math.round(ratio * 42));
+                          const isHomeDom = pt.value >= 0;
+                          return (
+                            <View
+                              key={`${pt.minute}-${idx}`}
+                              style={{
+                                flex: 1,
+                                height: '100%',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                              }}
+                            >
+                              <View
+                                style={{
+                                  flex: 1,
+                                  width: '100%',
+                                  justifyContent: 'flex-end',
+                                  alignItems: 'center',
+                                }}
+                              >
+                                {isHomeDom && pt.value !== 0 && (
+                                  <View
+                                    style={{
+                                      height: barHeight,
+                                      backgroundColor: resolvedColors.dom.fond,
+                                      width: '100%',
+                                      borderTopLeftRadius: 1,
+                                      borderTopRightRadius: 1,
+                                    }}
+                                  />
+                                )}
+                              </View>
+                              <View
+                                style={{ height: 1, width: '100%', backgroundColor: COLORS.border }}
+                              />
+                              <View
+                                style={{
+                                  flex: 1,
+                                  width: '100%',
+                                  justifyContent: 'flex-start',
+                                  alignItems: 'center',
+                                }}
+                              >
+                                {!isHomeDom && (
+                                  <View
+                                    style={{
+                                      height: barHeight,
+                                      backgroundColor: resolvedColors.ext.fond,
+                                      width: '100%',
+                                      borderBottomLeftRadius: 1,
+                                      borderBottomRightRadius: 1,
+                                    }}
+                                  />
+                                )}
+                              </View>
+                            </View>
+                          );
+                        })}
                       </View>
-                    )}
-                  </>
-                );
-              })()}
-            </View>
-          )}
+                    </View>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        justifyContent: 'space-between',
+                        marginTop: 5,
+                        paddingHorizontal: 4,
+                      }}
+                    >
+                      <Text style={[TABULAR_NUMS, { fontSize: 10, color: COLORS.placeholder }]}>
+                        0&apos;
+                      </Text>
+                      <Text style={[TABULAR_NUMS, { fontSize: 10, color: COLORS.placeholder }]}>
+                        45&apos;
+                      </Text>
+                      <Text style={[TABULAR_NUMS, { fontSize: 10, color: COLORS.placeholder }]}>
+                        90&apos;
+                      </Text>
+                    </View>
+                  </Card>
+                )}
+              </View>
+            )}
+
+            {/* TAB 3: Compositions */}
+            {activeTab === 'compos' && (
+              <View style={{ gap: 12 }}>
+                {/* Team selector */}
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    backgroundColor: COLORS.surface,
+                    borderWidth: 1,
+                    borderColor: COLORS.border,
+                    borderRadius: RADIUS.tile,
+                    padding: 4,
+                    gap: 4,
+                  }}
+                >
+                  {(
+                    [
+                      {
+                        side: 'home' as const,
+                        label: match.home_team.short || match.home_team.name,
+                        formation: match.lineups?.home_formation,
+                        color: resolvedColors.dom.fond,
+                      },
+                      {
+                        side: 'away' as const,
+                        label: match.away_team.short || match.away_team.name,
+                        formation: match.lineups?.away_formation,
+                        color: resolvedColors.ext.fond,
+                      },
+                    ] as const
+                  ).map((opt) => {
+                    const active = lineupSide === opt.side;
+                    return (
+                      <Pressable
+                        key={opt.side}
+                        onPress={() => {
+                          setLineupSide(opt.side);
+                          setExpandedPlayerId(null);
+                        }}
+                        style={{
+                          flex: 1,
+                          paddingVertical: 8,
+                          paddingHorizontal: 8,
+                          borderRadius: RADIUS.sm,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 6,
+                          backgroundColor: active ? COLORS.surfaceElevated : 'transparent',
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: 9,
+                            height: 9,
+                            borderRadius: 5,
+                            backgroundColor: opt.color,
+                          }}
+                        />
+                        <Text
+                          style={{
+                            fontSize: 12.5,
+                            fontWeight: '700',
+                            color: active ? COLORS.text : COLORS.textMuted,
+                          }}
+                          numberOfLines={1}
+                        >
+                          {opt.label}
+                        </Text>
+                        {opt.formation ? (
+                          <Text
+                            style={[
+                              TABULAR_NUMS,
+                              { fontSize: 11, fontWeight: '700', color: COLORS.primary },
+                            ]}
+                          >
+                            {opt.formation}
+                          </Text>
+                        ) : null}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                {(() => {
+                  const isHome = lineupSide === 'home';
+                  const team = isHome ? match.home_team : match.away_team;
+                  const formation = isHome
+                    ? match.lineups?.home_formation
+                    : match.lineups?.away_formation;
+                  const coach = isHome ? match.lineups?.home_coach : match.lineups?.away_coach;
+                  const starters = isHome
+                    ? match.lineups?.home ?? []
+                    : match.lineups?.away ?? [];
+                  const subs = isHome
+                    ? match.lineups?.home_subs ?? []
+                    : match.lineups?.away_subs ?? [];
+
+                  if (starters.length === 0 && subs.length === 0) {
+                    return (
+                      <EmptyState
+                        title="Compositions indisponibles"
+                        description="Les feuilles de match ne sont pas encore publiées pour cette rencontre."
+                      />
+                    );
+                  }
+
+                  return (
+                    <>
+                      {(coach || formation) && (
+                        <Card
+                          compact
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                          }}
+                        >
+                          <View>
+                            <Text
+                              style={{
+                                fontSize: 10.5,
+                                textTransform: 'uppercase',
+                                letterSpacing: 0.6,
+                                color: COLORS.textMuted,
+                                fontWeight: '700',
+                              }}
+                            >
+                              Entraîneur
+                            </Text>
+                            <Text
+                              style={{
+                                fontSize: 13.5,
+                                fontWeight: '700',
+                                color: COLORS.text,
+                                marginTop: 2,
+                              }}
+                            >
+                              {coach || 'Non renseigné'}
+                            </Text>
+                          </View>
+                          {formation ? (
+                            <Badge label={formation} color={compAccent} />
+                          ) : null}
+                        </Card>
+                      )}
+
+                      <Card>
+                        <SectionHeader
+                          title={`Titulaires (${starters.length})`}
+                          accentColor={compAccent}
+                        />
+                        {starters.map((p, idx) =>
+                          renderLineupRow(p, true, team.name, idx === starters.length - 1),
+                        )}
+                      </Card>
+
+                      {subs.length > 0 && (
+                        <Card>
+                          <SectionHeader
+                            title={`Remplaçants entrés (${subs.length})`}
+                            accentColor={COLORS.textMuted}
+                          />
+                          {subs.map((p, idx) =>
+                            renderLineupRow(p, false, team.name, idx === subs.length - 1),
+                          )}
+                        </Card>
+                      )}
+                    </>
+                  );
+                })()}
+              </View>
+            )}
+          </View>
         </ScrollView>
       )}
     </SafeAreaView>

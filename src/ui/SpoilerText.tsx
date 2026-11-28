@@ -1,38 +1,70 @@
-import React, { useState } from 'react';
-import { Pressable, Text } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Pressable, Text, type StyleProp, type TextStyle } from 'react-native';
 import { EyeOff } from 'lucide-react-native';
 
+import { COLORS, RADIUS, TABULAR_NUMS } from './theme';
+
 export interface SpoilerTextProps {
-  text: string;
+  value: string;
   hidden: boolean;
   placeholder?: string;
   className?: string;
+  style?: StyleProp<TextStyle>;
 }
 
 export function SpoilerText({
-  text,
+  value,
   hidden,
-  placeholder = 'Résultat masqué — toucher pour révéler',
+  placeholder = 'Toucher pour révéler',
   className = '',
+  style,
 }: SpoilerTextProps) {
   const [revealed, setRevealed] = useState(false);
 
-  const shouldHide = hidden && !revealed;
+  useEffect(() => {
+    if (!hidden) {
+      setRevealed(false);
+    }
+  }, [hidden]);
 
-  if (!shouldHide) {
-    return <Text className={`text-slate-100 ${className}`}>{text}</Text>;
+  if (!hidden || revealed) {
+    return (
+      <Text
+        className={className}
+        style={[TABULAR_NUMS, { color: COLORS.text }, style]}
+      >
+        {value}
+      </Text>
+    );
   }
 
   return (
     <Pressable
       onPress={() => setRevealed(true)}
-      style={({ pressed }) => [
-        pressed ? { opacity: 0.8 } : undefined,
-      ]}
-      className={`flex-row items-center self-start bg-slate-800/90 border border-slate-700/80 px-3 py-1.5 rounded-full ${className}`}
+      hitSlop={6}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        alignSelf: 'flex-start',
+        backgroundColor: COLORS.surfaceElevated,
+        borderWidth: 1,
+        borderColor: COLORS.border,
+        borderRadius: RADIUS.sm,
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        opacity: pressed ? 0.8 : 1,
+      })}
     >
-      <EyeOff size={14} color="#94A3B8" style={{ marginRight: 6 }} />
-      <Text className="text-xs font-medium text-slate-300">{placeholder}</Text>
+      <EyeOff size={12} color={COLORS.warnText} style={{ marginRight: 5 }} />
+      <Text
+        style={{
+          fontSize: 11,
+          fontWeight: '700',
+          color: COLORS.textSecondary,
+        }}
+      >
+        {placeholder}
+      </Text>
     </Pressable>
   );
 }

@@ -29,9 +29,9 @@ public enum LiveFeedSport: String, Codable, Hashable, CaseIterable {
 
     public var defaultAccentHex: String {
         switch self {
-        case .football: return "#22C55E"
+        case .football: return "#38BDF8"
         case .cycling: return "#F59E0B"
-        case .chess: return "#A855F7"
+        case .chess: return "#A78BFA"
         }
     }
 }
@@ -165,7 +165,7 @@ public struct LiveFeedPayload: Codable, Hashable {
                 value: "2 - 1",
                 spoilerSafeValue: "En cours",
                 timeLabel: "67'",
-                accentColor: "#22C55E",
+                accentColor: "#38BDF8",
                 deepLink: "sporthub://football",
                 isFavorite: true,
                 priority: 100
@@ -193,7 +193,7 @@ public struct LiveFeedPayload: Codable, Hashable {
                 value: "+0.4",
                 spoilerSafeValue: "À venir",
                 timeLabel: "15:00",
-                accentColor: "#A855F7",
+                accentColor: "#A78BFA",
                 deepLink: "sporthub://chess",
                 isFavorite: false,
                 priority: 60
@@ -407,18 +407,25 @@ public struct SportHubLiveActivityAttributes: ActivityAttributes {
 }
 #endif
 
-// MARK: - Dark Slate Theme Palette
+// MARK: - Unified Iriscore Design System Palette
 
 public enum SportHubPalette {
-    public static let canvas = Color(hex: "#0B1120")
-    public static let surface = Color(hex: "#111827")
-    public static let border = Color(hex: "#1E293B")
-    public static let textPrimary = Color(hex: "#F8FAFC")
-    public static let textSecondary = Color(hex: "#94A3B8")
+    public static let canvas = Color(hex: "#0B0F17")
+    public static let surface = Color(hex: "#151C28")
+    public static let surfaceElevated = Color(hex: "#202B3D")
+    public static let border = Color(hex: "#263248")
+    public static let textPrimary = Color(hex: "#F1F5F9")
+    public static let textSecondary = Color(hex: "#B3BFD3")
+    public static let textMuted = Color(hex: "#94A3B8")
+    public static let primary = Color(hex: "#38BDF8")
+    public static let french = Color(hex: "#60A5FA")
     public static let liveRed = Color(hex: "#EF4444")
-    public static let footballGreen = Color(hex: "#22C55E")
+    public static let liveText = Color(hex: "#FCA5A5")
+    public static let liveBg = Color(hex: "#450A0A")
+    public static let footballAccent = Color(hex: "#38BDF8")
+    public static let footballGreen = Color(hex: "#38BDF8")
     public static let cyclingAmber = Color(hex: "#F59E0B")
-    public static let chessPurple = Color(hex: "#A855F7")
+    public static let chessPurple = Color(hex: "#A78BFA")
 }
 
 public extension Color {
@@ -433,7 +440,7 @@ public extension Color {
         case 8:
             (r, g, b, a) = ((int >> 24) & 0xFF, (int >> 16) & 0xFF, (int >> 8) & 0xFF, int & 0xFF)
         default:
-            (r, g, b, a) = (34, 197, 94, 255)
+            (r, g, b, a) = (56, 189, 248, 255)
         }
         self.init(
             .sRGB,

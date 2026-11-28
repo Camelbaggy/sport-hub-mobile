@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Image, Text, View } from 'react-native';
 
+import { COLORS } from '@/ui';
+
 export interface TeamBadgeProps {
   name: string;
   shortName?: string;
@@ -58,20 +60,28 @@ export function TeamBadge({
   const showLogo = Boolean(trimmedLogo && !imageFailed);
   const initials = getInitials(name, shortName);
 
-  const badgeBg = color?.trim() || '#1E293B';
-  const badgeText = textColor?.trim() || '#F8FAFC';
+  const badgeBg = color?.trim() || COLORS.surfaceElevated;
+  const badgeText = textColor?.trim() || COLORS.text;
   const resolvedBorder =
     borderColor !== undefined && borderColor !== null && borderColor.trim().length > 0
       ? borderColor
       : showLogo
-        ? 'rgba(148, 163, 184, 0.2)'
-        : 'rgba(248, 250, 252, 0.16)';
+        ? COLORS.border
+        : 'rgba(241, 245, 249, 0.18)';
 
   const fontSize = Math.max(8, Math.round(size * (initials.length >= 3 ? 0.31 : 0.37)));
   const frenchDotSize = Math.max(7, Math.round(size * 0.28));
 
   return (
-    <View style={{ width: size, height: size }} className="relative items-center justify-center">
+    <View
+      style={{
+        width: size,
+        height: size,
+        position: 'relative',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
       {showLogo ? (
         <View
           style={{
@@ -80,10 +90,12 @@ export function TeamBadge({
             borderRadius: size / 2,
             borderColor: resolvedBorder,
             borderWidth: 1,
-            backgroundColor: 'rgba(15, 23, 42, 0.85)',
+            backgroundColor: COLORS.surfaceInset,
             padding: Math.max(2, Math.round(size * 0.1)),
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflow: 'hidden',
           }}
-          className="items-center justify-center overflow-hidden"
         >
           <Image
             source={{ uri: trimmedLogo }}
@@ -102,8 +114,10 @@ export function TeamBadge({
             backgroundColor: badgeBg,
             borderColor: resolvedBorder,
             borderWidth: 1,
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflow: 'hidden',
           }}
-          className="items-center justify-center overflow-hidden"
           accessibilityLabel={name}
         >
           <Text
@@ -112,8 +126,9 @@ export function TeamBadge({
               color: badgeText,
               fontSize,
               lineHeight: fontSize + 2,
+              fontWeight: '700',
+              letterSpacing: -0.2,
             }}
-            className="font-bold tracking-tight"
           >
             {initials}
           </Text>
@@ -123,14 +138,16 @@ export function TeamBadge({
       {isFrench && (
         <View
           style={{
+            position: 'absolute',
+            bottom: -1,
+            right: -1,
             width: frenchDotSize,
             height: frenchDotSize,
             borderRadius: frenchDotSize / 2,
             borderWidth: 1.5,
-            borderColor: '#0F172A',
-            backgroundColor: '#3B82F6',
+            borderColor: COLORS.bg,
+            backgroundColor: COLORS.french,
           }}
-          className="absolute -bottom-0.5 -right-0.5"
         />
       )}
     </View>

@@ -1,13 +1,14 @@
 import React from 'react';
 import { Text, View } from 'react-native';
 
-import { Badge, Card } from '@/ui';
+import { Badge, Card, COLORS, RADIUS, ScorePill } from '@/ui';
 import type { FootballMatch, MatchGoal } from '../types';
 import { TeamBadge } from './TeamBadge';
 
 export interface MatchCardProps {
   match: FootballMatch;
   competitionLabel?: string;
+  accentColor?: string;
   homeColor?: string;
   awayColor?: string;
   spoilerHidden: boolean;
@@ -59,6 +60,7 @@ function formatGoalSummary(goal: MatchGoal): string {
 export function MatchCard({
   match,
   competitionLabel,
+  accentColor,
   homeColor,
   awayColor,
   spoilerHidden,
@@ -80,8 +82,10 @@ export function MatchCard({
   const awayWon =
     canDetermineWinner && homeScore !== null && awayScore !== null && awayScore > homeScore;
 
-  const resolvedHomeColor = homeColor?.trim() || match.home_team.shirt_color?.trim() || '#334155';
-  const resolvedAwayColor = awayColor?.trim() || match.away_team.shirt_color?.trim() || '#334155';
+  const resolvedHomeColor =
+    homeColor?.trim() || match.home_team.shirt_color?.trim() || COLORS.surfaceElevated;
+  const resolvedAwayColor =
+    awayColor?.trim() || match.away_team.shirt_color?.trim() || COLORS.surfaceElevated;
 
   const visibleGoals = !spoilerHidden && Array.isArray(match.goals) ? match.goals.slice(0, 3) : [];
   const extraGoalsCount =
@@ -91,74 +95,102 @@ export function MatchCard({
   const penaltiesLabel = !spoilerHidden ? match.penalties?.trim() : '';
   const showFooter = visibleGoals.length > 0 || Boolean(penaltiesLabel);
 
-  const renderScoreSlot = (
-    score: number | null,
-    isWinner: boolean,
-    isLoser: boolean,
-    isHomeRow: boolean,
-  ) => {
-    if (displayState === 'upcoming') {
-      if (isHomeRow) {
-        return (
-          <Text className="text-xs font-semibold text-slate-400">
-            {match.kickoff?.trim() || 'À venir'}
-          </Text>
-        );
-      }
-      return <View className="w-6" />;
-    }
+  const compAccent = accentColor ?? COLORS.primary;
+  const leftStripeColor =
+    displayState === 'live'
+      ? COLORS.live
+      : match.is_french_match
+        ? COLORS.french
+        : compAccent;
 
-    if (spoilerHidden) {
-      return (
-        <View className="w-7 h-6 rounded-md bg-slate-800/90 border border-slate-700/80 items-center justify-center">
-          <Text className="text-xs font-bold text-slate-400">•</Text>
-        </View>
-      );
-    }
-
-    const scoreColorClass =
-      displayState === 'live'
-        ? 'text-emerald-400'
-        : isWinner
-          ? 'text-slate-50'
-          : isLoser
-            ? 'text-slate-400'
-            : 'text-slate-100';
-
-    return (
-      <Text
-        style={{ fontVariant: ['tabular-nums'] }}
-        className={`w-7 text-right text-base font-bold ${scoreColorClass}`}
-      >
-        {score !== null ? String(score) : '-'}
-      </Text>
-    );
-  };
+  const scoreValue =
+    displayState === 'upcoming'
+      ? match.kickoff?.trim() || '—'
+      : homeScore !== null && awayScore !== null
+        ? `${homeScore} - ${awayScore}`
+        : '- - -';
 
   return (
-    <Card onPress={onPress} className="p-3.5">
-      {/* Top Bar */}
-      <View className="flex-row items-center justify-between gap-2 mb-3">
-        <View className="flex-row items-center flex-1 flex-wrap gap-1.5">
+    <Card
+      onPress={onPress}
+      compact
+      accentColor={leftStripeColor}
+      highlightFrench={Boolean(match.is_french_match)}
+      style={{
+        borderRadius: RADIUS.tile,
+        paddingVertical: 10,
+        paddingHorizontal: 12,
+      }}
+    >
+      {/* Top Meta Bar */}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+          marginBottom: 8,
+        }}
+      >
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            flex: 1,
+            flexWrap: 'wrap',
+            gap: 5,
+          }}
+        >
           {Boolean(competitionLabel?.trim()) && (
             <Text
               numberOfLines={1}
-              className="text-xs font-semibold text-emerald-400"
+              style={{
+                fontSize: 11,
+                fontWeight: '700',
+                color: compAccent,
+                letterSpacing: 0.2,
+              }}
             >
               {competitionLabel}
             </Text>
           )}
           {Boolean(competitionLabel?.trim()) && Boolean(roundLabel) && (
-            <Text className="text-xs text-slate-600">•</Text>
+            <Text style={{ fontSize: 11, color: COLORS.placeholder }}>•</Text>
           )}
           {Boolean(roundLabel) && (
-            <Text numberOfLines={1} className="text-xs font-medium text-slate-400 shrink">
+            <Text
+              numberOfLines={1}
+              style={{
+                fontSize: 11,
+                fontWeight: '500',
+                color: COLORS.textMuted,
+                flexShrink: 1,
+              }}
+            >
               {roundLabel}
             </Text>
           )}
           {match.is_french_match && (
-            <View className="px-1.5 py-0.5 rounded-full bg-blue-500/15 border border-blue-400/30">
-              <Text className="text-[10px] font-bold text-blue-300 tracking-wide">FR</Text>
+            <View
+              style={{
+                paddingHorizontal: 5,
+                paddingVertical: 1,
+                borderRadius: RADIUS.pill,
+                backgroundColor: COLORS.frenchSoft,
+                borderWidth: 1,
+                borderColor: 'rgba(96, 165, 250, 0.35)',
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 9.5,
+                  fontWeight: '800',
+                  color: COLORS.french,
+                  letterSpacing: 0.4,
+                }}
+              >
+                FR
+              </Text>
             </View>
           )}
         </View>
@@ -172,86 +204,129 @@ export function MatchCard({
         )}
       </View>
 
-      {/* Team Rows */}
-      <View className="gap-2">
-        {/* Home Team */}
-        <View className="flex-row items-center justify-between gap-2">
-          <View className="flex-row items-center flex-1 min-w-0">
-            <View
-              style={{ backgroundColor: resolvedHomeColor }}
-              className="w-1 h-5 rounded-full mr-2.5"
-            />
+      {/* Compact 2-Row Teams + Right ScorePill */}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10,
+        }}
+      >
+        <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+          {/* Home Team */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', minWidth: 0 }}>
             <TeamBadge
               name={match.home_team.name}
               shortName={match.home_team.short}
               logo={match.home_team.logo}
               color={resolvedHomeColor}
-              size={24}
+              size={22}
               isFrench={match.home_team.is_french}
             />
             <Text
               numberOfLines={1}
-              className={`ml-2.5 text-sm flex-1 ${
-                homeWon
-                  ? 'font-bold text-slate-50'
+              style={{
+                marginLeft: 8,
+                fontSize: 14,
+                flex: 1,
+                fontWeight: homeWon ? '800' : awayWon ? '500' : '700',
+                color: homeWon
+                  ? COLORS.text
                   : awayWon
-                    ? 'font-medium text-slate-400'
-                    : 'font-semibold text-slate-100'
-              }`}
+                    ? COLORS.textMuted
+                    : COLORS.text,
+              }}
             >
               {match.home_team.name}
             </Text>
           </View>
-          {renderScoreSlot(homeScore, homeWon, awayWon, true)}
-        </View>
 
-        {/* Away Team */}
-        <View className="flex-row items-center justify-between gap-2">
-          <View className="flex-row items-center flex-1 min-w-0">
-            <View
-              style={{ backgroundColor: resolvedAwayColor }}
-              className="w-1 h-5 rounded-full mr-2.5"
-            />
+          {/* Away Team */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', minWidth: 0 }}>
             <TeamBadge
               name={match.away_team.name}
               shortName={match.away_team.short}
               logo={match.away_team.logo}
               color={resolvedAwayColor}
-              size={24}
+              size={22}
               isFrench={match.away_team.is_french}
             />
             <Text
               numberOfLines={1}
-              className={`ml-2.5 text-sm flex-1 ${
-                awayWon
-                  ? 'font-bold text-slate-50'
+              style={{
+                marginLeft: 8,
+                fontSize: 14,
+                flex: 1,
+                fontWeight: awayWon ? '800' : homeWon ? '500' : '700',
+                color: awayWon
+                  ? COLORS.text
                   : homeWon
-                    ? 'font-medium text-slate-400'
-                    : 'font-semibold text-slate-100'
-              }`}
+                    ? COLORS.textMuted
+                    : COLORS.text,
+              }}
             >
               {match.away_team.name}
             </Text>
           </View>
-          {renderScoreSlot(awayScore, awayWon, homeWon, false)}
         </View>
+
+        <ScorePill
+          value={scoreValue}
+          live={displayState === 'live'}
+          spoilerHidden={displayState !== 'upcoming' && spoilerHidden}
+          minWidth={54}
+        />
       </View>
 
       {/* Optional Footer: Scorers & Penalties */}
       {showFooter && (
-        <View className="mt-2.5 pt-2 border-t border-slate-800/80 flex-row items-center justify-between gap-2">
+        <View
+          style={{
+            marginTop: 8,
+            paddingTop: 7,
+            borderTopWidth: 1,
+            borderTopColor: COLORS.borderSubtle,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+          }}
+        >
           {visibleGoals.length > 0 ? (
-            <Text numberOfLines={1} className="text-[11px] text-slate-400 flex-1">
+            <Text
+              numberOfLines={1}
+              style={{
+                fontSize: 11,
+                color: COLORS.textMuted,
+                flex: 1,
+              }}
+            >
               {visibleGoals.map(formatGoalSummary).join(' · ')}
               {extraGoalsCount > 0 ? ` +${extraGoalsCount}` : ''}
             </Text>
           ) : (
-            <View className="flex-1" />
+            <View style={{ flex: 1 }} />
           )}
 
           {Boolean(penaltiesLabel) && (
-            <View className="px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30">
-              <Text className="text-[10px] font-semibold text-emerald-400">
+            <View
+              style={{
+                paddingHorizontal: 6,
+                paddingVertical: 2,
+                borderRadius: 6,
+                backgroundColor: COLORS.primarySoft,
+                borderWidth: 1,
+                borderColor: 'rgba(56, 189, 248, 0.35)',
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 10,
+                  fontWeight: '700',
+                  color: COLORS.primary,
+                }}
+              >
                 TAB {penaltiesLabel}
               </Text>
             </View>

@@ -2,8 +2,8 @@ import React from 'react';
 import { Text, View } from 'react-native';
 import { Calendar, Flag, Trophy } from 'lucide-react-native';
 
-import { Card, SpoilerText } from '@/ui';
-import { flagCodeToEmoji, formatRank } from '../api';
+import { Badge, COLORS, Card, RADIUS, SpoilerText, TABULAR_NUMS } from '@/ui';
+import { flagCodeToEmoji, formatRank, getCategoryMeta } from '../api';
 import type { CyclingRaceSummary } from '../types';
 import { CategoryBadge } from './CategoryBadge';
 
@@ -73,34 +73,15 @@ function StatusPill({ status }: { status?: string }) {
   const normalized = (status ?? '').toLowerCase();
 
   if (normalized === 'in_progress' || normalized === 'ongoing' || normalized === 'live') {
-    return (
-      <View className="flex-row items-center rounded-full border border-red-500/40 bg-red-500/15 px-2 py-0.5">
-        <View className="mr-1.5 h-1.5 w-1.5 rounded-full bg-red-500" />
-        <Text className="text-[10px] font-bold uppercase tracking-wider text-red-400">
-          En cours
-        </Text>
-      </View>
-    );
+    return <Badge variant="live" label="En cours" />;
   }
 
   if (normalized === 'finished') {
-    return (
-      <View className="rounded-full border border-slate-700/80 bg-slate-800/80 px-2 py-0.5">
-        <Text className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-          Terminée
-        </Text>
-      </View>
-    );
+    return <Badge variant="finished" label="Terminée" />;
   }
 
   if (normalized === 'upcoming') {
-    return (
-      <View className="rounded-full border border-blue-500/30 bg-blue-500/10 px-2 py-0.5">
-        <Text className="text-[10px] font-semibold uppercase tracking-wider text-blue-400">
-          À venir
-        </Text>
-      </View>
-    );
+    return <Badge variant="upcoming" label="À venir" />;
   }
 
   return null;
@@ -112,6 +93,7 @@ export function RaceCard({
   highlighted = false,
   onPress,
 }: RaceCardProps) {
+  const catMeta = getCategoryMeta(race.category);
   const flagEmoji = flagCodeToEmoji(race.flag ?? race.country);
   const dateLabel = formatDateRange(race.start_date, race.end_date);
 
@@ -121,7 +103,7 @@ export function RaceCard({
 
   const stageProgressLabel = isStageRace
     ? race.stages_total != null
-      ? `Étapes ${race.stages_done ?? 0}/${race.stages_total}`
+      ? `Ét. ${race.stages_done ?? 0}/${race.stages_total}`
       : race.stages_done != null
         ? `${race.stages_done} étape${race.stages_done > 1 ? 's' : ''}`
         : null
@@ -156,22 +138,60 @@ export function RaceCard({
   return (
     <Card
       onPress={onPress}
-      accentColor={highlighted ? '#F59E0B' : undefined}
-      className={highlighted ? 'border-amber-500/35' : ''}
+      accentColor={catMeta.bgHex}
+      compact
+      style={{
+        paddingVertical: 10,
+        paddingHorizontal: 12,
+        borderRadius: RADIUS.tile,
+        ...(highlighted
+          ? {
+              borderColor: 'rgba(245, 158, 11, 0.45)',
+            }
+          : {}),
+      }}
     >
       {/* Top Row: Flag, Race Name, CategoryBadge, Status */}
-      <View className="flex-row items-start justify-between gap-2">
-        <View className="flex-row items-center gap-2 flex-1 min-w-0">
-          {flagEmoji ? <Text className="text-lg">{flagEmoji}</Text> : null}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          gap: 8,
+        }}
+      >
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 7,
+            flex: 1,
+            minWidth: 0,
+          }}
+        >
+          {flagEmoji ? <Text style={{ fontSize: 16 }}>{flagEmoji}</Text> : null}
           <Text
-            className="text-base font-bold text-slate-50 flex-1"
+            style={{
+              fontSize: 14.5,
+              fontWeight: '700',
+              color: COLORS.text,
+              flex: 1,
+              letterSpacing: -0.1,
+            }}
             numberOfLines={2}
           >
             {race.name}
           </Text>
         </View>
 
-        <View className="flex-row items-center gap-1.5 shrink-0">
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 5,
+            flexShrink: 0,
+          }}
+        >
           <CategoryBadge
             category={race.category}
             uciClass={race.uci_class}
@@ -183,18 +203,49 @@ export function RaceCard({
 
       {/* Meta Row: Date Range & Stage Progress */}
       {(dateLabel || stageProgressLabel) && (
-        <View className="mt-2 flex-row flex-wrap items-center gap-x-3 gap-y-1">
+        <View
+          style={{
+            marginTop: 7,
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            columnGap: 10,
+            rowGap: 4,
+          }}
+        >
           {dateLabel ? (
-            <View className="flex-row items-center gap-1.5">
-              <Calendar size={12} color="#94A3B8" />
-              <Text className="text-xs text-slate-400">{dateLabel}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              <Calendar size={12} color={COLORS.textMuted} />
+              <Text
+                style={[
+                  TABULAR_NUMS,
+                  { fontSize: 12, color: COLORS.textMuted },
+                ]}
+              >
+                {dateLabel}
+              </Text>
             </View>
           ) : null}
 
           {stageProgressLabel ? (
-            <View className="flex-row items-center gap-1.5">
-              <Flag size={12} color="#F59E0B" />
-              <Text className="text-xs font-medium text-amber-400">
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                backgroundColor: COLORS.warnSoft,
+                borderRadius: 6,
+                paddingHorizontal: 6,
+                paddingVertical: 2,
+              }}
+            >
+              <Flag size={11} color={COLORS.cycling} />
+              <Text
+                style={[
+                  TABULAR_NUMS,
+                  { fontSize: 11, fontWeight: '700', color: COLORS.warnText },
+                ]}
+              >
                 {stageProgressLabel}
               </Text>
             </View>
@@ -204,25 +255,39 @@ export function RaceCard({
 
       {/* Result Row: Winner / GC Leader + Best French */}
       {hasResultSection && (
-        <View className="mt-3 border-t border-slate-800/80 pt-2.5">
+        <View
+          style={{
+            marginTop: 9,
+            borderTopWidth: 1,
+            borderTopColor: COLORS.borderSubtle,
+            paddingTop: 8,
+          }}
+        >
           {spoilerHidden ? (
             <SpoilerText
-              text={combinedSpoilerText}
+              value={combinedSpoilerText}
               hidden={true}
               placeholder="Résultat masqué — toucher pour révéler"
               className="text-xs"
             />
           ) : (
-            <View className="gap-1.5">
+            <View style={{ gap: 5 }}>
               {primaryRider?.name ? (
-                <View className="flex-row items-center gap-1.5">
-                  <Trophy size={13} color="#F59E0B" />
-                  <Text className="text-xs text-slate-400">{primaryLabel} :</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Trophy size={12.5} color={COLORS.cycling} />
+                  <Text style={{ fontSize: 12, color: COLORS.textMuted }}>
+                    {primaryLabel} :
+                  </Text>
                   {primaryFlag ? (
-                    <Text className="text-xs">{primaryFlag}</Text>
+                    <Text style={{ fontSize: 12 }}>{primaryFlag}</Text>
                   ) : null}
                   <Text
-                    className="text-xs font-semibold text-slate-100 flex-1"
+                    style={{
+                      fontSize: 12.5,
+                      fontWeight: '700',
+                      color: COLORS.text,
+                      flex: 1,
+                    }}
                     numberOfLines={1}
                   >
                     {primaryRider.name}
@@ -231,18 +296,36 @@ export function RaceCard({
               ) : null}
 
               {hasBestFrench && bestFrench ? (
-                <View className="flex-row items-center gap-1.5">
-                  <View className="rounded bg-indigo-500/20 border border-indigo-400/40 px-1.5 py-0.5">
-                    <Text className="text-[10px] font-bold text-indigo-300">
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <View
+                    style={{
+                      borderRadius: 4,
+                      backgroundColor: COLORS.frenchSoft,
+                      borderWidth: 1,
+                      borderColor: 'rgba(96, 165, 250, 0.38)',
+                      paddingHorizontal: 5,
+                      paddingVertical: 1,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 9.5,
+                        fontWeight: '800',
+                        color: COLORS.french,
+                      }}
+                    >
                       FR
                     </Text>
                   </View>
                   <Text
-                    className="text-xs text-slate-300 flex-1"
+                    style={[
+                      TABULAR_NUMS,
+                      { fontSize: 12, color: COLORS.textSecondary, flex: 1 },
+                    ]}
                     numberOfLines={1}
                   >
                     Meilleur FR :{' '}
-                    <Text className="font-semibold text-slate-100">
+                    <Text style={{ fontWeight: '700', color: COLORS.text }}>
                       {bestFrench.rider.name}
                     </Text>{' '}
                     ({formatRank(bestFrench.rank)})

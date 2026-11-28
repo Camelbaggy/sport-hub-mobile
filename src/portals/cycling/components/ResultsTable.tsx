@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View, type ViewStyle } from 'react-native';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
 
+import { COLORS, RADIUS, TABULAR_NUMS } from '@/ui';
 import {
   flagCodeToEmoji,
   formatGapSeconds,
@@ -26,11 +27,55 @@ export interface ResultsTableProps {
   maxInitialRows?: number;
 }
 
-function getRankColorClass(rank?: number | null): string {
-  if (rank === 1) return 'text-amber-400 font-bold';
-  if (rank === 2) return 'text-slate-200 font-bold';
-  if (rank === 3) return 'text-amber-600 font-bold';
-  return 'text-slate-400 font-semibold';
+function RankCell({ rank }: { rank?: number | null }) {
+  if (rank === 1 || rank === 2 || rank === 3) {
+    const bg =
+      rank === 1 ? COLORS.gold : rank === 2 ? COLORS.silver : COLORS.bronze;
+    return (
+      <View style={{ width: 34, alignItems: 'center', marginRight: 6 }}>
+        <View
+          style={{
+            width: 24,
+            height: 24,
+            borderRadius: 12,
+            backgroundColor: bg,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Text
+            style={[
+              TABULAR_NUMS,
+              {
+                fontSize: 12,
+                fontWeight: '800',
+                color: COLORS.onBright,
+              },
+            ]}
+          >
+            {rank}
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ width: 34, alignItems: 'center', marginRight: 6 }}>
+      <Text
+        style={[
+          TABULAR_NUMS,
+          {
+            fontSize: 12.5,
+            fontWeight: '600',
+            color: COLORS.textMuted,
+          },
+        ]}
+      >
+        {rank != null ? String(rank) : '—'}
+      </Text>
+    </View>
+  );
 }
 
 function formatTimeOrGap(
@@ -78,8 +123,17 @@ export function ResultsTable({
     const allTeams = teamRows ?? [];
     if (allTeams.length === 0) {
       return (
-        <View className="rounded-2xl border border-slate-800 bg-slate-900 p-5 items-center">
-          <Text className="text-sm text-slate-400">
+        <View
+          style={{
+            borderRadius: RADIUS.tile,
+            borderWidth: 1,
+            borderColor: COLORS.border,
+            backgroundColor: COLORS.surface,
+            padding: 20,
+            alignItems: 'center',
+          }}
+        >
+          <Text style={{ fontSize: 13, color: COLORS.textMuted }}>
             Aucun classement par équipes disponible.
           </Text>
         </View>
@@ -90,16 +144,64 @@ export function ResultsTable({
     const hasMoreTeams = !showAll && allTeams.length > maxInitialRows;
 
     return (
-      <View className="rounded-2xl border border-slate-800 bg-slate-900 overflow-hidden">
+      <View
+        style={{
+          borderRadius: RADIUS.tile,
+          borderWidth: 1,
+          borderColor: COLORS.border,
+          backgroundColor: COLORS.surface,
+          overflow: 'hidden',
+        }}
+      >
         {/* Header */}
-        <View className="flex-row items-center border-b border-slate-800 bg-slate-950/60 px-3 py-2.5">
-          <Text className="w-10 text-xs font-semibold uppercase tracking-wider text-slate-400">
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            borderBottomWidth: 1,
+            borderBottomColor: COLORS.border,
+            backgroundColor: COLORS.surfaceInset,
+            paddingHorizontal: 10,
+            paddingVertical: 8,
+          }}
+        >
+          <Text
+            style={{
+              width: 34,
+              marginRight: 6,
+              textAlign: 'center',
+              fontSize: 10.5,
+              fontWeight: '700',
+              textTransform: 'uppercase',
+              letterSpacing: 0.6,
+              color: COLORS.textMuted,
+            }}
+          >
             #
           </Text>
-          <Text className="flex-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <Text
+            style={{
+              flex: 1,
+              fontSize: 10.5,
+              fontWeight: '700',
+              textTransform: 'uppercase',
+              letterSpacing: 0.6,
+              color: COLORS.textMuted,
+            }}
+          >
             Équipe
           </Text>
-          <Text className="w-24 text-right text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <Text
+            style={{
+              width: 86,
+              textAlign: 'right',
+              fontSize: 10.5,
+              fontWeight: '700',
+              textTransform: 'uppercase',
+              letterSpacing: 0.6,
+              color: COLORS.textMuted,
+            }}
+          >
             Temps / Écart
           </Text>
         </View>
@@ -111,29 +213,68 @@ export function ResultsTable({
             teamRow.time_s,
             teamRow.gap_s,
           );
+          const isFrenchTeam = teamRow.nationality?.toUpperCase() === 'FRA';
 
           return (
             <View
               key={`${teamRow.team}-${teamRow.rank}-${index}`}
-              className={`flex-row items-center px-3 py-2.5 ${
-                index < visibleTeams.length - 1 ? 'border-b border-slate-800/70' : ''
-              }`}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingHorizontal: 10,
+                paddingVertical: 9,
+                backgroundColor: isFrenchTeam
+                  ? COLORS.frenchSoft
+                  : index % 2 === 1
+                    ? COLORS.zebra
+                    : 'transparent',
+                borderLeftWidth: isFrenchTeam ? 3 : 0,
+                borderLeftColor: isFrenchTeam ? COLORS.french : 'transparent',
+                borderBottomWidth: index < visibleTeams.length - 1 ? 1 : 0,
+                borderBottomColor: COLORS.borderSubtle,
+              }}
             >
-              <Text className={`w-10 text-xs ${getRankColorClass(teamRow.rank)}`}>
-                {formatRank(teamRow.rank)}
-              </Text>
+              <RankCell rank={teamRow.rank} />
 
-              <View className="flex-1 flex-row items-center gap-2 min-w-0 pr-2">
-                {flagEmoji ? <Text className="text-sm">{flagEmoji}</Text> : null}
+              <View
+                style={{
+                  flex: 1,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  minWidth: 0,
+                  paddingRight: 8,
+                }}
+              >
+                {flagEmoji ? (
+                  <Text style={{ fontSize: 13 }}>{flagEmoji}</Text>
+                ) : null}
                 <Text
-                  className="text-sm font-medium text-slate-100 flex-1"
+                  style={{
+                    fontSize: 13,
+                    fontWeight: teamRow.rank === 1 ? '700' : '600',
+                    color: COLORS.text,
+                    flex: 1,
+                  }}
                   numberOfLines={1}
                 >
                   {teamRow.team}
                 </Text>
               </View>
 
-              <Text className="w-24 text-right text-xs font-mono text-slate-300">
+              <Text
+                style={[
+                  TABULAR_NUMS,
+                  {
+                    width: 86,
+                    textAlign: 'right',
+                    fontSize: 12,
+                    fontWeight: teamRow.rank === 1 ? '700' : '500',
+                    color:
+                      teamRow.rank === 1 ? COLORS.text : COLORS.textSecondary,
+                  },
+                ]}
+              >
                 {timeLabel}
               </Text>
             </View>
@@ -143,11 +284,23 @@ export function ResultsTable({
         {hasMoreTeams && (
           <Pressable
             onPress={() => setShowAll(true)}
-            style={({ pressed }) => (pressed ? { opacity: 0.75 } : undefined)}
-            className="border-t border-slate-800 bg-slate-950/40 py-3 items-center"
+            style={({ pressed }) => ({
+              borderTopWidth: 1,
+              borderTopColor: COLORS.border,
+              backgroundColor: pressed
+                ? COLORS.surfaceHover
+                : COLORS.surfaceInset,
+              paddingVertical: 11,
+              alignItems: 'center',
+            })}
             accessibilityRole="button"
           >
-            <Text className="text-xs font-semibold text-amber-400">
+            <Text
+              style={[
+                TABULAR_NUMS,
+                { fontSize: 12, fontWeight: '700', color: COLORS.cycling },
+              ]}
+            >
               Voir tout ({allTeams.length})
             </Text>
           </Pressable>
@@ -158,8 +311,17 @@ export function ResultsTable({
 
   if (rankedRows.length === 0 && nonFinishers.length === 0) {
     return (
-      <View className="rounded-2xl border border-slate-800 bg-slate-900 p-5 items-center">
-        <Text className="text-sm text-slate-400">
+      <View
+        style={{
+          borderRadius: RADIUS.tile,
+          borderWidth: 1,
+          borderColor: COLORS.border,
+          backgroundColor: COLORS.surface,
+          padding: 20,
+          alignItems: 'center',
+        }}
+      >
+        <Text style={{ fontSize: 13, color: COLORS.textMuted }}>
           Aucun résultat disponible.
         </Text>
       </View>
@@ -170,17 +332,65 @@ export function ResultsTable({
   const hasMoreRows = !showAll && rankedRows.length > maxInitialRows;
 
   return (
-    <View className="gap-3">
-      <View className="rounded-2xl border border-slate-800 bg-slate-900 overflow-hidden">
+    <View style={{ gap: 10 }}>
+      <View
+        style={{
+          borderRadius: RADIUS.tile,
+          borderWidth: 1,
+          borderColor: COLORS.border,
+          backgroundColor: COLORS.surface,
+          overflow: 'hidden',
+        }}
+      >
         {/* Header Row */}
-        <View className="flex-row items-center border-b border-slate-800 bg-slate-950/60 px-3 py-2.5">
-          <Text className="w-10 text-xs font-semibold uppercase tracking-wider text-slate-400">
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            borderBottomWidth: 1,
+            borderBottomColor: COLORS.border,
+            backgroundColor: COLORS.surfaceInset,
+            paddingHorizontal: 10,
+            paddingVertical: 8,
+          }}
+        >
+          <Text
+            style={{
+              width: 34,
+              marginRight: 6,
+              textAlign: 'center',
+              fontSize: 10.5,
+              fontWeight: '700',
+              textTransform: 'uppercase',
+              letterSpacing: 0.6,
+              color: COLORS.textMuted,
+            }}
+          >
             #
           </Text>
-          <Text className="flex-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <Text
+            style={{
+              flex: 1,
+              fontSize: 10.5,
+              fontWeight: '700',
+              textTransform: 'uppercase',
+              letterSpacing: 0.6,
+              color: COLORS.textMuted,
+            }}
+          >
             Coureur
           </Text>
-          <Text className="w-24 text-right text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <Text
+            style={{
+              width: 86,
+              textAlign: 'right',
+              fontSize: 10.5,
+              fontWeight: '700',
+              textTransform: 'uppercase',
+              letterSpacing: 0.6,
+              color: COLORS.textMuted,
+            }}
+          >
             {mode === 'points' ? 'Pts' : 'Temps / Écart'}
           </Text>
         </View>
@@ -200,34 +410,76 @@ export function ResultsTable({
               ? `${row.points ?? 0} pts`
               : formatTimeOrGap(row.rank, row.time_s, row.gap_s);
 
-          const rowClasses = [
-            'flex-row items-center px-3 py-2.5',
-            index < visibleRows.length - 1 ? 'border-b border-slate-800/70' : '',
-            isFavorite ? 'bg-amber-500/10 border-l-2 border-amber-500' : '',
-          ]
-            .filter(Boolean)
-            .join(' ');
+          const baseBg = isFavorite
+            ? COLORS.warnSoft
+            : isFrench
+              ? COLORS.frenchSoft
+              : index % 2 === 1
+                ? COLORS.zebra
+                : 'transparent';
+
+          const leftAccent = isFavorite
+            ? COLORS.cycling
+            : isFrench
+              ? COLORS.french
+              : undefined;
+
+          const rowStyle: ViewStyle = {
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingHorizontal: 10,
+            paddingVertical: 8.5,
+            backgroundColor: baseBg,
+            borderBottomWidth: index < visibleRows.length - 1 ? 1 : 0,
+            borderBottomColor: COLORS.borderSubtle,
+            ...(leftAccent
+              ? {
+                  borderLeftWidth: 3,
+                  borderLeftColor: leftAccent,
+                  paddingLeft: 7,
+                }
+              : {}),
+          };
 
           const rowContent = (
             <>
-              <Text className={`w-10 text-xs ${getRankColorClass(row.rank)}`}>
-                {formatRank(row.rank)}
-              </Text>
+              <RankCell rank={row.rank} />
 
-              <View className="flex-1 min-w-0 pr-2">
-                <View className="flex-row items-center gap-1.5">
-                  {flagEmoji ? <Text className="text-sm">{flagEmoji}</Text> : null}
+              <View style={{ flex: 1, minWidth: 0, paddingRight: 8 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  {flagEmoji ? (
+                    <Text style={{ fontSize: 13 }}>{flagEmoji}</Text>
+                  ) : null}
                   <Text
-                    className={`text-sm font-medium shrink ${
-                      isFavorite ? 'text-amber-200 font-semibold' : 'text-slate-100'
-                    }`}
+                    style={{
+                      fontSize: 13,
+                      fontWeight:
+                        isFavorite || row.rank === 1 ? '700' : '600',
+                      color: isFavorite ? COLORS.warnText : COLORS.text,
+                      flexShrink: 1,
+                    }}
                     numberOfLines={1}
                   >
                     {riderName}
                   </Text>
                   {isFrench ? (
-                    <View className="rounded bg-indigo-500/20 border border-indigo-400/40 px-1 py-0.5">
-                      <Text className="text-[9px] font-bold text-indigo-300">
+                    <View
+                      style={{
+                        borderRadius: 4,
+                        backgroundColor: COLORS.frenchSoft,
+                        borderWidth: 1,
+                        borderColor: 'rgba(96, 165, 250, 0.38)',
+                        paddingHorizontal: 4,
+                        paddingVertical: 0.5,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 9,
+                          fontWeight: '800',
+                          color: COLORS.french,
+                        }}
+                      >
                         FR
                       </Text>
                     </View>
@@ -236,7 +488,11 @@ export function ResultsTable({
 
                 {rider?.team ? (
                   <Text
-                    className="mt-0.5 text-[11px] text-slate-400"
+                    style={{
+                      marginTop: 1,
+                      fontSize: 11,
+                      color: COLORS.textMuted,
+                    }}
                     numberOfLines={1}
                   >
                     {rider.team}
@@ -245,9 +501,17 @@ export function ResultsTable({
               </View>
 
               <Text
-                className={`w-24 text-right text-xs font-mono ${
-                  row.rank === 1 ? 'font-bold text-slate-50' : 'text-slate-300'
-                }`}
+                style={[
+                  TABULAR_NUMS,
+                  {
+                    width: 86,
+                    textAlign: 'right',
+                    fontSize: 12,
+                    fontWeight: row.rank === 1 ? '700' : '500',
+                    color:
+                      row.rank === 1 ? COLORS.text : COLORS.textSecondary,
+                  },
+                ]}
               >
                 {valueLabel}
               </Text>
@@ -259,8 +523,10 @@ export function ResultsTable({
               <Pressable
                 key={`${row.rider_id}-${row.rank ?? index}`}
                 onPress={() => onPressRider(row.rider_id)}
-                style={({ pressed }) => (pressed ? { opacity: 0.75 } : undefined)}
-                className={rowClasses}
+                style={({ pressed }) => [
+                  rowStyle,
+                  pressed ? { backgroundColor: COLORS.surfaceHover } : undefined,
+                ]}
                 accessibilityRole="button"
                 accessibilityLabel={`${formatRank(row.rank)} ${riderName}`}
               >
@@ -272,7 +538,7 @@ export function ResultsTable({
           return (
             <View
               key={`${row.rider_id}-${row.rank ?? index}`}
-              className={rowClasses}
+              style={rowStyle}
             >
               {rowContent}
             </View>
@@ -283,11 +549,23 @@ export function ResultsTable({
         {hasMoreRows && (
           <Pressable
             onPress={() => setShowAll(true)}
-            style={({ pressed }) => (pressed ? { opacity: 0.75 } : undefined)}
-            className="border-t border-slate-800 bg-slate-950/40 py-3 items-center"
+            style={({ pressed }) => ({
+              borderTopWidth: 1,
+              borderTopColor: COLORS.border,
+              backgroundColor: pressed
+                ? COLORS.surfaceHover
+                : COLORS.surfaceInset,
+              paddingVertical: 11,
+              alignItems: 'center',
+            })}
             accessibilityRole="button"
           >
-            <Text className="text-xs font-semibold text-amber-400">
+            <Text
+              style={[
+                TABULAR_NUMS,
+                { fontSize: 12, fontWeight: '700', color: COLORS.cycling },
+              ]}
+            >
               Voir tout ({rankedRows.length})
             </Text>
           </Pressable>
@@ -296,25 +574,49 @@ export function ResultsTable({
 
       {/* Non-Finishers Collapsible Footer */}
       {nonFinishers.length > 0 && (
-        <View className="rounded-2xl border border-slate-800 bg-slate-900/70 overflow-hidden">
+        <View
+          style={{
+            borderRadius: RADIUS.tile,
+            borderWidth: 1,
+            borderColor: COLORS.border,
+            backgroundColor: COLORS.surface,
+            overflow: 'hidden',
+          }}
+        >
           <Pressable
             onPress={() => setShowNonFinishers((prev) => !prev)}
-            style={({ pressed }) => (pressed ? { opacity: 0.8 } : undefined)}
-            className="flex-row items-center justify-between px-3.5 py-2.5"
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingHorizontal: 12,
+              paddingVertical: 10,
+              backgroundColor: pressed ? COLORS.surfaceHover : 'transparent',
+            })}
             accessibilityRole="button"
           >
-            <Text className="text-xs font-semibold text-slate-400">
+            <Text
+              style={[
+                TABULAR_NUMS,
+                { fontSize: 12, fontWeight: '700', color: COLORS.textMuted },
+              ]}
+            >
               Abandons / Non classés ({nonFinishers.length})
             </Text>
             {showNonFinishers ? (
-              <ChevronUp size={16} color="#94A3B8" />
+              <ChevronUp size={16} color={COLORS.textMuted} />
             ) : (
-              <ChevronDown size={16} color="#94A3B8" />
+              <ChevronDown size={16} color={COLORS.textMuted} />
             )}
           </Pressable>
 
           {showNonFinishers && (
-            <View className="border-t border-slate-800">
+            <View
+              style={{
+                borderTopWidth: 1,
+                borderTopColor: COLORS.border,
+              }}
+            >
               {nonFinishers.map((row, index) => {
                 const rider = ridersMap?.[row.rider_id];
                 const riderName = rider?.name ?? row.rider_id;
@@ -327,39 +629,104 @@ export function ResultsTable({
                 );
                 const isFavorite = Boolean(favoriteRiderIds?.has(row.rider_id));
 
-                const rowClasses = [
-                  'flex-row items-center px-3 py-2',
-                  index < nonFinishers.length - 1
-                    ? 'border-b border-slate-800/60'
-                    : '',
-                  isFavorite ? 'bg-amber-500/10 border-l-2 border-amber-500' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ');
+                const dnfStyle: ViewStyle = {
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  paddingHorizontal: 10,
+                  paddingVertical: 8,
+                  backgroundColor: isFavorite
+                    ? COLORS.warnSoft
+                    : isFrench
+                      ? COLORS.frenchSoft
+                      : index % 2 === 1
+                        ? COLORS.zebra
+                        : 'transparent',
+                  borderBottomWidth: index < nonFinishers.length - 1 ? 1 : 0,
+                  borderBottomColor: COLORS.borderSubtle,
+                  ...(isFavorite
+                    ? {
+                        borderLeftWidth: 3,
+                        borderLeftColor: COLORS.cycling,
+                        paddingLeft: 7,
+                      }
+                    : isFrench
+                      ? {
+                          borderLeftWidth: 3,
+                          borderLeftColor: COLORS.french,
+                          paddingLeft: 7,
+                        }
+                      : {}),
+                };
 
                 const inner = (
                   <>
-                    <View className="w-12">
-                      <View className="self-start rounded bg-slate-800 border border-slate-700 px-1.5 py-0.5">
-                        <Text className="text-[10px] font-bold text-slate-400">
+                    <View style={{ width: 44, marginRight: 6 }}>
+                      <View
+                        style={{
+                          alignSelf: 'flex-start',
+                          borderRadius: 5,
+                          backgroundColor: COLORS.surfaceElevated,
+                          borderWidth: 1,
+                          borderColor: COLORS.border,
+                          paddingHorizontal: 5,
+                          paddingVertical: 1.5,
+                        }}
+                      >
+                        <Text
+                          style={[
+                            TABULAR_NUMS,
+                            {
+                              fontSize: 10,
+                              fontWeight: '700',
+                              color: COLORS.textMuted,
+                            },
+                          ]}
+                        >
                           {statusLabel}
                         </Text>
                       </View>
                     </View>
 
-                    <View className="flex-1 flex-row items-center gap-1.5 min-w-0">
+                    <View
+                      style={{
+                        flex: 1,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 5,
+                        minWidth: 0,
+                      }}
+                    >
                       {flagEmoji ? (
-                        <Text className="text-xs">{flagEmoji}</Text>
+                        <Text style={{ fontSize: 12 }}>{flagEmoji}</Text>
                       ) : null}
                       <Text
-                        className="text-xs text-slate-300 shrink"
+                        style={{
+                          fontSize: 12.5,
+                          color: COLORS.textSecondary,
+                          flexShrink: 1,
+                        }}
                         numberOfLines={1}
                       >
                         {riderName}
                       </Text>
                       {isFrench ? (
-                        <View className="rounded bg-indigo-500/20 border border-indigo-400/40 px-1 py-0.5">
-                          <Text className="text-[9px] font-bold text-indigo-300">
+                        <View
+                          style={{
+                            borderRadius: 4,
+                            backgroundColor: COLORS.frenchSoft,
+                            borderWidth: 1,
+                            borderColor: 'rgba(96, 165, 250, 0.38)',
+                            paddingHorizontal: 4,
+                            paddingVertical: 0.5,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 9,
+                              fontWeight: '800',
+                              color: COLORS.french,
+                            }}
+                          >
                             FR
                           </Text>
                         </View>
@@ -368,7 +735,13 @@ export function ResultsTable({
 
                     {rider?.team ? (
                       <Text
-                        className="ml-2 max-w-[110px] text-right text-[11px] text-slate-500"
+                        style={{
+                          marginLeft: 8,
+                          maxWidth: 110,
+                          textAlign: 'right',
+                          fontSize: 11,
+                          color: COLORS.textMuted,
+                        }}
                         numberOfLines={1}
                       >
                         {rider.team}
@@ -382,10 +755,12 @@ export function ResultsTable({
                     <Pressable
                       key={`dnf-${row.rider_id}-${index}`}
                       onPress={() => onPressRider(row.rider_id)}
-                      style={({ pressed }) =>
-                        pressed ? { opacity: 0.75 } : undefined
-                      }
-                      className={rowClasses}
+                      style={({ pressed }) => [
+                        dnfStyle,
+                        pressed
+                          ? { backgroundColor: COLORS.surfaceHover }
+                          : undefined,
+                      ]}
                       accessibilityRole="button"
                     >
                       {inner}
@@ -396,7 +771,7 @@ export function ResultsTable({
                 return (
                   <View
                     key={`dnf-${row.rider_id}-${index}`}
-                    className={rowClasses}
+                    style={dnfStyle}
                   >
                     {inner}
                   </View>

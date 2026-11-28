@@ -2,7 +2,7 @@ import React from 'react';
 import { Text, View } from 'react-native';
 import { Calendar, MapPin, Trophy } from 'lucide-react-native';
 
-import { Card, SpoilerText } from '@/ui';
+import { Card, COLORS, RADIUS, SpoilerText, TABULAR_NUMS } from '@/ui';
 import { flagCodeToEmoji, formatDisplayName, getCategoryMeta } from '../api';
 import type { ChessMergedTournamentItem, ChessTournamentStatus } from '../types';
 import { ChessCategoryBadge } from './ChessCategoryBadge';
@@ -80,9 +80,36 @@ function formatDateRange(debut?: string, fin?: string): string | null {
 function TournamentStatusBadge({ status }: { status: ChessTournamentStatus }) {
   if (status === 'en_cours') {
     return (
-      <View className="flex-row items-center rounded-full border border-red-500/40 bg-red-500/15 px-2 py-0.5">
-        <View className="mr-1.5 h-1.5 w-1.5 rounded-full bg-red-500" />
-        <Text className="text-[10px] font-bold uppercase tracking-wider text-red-400">
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          borderRadius: RADIUS.pill,
+          borderWidth: 1,
+          borderColor: 'rgba(16, 185, 129, 0.42)',
+          backgroundColor: COLORS.winSoft,
+          paddingHorizontal: 7,
+          paddingVertical: 2,
+        }}
+      >
+        <View
+          style={{
+            width: 6,
+            height: 6,
+            borderRadius: 3,
+            backgroundColor: COLORS.win,
+            marginRight: 5,
+          }}
+        />
+        <Text
+          style={{
+            fontSize: 10,
+            fontWeight: '700',
+            textTransform: 'uppercase',
+            letterSpacing: 0.5,
+            color: COLORS.winText,
+          }}
+        >
           En cours
         </Text>
       </View>
@@ -91,8 +118,25 @@ function TournamentStatusBadge({ status }: { status: ChessTournamentStatus }) {
 
   if (status === 'a_venir') {
     return (
-      <View className="rounded-full border border-blue-500/30 bg-blue-500/10 px-2 py-0.5">
-        <Text className="text-[10px] font-semibold uppercase tracking-wider text-blue-400">
+      <View
+        style={{
+          borderRadius: RADIUS.pill,
+          borderWidth: 1,
+          borderColor: 'rgba(56, 189, 248, 0.38)',
+          backgroundColor: COLORS.primarySoft,
+          paddingHorizontal: 7,
+          paddingVertical: 2,
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 10,
+            fontWeight: '700',
+            textTransform: 'uppercase',
+            letterSpacing: 0.5,
+            color: COLORS.primary,
+          }}
+        >
           À venir
         </Text>
       </View>
@@ -100,8 +144,25 @@ function TournamentStatusBadge({ status }: { status: ChessTournamentStatus }) {
   }
 
   return (
-    <View className="rounded-full border border-slate-700/80 bg-slate-800/80 px-2 py-0.5">
-      <Text className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+    <View
+      style={{
+        borderRadius: RADIUS.pill,
+        borderWidth: 1,
+        borderColor: COLORS.border,
+        backgroundColor: COLORS.surfaceElevated,
+        paddingHorizontal: 7,
+        paddingVertical: 2,
+      }}
+    >
+      <Text
+        style={{
+          fontSize: 10,
+          fontWeight: '700',
+          textTransform: 'uppercase',
+          letterSpacing: 0.5,
+          color: COLORS.textMuted,
+        }}
+      >
         Terminé
       </Text>
     </View>
@@ -146,43 +207,95 @@ export function TournamentCard({
     : '';
 
   return (
-    <Card onPress={onPress} accentColor={categoryMeta.color}>
+    <Card onPress={onPress} accentColor={categoryMeta.color} compact>
       {/* Top Row: Name + Category & Status */}
-      <View className="flex-row items-start justify-between gap-2">
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          gap: 8,
+        }}
+      >
         <Text
-          className="flex-1 text-base font-bold text-slate-50"
+          style={{
+            flex: 1,
+            fontSize: 15,
+            fontWeight: '700',
+            color: COLORS.text,
+            letterSpacing: -0.2,
+          }}
           numberOfLines={2}
         >
           {tournament.nom}
         </Text>
 
-        <View className="shrink-0 flex-row items-center gap-1.5">
+        <View
+          style={{
+            flexShrink: 0,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 5,
+          }}
+        >
           <ChessCategoryBadge category={tournament.categorie} compact />
           <TournamentStatusBadge status={tournament.statut} />
         </View>
       </View>
 
       {/* Meta Row: Location, Dates & French players pill */}
-      <View className="mt-2 flex-row flex-wrap items-center gap-x-3 gap-y-1.5">
+      <View
+        style={{
+          marginTop: 7,
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          columnGap: 10,
+          rowGap: 5,
+        }}
+      >
         {tournament.lieu ? (
-          <View className="flex-row items-center gap-1">
-            <MapPin size={12} color="#94A3B8" />
-            <Text className="text-xs text-slate-400" numberOfLines={1}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <MapPin size={12} color={COLORS.textMuted} />
+            <Text
+              style={{ fontSize: 12, color: COLORS.textMuted }}
+              numberOfLines={1}
+            >
               {tournament.lieu}
             </Text>
           </View>
         ) : null}
 
         {dateLabel ? (
-          <View className="flex-row items-center gap-1">
-            <Calendar size={12} color="#94A3B8" />
-            <Text className="text-xs text-slate-400">{dateLabel}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Calendar size={12} color={COLORS.textMuted} />
+            <Text
+              style={[TABULAR_NUMS, { fontSize: 12, color: COLORS.textMuted }]}
+            >
+              {dateLabel}
+            </Text>
           </View>
         ) : null}
 
         {tournament.nb_francais > 0 ? (
-          <View className="flex-row items-center rounded-full border border-blue-400/35 bg-blue-500/15 px-2 py-0.5">
-            <Text className="text-[10px] font-semibold text-blue-300">
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              borderRadius: RADIUS.pill,
+              borderWidth: 1,
+              borderColor: 'rgba(96, 165, 250, 0.38)',
+              backgroundColor: COLORS.frenchSoft,
+              paddingHorizontal: 7,
+              paddingVertical: 1.5,
+            }}
+          >
+            <Text
+              style={[
+                TABULAR_NUMS,
+                { fontSize: 10, fontWeight: '700', color: COLORS.french },
+              ]}
+            >
               🇫🇷 {tournament.nb_francais} FR
             </Text>
           </View>
@@ -191,30 +304,49 @@ export function TournamentCard({
 
       {/* Leader / Winner Row */}
       {primaryPerson && primaryName ? (
-        <View className="mt-3 border-t border-slate-800/80 pt-2.5">
+        <View
+          style={{
+            marginTop: 10,
+            borderTopWidth: 1,
+            borderTopColor: COLORS.borderSubtle,
+            paddingTop: 8,
+          }}
+        >
           {spoilerHidden ? (
             <SpoilerText
-              text={spoilerSummary}
+              value={spoilerSummary}
               hidden={true}
               placeholder="Résultat masqué — toucher pour révéler"
               className="text-xs"
             />
           ) : (
-            <View className="flex-row items-center gap-1.5">
-              <Trophy size={13} color="#FBBF24" />
-              <Text className="text-xs text-slate-400">{primaryLabel} :</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Trophy size={13} color={COLORS.elo} />
+              <Text style={{ fontSize: 12, color: COLORS.textMuted }}>
+                {primaryLabel} :
+              </Text>
               {primaryFlag ? (
-                <Text className="text-xs">{primaryFlag}</Text>
+                <Text style={{ fontSize: 12 }}>{primaryFlag}</Text>
               ) : null}
               <TitleBadge title={primaryPerson.titre} compact />
               <Text
-                className="flex-1 text-xs font-semibold text-slate-100"
+                style={{
+                  flex: 1,
+                  fontSize: 12.5,
+                  fontWeight: '700',
+                  color: COLORS.text,
+                }}
                 numberOfLines={1}
               >
                 {primaryName}
               </Text>
               {primaryScore ? (
-                <Text className="text-xs font-semibold text-amber-300">
+                <Text
+                  style={[
+                    TABULAR_NUMS,
+                    { fontSize: 12, fontWeight: '700', color: COLORS.elo },
+                  ]}
+                >
                   {primaryScore}
                 </Text>
               ) : null}

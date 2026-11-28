@@ -6,7 +6,7 @@ import { useRouter } from 'expo-router';
 import { AlertCircle } from 'lucide-react-native';
 
 import { useAuth } from '@/store';
-import { COLORS, Card } from '@/ui';
+import { Card, COLORS, RADIUS } from '@/ui';
 
 export default function AuthCallbackScreen() {
   const { user, handleAuthCallbackUrl } = useAuth();
@@ -56,32 +56,86 @@ export default function AuthCallbackScreen() {
   }, [url, handleAuthCallbackUrl, router]);
 
   return (
-    <SafeAreaView className="flex-1 bg-slate-950 items-center justify-center px-6">
+    <SafeAreaView
+      style={{
+        flex: 1,
+        backgroundColor: COLORS.bg,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 24,
+      }}
+    >
       {errorMsg ? (
-        <Card className="w-full max-w-sm items-center">
-          <View className="w-12 h-12 rounded-full bg-red-500/10 border border-red-500/30 items-center justify-center mb-4">
-            <AlertCircle size={24} color="#F87171" />
+        <Card style={{ width: '100%', maxWidth: 360, alignItems: 'center', padding: 20 }}>
+          <View
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: 24,
+              backgroundColor: COLORS.lossSoft,
+              borderWidth: 1,
+              borderColor: COLORS.liveBorder,
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: 14,
+            }}
+          >
+            <AlertCircle size={22} color={COLORS.lossText} />
           </View>
-          <Text className="text-base font-semibold text-slate-100 text-center mb-2">
+          <Text
+            style={{
+              fontSize: 16,
+              fontWeight: '700',
+              color: COLORS.text,
+              textAlign: 'center',
+              marginBottom: 6,
+            }}
+          >
             Connexion impossible
           </Text>
-          <Text className="text-xs text-slate-400 text-center mb-5 leading-relaxed">
+          <Text
+            style={{
+              fontSize: 12.5,
+              color: COLORS.textMuted,
+              textAlign: 'center',
+              marginBottom: 18,
+              lineHeight: 18,
+            }}
+          >
             {errorMsg}
           </Text>
           <Pressable
             onPress={() => router.replace('/(auth)/login')}
-            style={({ pressed }) => [pressed ? { opacity: 0.85 } : undefined]}
-            className="bg-blue-600 px-5 py-2.5 rounded-xl"
+            style={({ pressed }) => ({
+              backgroundColor: COLORS.primary,
+              paddingHorizontal: 18,
+              paddingVertical: 10,
+              borderRadius: RADIUS.md,
+              opacity: pressed ? 0.85 : 1,
+            })}
           >
-            <Text className="text-sm font-semibold text-white">
+            <Text
+              style={{
+                fontSize: 13.5,
+                fontWeight: '700',
+                color: COLORS.onBright,
+              }}
+            >
               Retour à la connexion
             </Text>
           </Pressable>
         </Card>
       ) : (
-        <View className="items-center">
+        <View style={{ alignItems: 'center' }}>
           <ActivityIndicator size="large" color={COLORS.primary} />
-          <Text className="text-sm font-medium text-slate-300 mt-4">
+          <Text
+            style={{
+              fontSize: 13.5,
+              fontWeight: '500',
+              color: COLORS.textSecondary,
+              marginTop: 14,
+            }}
+          >
             Vérification du lien de connexion...
           </Text>
         </View>

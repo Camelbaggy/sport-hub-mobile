@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { COLORS, RADIUS } from '@/ui';
 import { JERSEY_META, flagCodeToEmoji } from '../api';
 
 export type JerseyType = 'gc' | 'points' | 'mountain' | 'youth';
@@ -13,6 +14,13 @@ export interface JerseyBadgeProps {
   compact?: boolean;
   onPress?: () => void;
 }
+
+const JERSEY_ACCENT: Record<JerseyType, string> = {
+  gc: '#FACC15',
+  points: '#22C55E',
+  mountain: '#EF4444',
+  youth: '#F8FAFC',
+};
 
 function JerseySwatch({
   type,
@@ -30,7 +38,7 @@ function JerseySwatch({
   const showPolkaDots = Boolean(isPolkaDot || type === 'mountain');
 
   if (showPolkaDots) {
-    const dotSize = Math.max(3, Math.round(size * 0.24));
+    const dotSize = Math.max(3, Math.round(size * 0.25));
     return (
       <View
         style={{
@@ -38,12 +46,14 @@ function JerseySwatch({
           height: size,
           borderRadius: size / 2,
           backgroundColor: '#FFFFFF',
-          borderColor: borderHex || '#EF4444',
+          borderColor: '#EF4444',
           borderWidth: 1.5,
+          alignItems: 'center',
+          justifyContent: 'center',
+          overflow: 'hidden',
         }}
-        className="items-center justify-center overflow-hidden"
       >
-        <View className="flex-row items-center justify-center gap-[2px]">
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
           <View
             style={{
               width: dotSize,
@@ -97,15 +107,26 @@ export function JerseyBadge({
   onPress,
 }: JerseyBadgeProps) {
   const meta = JERSEY_META[type];
+  const accentColor = JERSEY_ACCENT[type];
   const flagEmoji = flagCodeToEmoji(flag ?? nationality);
   const label = compact ? meta.shortLabel : meta.label;
-  const swatchSize = compact ? 12 : 16;
+  const swatchSize = compact ? 13 : 16;
 
-  const content = (
+  const renderContent = (pressed = false) => (
     <View
-      className={`flex-row items-center rounded-xl border border-slate-800 bg-slate-900 ${
-        compact ? 'px-2.5 py-1.5 gap-1.5' : 'px-3 py-2 gap-2.5'
-      }`}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: pressed ? COLORS.surfaceHover : COLORS.surface,
+        borderWidth: 1,
+        borderColor: COLORS.border,
+        borderLeftWidth: 3,
+        borderLeftColor: accentColor,
+        borderRadius: compact ? RADIUS.md : RADIUS.tile,
+        paddingHorizontal: compact ? 9 : 11,
+        paddingVertical: compact ? 6 : 9,
+        gap: compact ? 7 : 9,
+      }}
     >
       <JerseySwatch
         type={type}
@@ -115,25 +136,46 @@ export function JerseyBadge({
         size={swatchSize}
       />
 
-      <View className={compact ? 'flex-row items-center gap-1.5 shrink' : 'flex-1 min-w-0'}>
+      <View
+        style={
+          compact
+            ? { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }
+            : { flex: 1, minWidth: 0 }
+        }
+      >
         <Text
-          className={`font-semibold uppercase tracking-wide text-slate-400 ${
-            compact ? 'text-[10px]' : 'text-[11px]'
-          }`}
+          style={{
+            fontSize: compact ? 10 : 10.5,
+            fontWeight: '700',
+            textTransform: 'uppercase',
+            letterSpacing: 0.4,
+            color: COLORS.textMuted,
+          }}
           numberOfLines={1}
         >
           {label}
         </Text>
 
         {riderName ? (
-          <View className="flex-row items-center gap-1 shrink">
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 4,
+              flexShrink: 1,
+              marginTop: compact ? 0 : 1,
+            }}
+          >
             {flagEmoji ? (
-              <Text className={compact ? 'text-xs' : 'text-sm'}>{flagEmoji}</Text>
+              <Text style={{ fontSize: compact ? 12 : 13 }}>{flagEmoji}</Text>
             ) : null}
             <Text
-              className={`font-semibold text-slate-100 shrink ${
-                compact ? 'text-xs' : 'text-sm'
-              }`}
+              style={{
+                fontSize: compact ? 12 : 13,
+                fontWeight: '700',
+                color: COLORS.text,
+                flexShrink: 1,
+              }}
               numberOfLines={1}
             >
               {riderName}
@@ -148,16 +190,15 @@ export function JerseyBadge({
     return (
       <Pressable
         onPress={onPress}
-        style={({ pressed }) => (pressed ? { opacity: 0.8 } : undefined)}
         accessibilityRole="button"
         accessibilityLabel={
           riderName ? `${meta.label} : ${riderName}` : meta.label
         }
       >
-        {content}
+        {({ pressed }) => renderContent(pressed)}
       </Pressable>
     );
   }
 
-  return content;
+  return renderContent(false);
 }

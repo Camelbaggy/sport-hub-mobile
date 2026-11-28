@@ -18,15 +18,24 @@ import {
   type SearchableEntity,
 } from '@/portals';
 import { useFavorites, usePreferences } from '@/store';
-import { Badge, Card, EmptyState, PortalIcon } from '@/ui';
+import {
+  Badge,
+  COLORS,
+  EmptyState,
+  FilterChips,
+  type FilterChipOption,
+  PortalIcon,
+  RADIUS,
+  ScreenHeader,
+} from '@/ui';
 
 type SportFilter = 'all' | 'football' | 'cycling' | 'chess';
 
-const SPORT_FILTERS: Array<{ key: SportFilter; label: string; color?: string }> = [
+const SPORT_FILTERS: FilterChipOption<SportFilter>[] = [
   { key: 'all', label: 'Tous' },
-  { key: 'football', label: 'Football', color: '#10B981' },
-  { key: 'cycling', label: 'Cyclisme', color: '#F59E0B' },
-  { key: 'chess', label: 'Échecs', color: '#8B5CF6' },
+  { key: 'football', label: 'Football', accentColor: COLORS.football },
+  { key: 'cycling', label: 'Cyclisme', accentColor: COLORS.cycling },
+  { key: 'chess', label: 'Échecs', accentColor: COLORS.chess },
 ];
 
 export default function SearchScreen() {
@@ -53,163 +62,234 @@ export default function SearchScreen() {
     queryFn: () => searchAllPortals(debouncedQuery, targetPortals),
   });
 
-  const renderItem = ({ item }: { item: SearchableEntity }) => {
+  const renderItem = ({
+    item,
+    index,
+  }: {
+    item: SearchableEntity;
+    index: number;
+  }) => {
     const portal = getPortal(item.sport);
-    const accentColor = portal?.accentColor ?? '#3B82F6';
+    const accentColor = portal?.accentColor ?? COLORS.primary;
     const favorited = isFavorite(item.sport, item.entityType, item.id);
+    const isFirst = index === 0;
+    const isLast = index === results.length - 1;
 
     return (
-      <Card
-        className="mb-3"
+      <Pressable
         onPress={() => {
           const target = item.deepLink || portal?.route;
           if (target) {
             router.push(target as Href);
           }
         }}
+        style={({ pressed }) => ({
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          minHeight: 54,
+          paddingHorizontal: 12,
+          paddingVertical: 9,
+          backgroundColor: pressed ? COLORS.surfaceHover : COLORS.surface,
+          borderLeftWidth: 1,
+          borderRightWidth: 1,
+          borderTopWidth: isFirst ? 1 : 0,
+          borderBottomWidth: isLast ? 1 : 1,
+          borderLeftColor: COLORS.border,
+          borderRightColor: COLORS.border,
+          borderTopColor: COLORS.border,
+          borderBottomColor: isLast ? COLORS.border : COLORS.borderSubtle,
+          borderTopLeftRadius: isFirst ? RADIUS.card : 0,
+          borderTopRightRadius: isFirst ? RADIUS.card : 0,
+          borderBottomLeftRadius: isLast ? RADIUS.card : 0,
+          borderBottomRightRadius: isLast ? RADIUS.card : 0,
+        })}
       >
-        <View className="flex-row items-center justify-between">
-          <View className="flex-row items-center flex-1 mr-3">
-            <View
-              style={{ backgroundColor: `${accentColor}20` }}
-              className="w-10 h-10 rounded-xl items-center justify-center mr-3"
-            >
-              <PortalIcon
-                icon={portal?.icon ?? item.sport}
-                color={accentColor}
-                size={20}
-              />
-            </View>
-
-            <View className="flex-1">
-              <View className="flex-row items-center gap-2 flex-wrap">
-                {item.flag && <Text className="text-sm">{item.flag}</Text>}
-                <Text
-                  className="text-sm font-semibold text-slate-50"
-                  numberOfLines={1}
-                >
-                  {item.name}
-                </Text>
-                {item.badge && (
-                  <Badge
-                    variant="neutral"
-                    color={accentColor}
-                    label={item.badge}
-                  />
-                )}
-              </View>
-              {item.subtitle && (
-                <Text
-                  className="text-xs text-slate-400 mt-0.5"
-                  numberOfLines={1}
-                >
-                  {item.subtitle}
-                </Text>
-              )}
-            </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 10 }}>
+          <View
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: RADIUS.sm,
+              backgroundColor: `${accentColor}1F`,
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginRight: 10,
+            }}
+          >
+            <PortalIcon
+              icon={portal?.icon ?? item.sport}
+              color={accentColor}
+              size={17}
+            />
           </View>
 
-          <Pressable
-            onPress={() => {
-              void toggleFavorite({
-                sport: item.sport,
-                entityType: item.entityType,
-                entityId: item.id,
-                entityName: item.name,
-                metadata: item.metadata,
-              });
-            }}
-            hitSlop={8}
-            accessibilityLabel={
-              favorited ? 'Retirer des favoris' : 'Ajouter aux favoris'
-            }
-            className={`w-10 h-10 rounded-xl items-center justify-center border ${
-              favorited
-                ? 'bg-amber-500/15 border-amber-500/40'
-                : 'bg-slate-800/80 border-slate-700'
-            }`}
-          >
-            <Star
-              size={18}
-              color={favorited ? '#FBBF24' : '#94A3B8'}
-              fill={favorited ? '#FBBF24' : 'transparent'}
-            />
-          </Pressable>
+          <View style={{ flex: 1 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              {item.flag && <Text style={{ fontSize: 13 }}>{item.flag}</Text>}
+              <Text
+                numberOfLines={1}
+                style={{
+                  fontSize: 14,
+                  fontWeight: '700',
+                  color: COLORS.text,
+                  flexShrink: 1,
+                }}
+              >
+                {item.name}
+              </Text>
+              {item.badge && (
+                <Badge
+                  variant="neutral"
+                  color={accentColor}
+                  label={item.badge}
+                />
+              )}
+            </View>
+            {item.subtitle && (
+              <Text
+                numberOfLines={1}
+                style={{
+                  fontSize: 12,
+                  color: COLORS.textMuted,
+                  marginTop: 1.5,
+                }}
+              >
+                {item.subtitle}
+              </Text>
+            )}
+          </View>
         </View>
-      </Card>
+
+        <Pressable
+          onPress={() => {
+            void toggleFavorite({
+              sport: item.sport,
+              entityType: item.entityType,
+              entityId: item.id,
+              entityName: item.name,
+              metadata: item.metadata,
+            });
+          }}
+          hitSlop={8}
+          accessibilityLabel={
+            favorited ? 'Retirer des favoris' : 'Ajouter aux favoris'
+          }
+          style={({ pressed }) => ({
+            width: 36,
+            height: 36,
+            borderRadius: RADIUS.md,
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderWidth: 1,
+            backgroundColor: favorited
+              ? COLORS.warnSoft
+              : pressed
+                ? COLORS.surfaceHover
+                : COLORS.surfaceElevated,
+            borderColor: favorited
+              ? 'rgba(245, 158, 11, 0.45)'
+              : COLORS.border,
+          })}
+        >
+          <Star
+            size={16}
+            color={favorited ? COLORS.warnText : COLORS.textMuted}
+            fill={favorited ? COLORS.warnText : 'transparent'}
+          />
+        </Pressable>
+      </Pressable>
     );
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-slate-950" edges={['top', 'left', 'right']}>
-      <View className="px-4 pt-4 pb-2">
-        <Text className="text-2xl font-bold text-slate-50 tracking-tight mb-3">
-          Recherche universelle
-        </Text>
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: COLORS.bg }}
+      edges={['top', 'left', 'right']}
+    >
+      <ScreenHeader title="Recherche" bordered={false} />
 
-        {/* Search Input */}
-        <View className="flex-row items-center bg-slate-900 border border-slate-800 rounded-2xl px-3.5 py-2.5 mb-3">
-          <Search size={18} color="#64748B" style={{ marginRight: 10 }} />
-          <TextInput
-            value={rawQuery}
-            onChangeText={setRawQuery}
-            placeholder="Équipe, coureur, joueur, compétition..."
-            placeholderTextColor="#475569"
-            autoCapitalize="none"
-            autoCorrect={false}
-            className="flex-1 text-slate-100 text-sm"
-          />
-          {rawQuery.length > 0 && (
-            <Pressable
-              onPress={() => setRawQuery('')}
-              hitSlop={8}
-              className="p-1 rounded-full bg-slate-800"
-            >
-              <X size={14} color="#94A3B8" />
-            </Pressable>
-          )}
-        </View>
-
-        {/* Sport Filter Chips */}
-        <View className="flex-row flex-wrap gap-2 mb-2">
-          {SPORT_FILTERS.map((filter) => {
-            const active = selectedSport === filter.key;
-            return (
+      {/* Sticky Compact Search Bar + Sport FilterChips */}
+      <View
+        style={{
+          backgroundColor: COLORS.bg,
+          borderBottomWidth: 1,
+          borderBottomColor: COLORS.border,
+          paddingBottom: 10,
+        }}
+      >
+        <View style={{ paddingHorizontal: 14, marginBottom: 10 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              backgroundColor: COLORS.surface,
+              borderWidth: 1,
+              borderColor: COLORS.border,
+              borderRadius: RADIUS.tile,
+              paddingHorizontal: 12,
+              minHeight: 42,
+            }}
+          >
+            <Search size={16} color={COLORS.placeholder} style={{ marginRight: 9 }} />
+            <TextInput
+              value={rawQuery}
+              onChangeText={setRawQuery}
+              placeholder="Équipe, coureur, joueur, compétition..."
+              placeholderTextColor={COLORS.placeholder}
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={{
+                flex: 1,
+                color: COLORS.text,
+                fontSize: 14,
+                paddingVertical: 8,
+              }}
+            />
+            {rawQuery.length > 0 && (
               <Pressable
-                key={filter.key}
-                onPress={() => setSelectedSport(filter.key)}
-                style={
-                  active && filter.color
-                    ? {
-                        backgroundColor: `${filter.color}20`,
-                        borderColor: filter.color,
-                      }
-                    : undefined
-                }
-                className={`px-3.5 py-1.5 rounded-full border ${
-                  active
-                    ? 'bg-blue-600/20 border-blue-500'
-                    : 'bg-slate-900 border-slate-800'
-                }`}
+                onPress={() => setRawQuery('')}
+                hitSlop={8}
+                style={{
+                  width: 24,
+                  height: 24,
+                  borderRadius: 12,
+                  backgroundColor: COLORS.surfaceElevated,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
               >
-                <Text
-                  style={active && filter.color ? { color: filter.color } : undefined}
-                  className={`text-xs font-semibold ${
-                    active ? 'text-blue-400' : 'text-slate-400'
-                  }`}
-                >
-                  {filter.label}
-                </Text>
+                <X size={13} color={COLORS.textSecondary} />
               </Pressable>
-            );
-          })}
+            )}
+          </View>
         </View>
+
+        <FilterChips
+          options={SPORT_FILTERS}
+          activeKey={selectedSport}
+          onChange={setSelectedSport}
+          contentPaddingHorizontal={14}
+        />
       </View>
 
       {isLoading || (isFetching && results.length === 0) ? (
-        <View className="flex-1 items-center justify-center px-4">
-          <ActivityIndicator size="large" color="#3B82F6" />
-          <Text className="text-xs text-slate-400 mt-3">
+        <View
+          style={{
+            flex: 1,
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingHorizontal: 16,
+          }}
+        >
+          <ActivityIndicator size="large" color={COLORS.primary} />
+          <Text
+            style={{
+              fontSize: 12.5,
+              color: COLORS.textMuted,
+              marginTop: 10,
+            }}
+          >
             Recherche dans les portails...
           </Text>
         </View>
@@ -218,7 +298,7 @@ export default function SearchScreen() {
           data={results}
           keyExtractor={(item) => `${item.sport}:${item.entityType}:${item.id}`}
           renderItem={renderItem}
-          contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
+          contentContainerStyle={{ padding: 14, paddingBottom: 28 }}
           ListEmptyComponent={
             <EmptyState
               title="Aucun résultat"

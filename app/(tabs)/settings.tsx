@@ -31,7 +31,16 @@ import {
   useFavorites,
   usePreferences,
 } from '@/store';
-import { Badge, Card, PortalIcon } from '@/ui';
+import {
+  Badge,
+  Card,
+  COLORS,
+  PortalIcon,
+  RADIUS,
+  ScreenHeader,
+  SectionHeader,
+  TABULAR_NUMS,
+} from '@/ui';
 import {
   displayOrUpdateLiveNotification,
   fetchLiveFeed,
@@ -226,26 +235,60 @@ export default function SettingsScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-slate-950" edges={['top', 'left', 'right']}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
-        <Text className="text-2xl font-bold text-slate-50 tracking-tight mb-5">
-          Réglages
-        </Text>
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: COLORS.bg }}
+      edges={['top', 'left', 'right']}
+    >
+      <ScreenHeader title="Réglages" />
 
+      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 28 }}>
         {/* Account Card */}
-        <Card className="mb-6">
-          <View className="flex-row items-center justify-between mb-4">
-            <View className="flex-row items-center flex-1 mr-3">
-              <View className="w-11 h-11 rounded-xl bg-blue-600/20 border border-blue-500/30 items-center justify-center mr-3">
-                <User size={20} color="#60A5FA" />
+        <Card compact style={{ marginBottom: 18 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: 12,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 10 }}>
+              <View
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: RADIUS.md,
+                  backgroundColor: COLORS.primarySoft,
+                  borderWidth: 1,
+                  borderColor: 'rgba(56, 189, 248, 0.35)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginRight: 11,
+                }}
+              >
+                <User size={18} color={COLORS.primary} />
               </View>
-              <View className="flex-1">
-                <Text className="text-base font-semibold text-slate-50" numberOfLines={1}>
+              <View style={{ flex: 1 }}>
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    fontSize: 15,
+                    fontWeight: '700',
+                    color: COLORS.text,
+                  }}
+                >
                   {user
                     ? profile?.display_name?.trim() || 'Compte Iriscore'
                     : 'Mode Aperçu local'}
                 </Text>
-                <Text className="text-xs text-slate-400 mt-0.5" numberOfLines={1}>
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    fontSize: 12,
+                    color: COLORS.textMuted,
+                    marginTop: 1.5,
+                  }}
+                >
                   {user?.email ??
                     (isGuestMode
                       ? 'Données enregistrées uniquement sur cet appareil'
@@ -262,11 +305,27 @@ export default function SettingsScreen() {
           {user ? (
             <Pressable
               onPress={handleConfirmSignOut}
-              style={({ pressed }) => [pressed ? { opacity: 0.85 } : undefined]}
-              className="flex-row items-center justify-center bg-red-500/10 border border-red-500/30 rounded-xl py-2.5"
+              style={({ pressed }) => ({
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: COLORS.lossSoft,
+                borderWidth: 1,
+                borderColor: COLORS.liveBorder,
+                borderRadius: RADIUS.md,
+                minHeight: 42,
+                paddingVertical: 9,
+                opacity: pressed ? 0.8 : 1,
+              })}
             >
-              <LogOut size={16} color="#F87171" style={{ marginRight: 8 }} />
-              <Text className="text-sm font-semibold text-red-300">
+              <LogOut size={15} color={COLORS.lossText} style={{ marginRight: 7 }} />
+              <Text
+                style={{
+                  fontSize: 13.5,
+                  fontWeight: '700',
+                  color: COLORS.liveText,
+                }}
+              >
                 Se déconnecter
               </Text>
             </Pressable>
@@ -275,11 +334,25 @@ export default function SettingsScreen() {
               onPress={() => {
                 void handleAuthAction();
               }}
-              style={({ pressed }) => [pressed ? { opacity: 0.85 } : undefined]}
-              className="flex-row items-center justify-center bg-blue-600 rounded-xl py-2.5"
+              style={({ pressed }) => ({
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: COLORS.primary,
+                borderRadius: RADIUS.md,
+                minHeight: 42,
+                paddingVertical: 9,
+                opacity: pressed ? 0.85 : 1,
+              })}
             >
-              <LogIn size={16} color="#FFFFFF" style={{ marginRight: 8 }} />
-              <Text className="text-sm font-semibold text-white">
+              <LogIn size={15} color={COLORS.onBright} style={{ marginRight: 7 }} />
+              <Text
+                style={{
+                  fontSize: 13.5,
+                  fontWeight: '700',
+                  color: COLORS.onBright,
+                }}
+              >
                 Se connecter avec un compte
               </Text>
             </Pressable>
@@ -287,18 +360,27 @@ export default function SettingsScreen() {
         </Card>
 
         {/* Mode Sans Spoiler */}
-        <Text className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">
-          Mode Sans Spoiler
-        </Text>
-        <Card className="mb-6">
-          <View className="flex-row items-center justify-between pb-3 border-b border-slate-800">
-            <View className="flex-row items-center flex-1 mr-3">
-              <EyeOff size={18} color="#FBBF24" style={{ marginRight: 10 }} />
-              <View className="flex-1">
-                <Text className="text-sm font-semibold text-slate-100">
+        <SectionHeader title="Mode Sans Spoiler" accentColor={COLORS.warn} />
+        <Card noPadding style={{ marginBottom: 18, overflow: 'hidden' }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              minHeight: 54,
+              paddingHorizontal: 14,
+              paddingVertical: 11,
+              borderBottomWidth: 1,
+              borderBottomColor: COLORS.borderSubtle,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 10 }}>
+              <EyeOff size={17} color={COLORS.warnText} style={{ marginRight: 10 }} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 14, fontWeight: '600', color: COLORS.text }}>
                   Masquer tous les résultats
                 </Text>
-                <Text className="text-xs text-slate-400">
+                <Text style={{ fontSize: 12, color: COLORS.textMuted, marginTop: 1 }}>
                   Active le mode Sans Spoiler sur tous les sports
                 </Text>
               </View>
@@ -308,8 +390,8 @@ export default function SettingsScreen() {
               onValueChange={() => {
                 void toggleSpoilerFree();
               }}
-              trackColor={{ false: '#334155', true: '#F59E0B' }}
-              thumbColor="#F8FAFC"
+              trackColor={{ false: COLORS.surfaceElevated, true: COLORS.warn }}
+              thumbColor={COLORS.text}
             />
           </View>
 
@@ -319,17 +401,31 @@ export default function SettingsScreen() {
             return (
               <View
                 key={portal.id}
-                className={`flex-row items-center justify-between py-3 ${
-                  !isLast ? 'border-b border-slate-800/70' : ''
-                }`}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  minHeight: 48,
+                  paddingHorizontal: 14,
+                  paddingVertical: 10,
+                  borderBottomWidth: isLast ? 0 : 1,
+                  borderBottomColor: COLORS.borderSubtle,
+                }}
               >
-                <View className="flex-row items-center flex-1 mr-3">
+                <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 10 }}>
                   <PortalIcon
                     icon={portal.icon}
                     color={portal.accentColor}
-                    size={17}
+                    size={16}
                   />
-                  <Text className="text-sm text-slate-200 ml-2.5">
+                  <Text
+                    style={{
+                      fontSize: 13.5,
+                      fontWeight: '500',
+                      color: COLORS.textSecondary,
+                      marginLeft: 10,
+                    }}
+                  >
                     Sans Spoiler — {portal.name}
                   </Text>
                 </View>
@@ -339,8 +435,8 @@ export default function SettingsScreen() {
                   onValueChange={() => {
                     void toggleSportSpoilerFree(portal.id);
                   }}
-                  trackColor={{ false: '#334155', true: portal.accentColor }}
-                  thumbColor="#F8FAFC"
+                  trackColor={{ false: COLORS.surfaceElevated, true: portal.accentColor }}
+                  thumbColor={COLORS.text}
                 />
               </View>
             );
@@ -348,18 +444,27 @@ export default function SettingsScreen() {
         </Card>
 
         {/* Ne pas déranger */}
-        <Text className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">
-          Ne pas déranger
-        </Text>
-        <Card className="mb-6">
-          <View className="flex-row items-center justify-between pb-3 border-b border-slate-800">
-            <View className="flex-row items-center flex-1 mr-3">
-              <Moon size={18} color="#60A5FA" style={{ marginRight: 10 }} />
-              <View className="flex-1">
-                <Text className="text-sm font-semibold text-slate-100">
+        <SectionHeader title="Ne pas déranger" accentColor={COLORS.french} />
+        <Card noPadding style={{ marginBottom: 18, overflow: 'hidden' }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              minHeight: 54,
+              paddingHorizontal: 14,
+              paddingVertical: 11,
+              borderBottomWidth: 1,
+              borderBottomColor: COLORS.borderSubtle,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 10 }}>
+              <Moon size={17} color={COLORS.french} style={{ marginRight: 10 }} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 14, fontWeight: '600', color: COLORS.text }}>
                   Plage silencieuse
                 </Text>
-                <Text className="text-xs text-slate-400">
+                <Text style={[TABULAR_NUMS, { fontSize: 12, color: COLORS.textMuted, marginTop: 1 }]}>
                   Horaire : {dndStart} – {dndEnd}
                 </Text>
               </View>
@@ -369,17 +474,26 @@ export default function SettingsScreen() {
               onValueChange={(value) => {
                 void updateDnd({ dndEnabled: value });
               }}
-              trackColor={{ false: '#334155', true: '#3B82F6' }}
-              thumbColor="#F8FAFC"
+              trackColor={{ false: COLORS.surfaceElevated, true: COLORS.primary }}
+              thumbColor={COLORS.text}
             />
           </View>
 
-          <View className="flex-row items-center justify-between pt-3">
-            <View className="flex-1 mr-3">
-              <Text className="text-sm text-slate-200">
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              minHeight: 54,
+              paddingHorizontal: 14,
+              paddingVertical: 11,
+            }}
+          >
+            <View style={{ flex: 1, marginRight: 10 }}>
+              <Text style={{ fontSize: 13.5, fontWeight: '500', color: COLORS.textSecondary }}>
                 Exceptions matchs en direct
               </Text>
-              <Text className="text-xs text-slate-400">
+              <Text style={{ fontSize: 12, color: COLORS.textMuted, marginTop: 1 }}>
                 Autoriser les alertes live des favoris même la nuit
               </Text>
             </View>
@@ -388,17 +502,15 @@ export default function SettingsScreen() {
               onValueChange={(value) => {
                 void updateDnd({ dndAllowLiveExceptions: value });
               }}
-              trackColor={{ false: '#334155', true: '#3B82F6' }}
-              thumbColor="#F8FAFC"
+              trackColor={{ false: COLORS.surfaceElevated, true: COLORS.primary }}
+              thumbColor={COLORS.text}
             />
           </View>
         </Card>
 
         {/* Portails actifs */}
-        <Text className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">
-          Portails actifs
-        </Text>
-        <Card className="mb-6">
+        <SectionHeader title="Portails actifs" accentColor={COLORS.primary} />
+        <Card noPadding style={{ marginBottom: 18, overflow: 'hidden' }}>
           {allPortals.map((portal, index) => {
             const isLast = index === allPortals.length - 1;
             const enabled =
@@ -408,21 +520,31 @@ export default function SettingsScreen() {
             return (
               <View
                 key={portal.id}
-                className={`flex-row items-center justify-between py-3 ${
-                  !isLast ? 'border-b border-slate-800/70' : ''
-                }`}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  minHeight: 54,
+                  paddingHorizontal: 14,
+                  paddingVertical: 10,
+                  borderBottomWidth: isLast ? 0 : 1,
+                  borderBottomColor: COLORS.borderSubtle,
+                }}
               >
-                <View className="flex-row items-center flex-1 mr-3">
+                <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 10 }}>
                   <PortalIcon
                     icon={portal.icon}
                     color={portal.accentColor}
-                    size={18}
+                    size={17}
                   />
-                  <View className="ml-2.5 flex-1">
-                    <Text className="text-sm font-medium text-slate-100">
+                  <View style={{ marginLeft: 10, flex: 1 }}>
+                    <Text style={{ fontSize: 14, fontWeight: '600', color: COLORS.text }}>
                       {portal.name}
                     </Text>
-                    <Text className="text-xs text-slate-400" numberOfLines={1}>
+                    <Text
+                      numberOfLines={1}
+                      style={{ fontSize: 12, color: COLORS.textMuted, marginTop: 1 }}
+                    >
                       {portal.description}
                     </Text>
                   </View>
@@ -433,8 +555,8 @@ export default function SettingsScreen() {
                   onValueChange={() => {
                     void togglePortalEnabled(portal.id);
                   }}
-                  trackColor={{ false: '#334155', true: portal.accentColor }}
-                  thumbColor="#F8FAFC"
+                  trackColor={{ false: COLORS.surfaceElevated, true: portal.accentColor }}
+                  thumbColor={COLORS.text}
                 />
               </View>
             );
@@ -442,19 +564,46 @@ export default function SettingsScreen() {
         </Card>
 
         {/* Widgets & Suivi en direct */}
-        <Text className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">
-          Widgets & Suivi en direct
-        </Text>
-        <Card className="mb-6">
-          <View className="flex-row items-start mb-3">
-            <View className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 items-center justify-center mr-3 mt-0.5">
-              <LayoutGrid size={18} color="#818CF8" />
+        <SectionHeader title="Widgets & Suivi en direct" accentColor={COLORS.chess} />
+        <Card noPadding style={{ marginBottom: 18, overflow: 'hidden' }}>
+          {/* Header Row */}
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'flex-start',
+              padding: 14,
+              borderBottomWidth: 1,
+              borderBottomColor: COLORS.borderSubtle,
+            }}
+          >
+            <View
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: RADIUS.sm,
+                backgroundColor: 'rgba(167, 139, 250, 0.16)',
+                borderWidth: 1,
+                borderColor: 'rgba(167, 139, 250, 0.35)',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginRight: 11,
+                marginTop: 1,
+              }}
+            >
+              <LayoutGrid size={16} color={COLORS.chess} />
             </View>
-            <View className="flex-1">
-              <Text className="text-sm font-semibold text-slate-100">
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: COLORS.text }}>
                 Widgets écran d’accueil (S 2×2, M 4×2, L 4×4)
               </Text>
-              <Text className="text-xs text-slate-400 mt-1 leading-4">
+              <Text
+                style={{
+                  fontSize: 12,
+                  color: COLORS.textMuted,
+                  marginTop: 3,
+                  lineHeight: 17,
+                }}
+              >
                 Les widgets et notifications persistantes de suivi en direct
                 respectent automatiquement le Mode Sans Spoiler et vos portails
                 actifs.
@@ -462,18 +611,33 @@ export default function SettingsScreen() {
             </View>
           </View>
 
-          <View className="bg-slate-950/60 border border-slate-800 rounded-xl p-3 mb-4">
-            <View className="flex-row items-center justify-between mb-2">
-              <Text className="text-xs font-medium text-slate-300">
+          {/* Snapshot Status Row (clean hairline-separated row, no inverted dark box) */}
+          <View
+            style={{
+              paddingHorizontal: 14,
+              paddingVertical: 11,
+              borderBottomWidth: 1,
+              borderBottomColor: COLORS.borderSubtle,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: 8,
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '600', color: COLORS.textSecondary }}>
                 Dernier rafraîchissement
               </Text>
-              <Text className="text-xs text-slate-400">
+              <Text style={[TABULAR_NUMS, { fontSize: 12, fontWeight: '600', color: COLORS.textMuted }]}>
                 {formatRefreshTime(widgetSnapshot?.generatedAt)}
               </Text>
             </View>
 
             {widgetSnapshot ? (
-              <View className="flex-row flex-wrap gap-2">
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                 <Badge
                   variant="live"
                   label={`${widgetSnapshot.counts.live} direct`}
@@ -488,106 +652,170 @@ export default function SettingsScreen() {
                 />
               </View>
             ) : (
-              <Text className="text-xs text-slate-500">
+              <Text style={{ fontSize: 12, color: COLORS.textMuted }}>
                 Aucun snapshot en cache pour le moment.
               </Text>
             )}
           </View>
 
-          <Pressable
-            onPress={() => {
-              void handleRefreshWidgets();
-            }}
-            disabled={isRefreshingWidgets}
-            style={({ pressed }) => [
-              pressed || isRefreshingWidgets ? { opacity: 0.8 } : undefined,
-            ]}
-            className="flex-row items-center justify-center bg-blue-600/20 border border-blue-500/40 rounded-xl py-3 mb-2.5"
-          >
-            {isRefreshingWidgets ? (
-              <ActivityIndicator
-                size="small"
-                color="#93C5FD"
-                style={{ marginRight: 8 }}
-              />
-            ) : (
-              <RefreshCw size={16} color="#93C5FD" style={{ marginRight: 8 }} />
+          {/* Actions */}
+          <View style={{ padding: 14, gap: 8 }}>
+            <Pressable
+              onPress={() => {
+                void handleRefreshWidgets();
+              }}
+              disabled={isRefreshingWidgets}
+              style={({ pressed }) => ({
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: COLORS.primarySoft,
+                borderWidth: 1,
+                borderColor: 'rgba(56, 189, 248, 0.38)',
+                borderRadius: RADIUS.md,
+                minHeight: 42,
+                paddingVertical: 9,
+                opacity: pressed || isRefreshingWidgets ? 0.75 : 1,
+              })}
+            >
+              {isRefreshingWidgets ? (
+                <ActivityIndicator
+                  size="small"
+                  color={COLORS.primary}
+                  style={{ marginRight: 8 }}
+                />
+              ) : (
+                <RefreshCw size={15} color={COLORS.primary} style={{ marginRight: 8 }} />
+              )}
+              <Text style={{ fontSize: 13.5, fontWeight: '700', color: COLORS.primary }}>
+                {isRefreshingWidgets
+                  ? 'Actualisation en cours...'
+                  : 'Actualiser les widgets'}
+              </Text>
+            </Pressable>
+
+            {widgetRefreshNotice && (
+              <Text
+                style={{
+                  fontSize: 12,
+                  fontWeight: '600',
+                  color: COLORS.winText,
+                  textAlign: 'center',
+                }}
+              >
+                {widgetRefreshNotice}
+              </Text>
             )}
-            <Text className="text-sm font-semibold text-blue-200">
-              {isRefreshingWidgets
-                ? 'Actualisation en cours...'
-                : 'Actualiser les widgets'}
-            </Text>
-          </Pressable>
 
-          {widgetRefreshNotice && (
-            <Text className="text-xs font-medium text-emerald-400 text-center mb-3">
-              {widgetRefreshNotice}
-            </Text>
-          )}
+            <Pressable
+              onPress={() => {
+                void handleTestLiveTracking();
+              }}
+              disabled={isTestingLive}
+              style={({ pressed }) => ({
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: pressed ? COLORS.surfaceHover : COLORS.surfaceElevated,
+                borderWidth: 1,
+                borderColor: COLORS.border,
+                borderRadius: RADIUS.md,
+                minHeight: 42,
+                paddingVertical: 9,
+                opacity: isTestingLive ? 0.75 : 1,
+              })}
+            >
+              {isTestingLive ? (
+                <ActivityIndicator
+                  size="small"
+                  color={COLORS.text}
+                  style={{ marginRight: 8 }}
+                />
+              ) : (
+                <Radio size={15} color={COLORS.winText} style={{ marginRight: 8 }} />
+              )}
+              <Text style={{ fontSize: 13.5, fontWeight: '600', color: COLORS.text }}>
+                {isTestingLive
+                  ? 'Envoi du test...'
+                  : 'Tester le suivi en direct'}
+              </Text>
+            </Pressable>
 
-          <Pressable
-            onPress={() => {
-              void handleTestLiveTracking();
-            }}
-            disabled={isTestingLive}
-            style={({ pressed }) => [
-              pressed || isTestingLive ? { opacity: 0.8 } : undefined,
-            ]}
-            className="flex-row items-center justify-center bg-slate-800 border border-slate-700 rounded-xl py-3"
-          >
-            {isTestingLive ? (
-              <ActivityIndicator
-                size="small"
-                color="#F8FAFC"
-                style={{ marginRight: 8 }}
-              />
-            ) : (
-              <Radio size={16} color="#34D399" style={{ marginRight: 8 }} />
+            {liveTestNotice && (
+              <Text
+                style={{
+                  fontSize: 12,
+                  fontWeight: '500',
+                  color: COLORS.primary,
+                  textAlign: 'center',
+                  lineHeight: 17,
+                }}
+              >
+                {liveTestNotice}
+              </Text>
             )}
-            <Text className="text-sm font-semibold text-slate-100">
-              {isTestingLive
-                ? 'Envoi du test...'
-                : 'Tester le suivi en direct'}
-            </Text>
-          </Pressable>
-
-          {liveTestNotice && (
-            <Text className="text-xs font-medium text-sky-300 text-center mt-2.5 leading-4">
-              {liveTestNotice}
-            </Text>
-          )}
+          </View>
         </Card>
 
         {/* Données & Cache */}
-        <Text className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">
-          Données & Cache
-        </Text>
-        <Card>
-          <View className="flex-row items-center justify-between mb-4">
-            <View className="flex-row items-center">
-              <Database size={18} color="#94A3B8" style={{ marginRight: 10 }} />
-              <Text className="text-sm text-slate-200">Favoris enregistrés</Text>
+        <SectionHeader title="Données & Cache" accentColor={COLORS.textMuted} />
+        <Card noPadding style={{ overflow: 'hidden' }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              minHeight: 48,
+              paddingHorizontal: 14,
+              paddingVertical: 11,
+              borderBottomWidth: 1,
+              borderBottomColor: COLORS.borderSubtle,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Database size={16} color={COLORS.textMuted} style={{ marginRight: 10 }} />
+              <Text style={{ fontSize: 13.5, fontWeight: '500', color: COLORS.textSecondary }}>
+                Favoris enregistrés
+              </Text>
             </View>
             <Badge variant="neutral" label={String(favorites.length)} />
           </View>
 
-          <Pressable
-            onPress={handleClearCache}
-            style={({ pressed }) => [pressed ? { opacity: 0.85 } : undefined]}
-            className="flex-row items-center justify-center bg-slate-800 border border-slate-700 rounded-xl py-3"
-          >
-            <Trash2 size={16} color="#F8FAFC" style={{ marginRight: 8 }} />
-            <Text className="text-sm font-semibold text-slate-100">
-              Vider le cache local
-            </Text>
-          </Pressable>
+          <View style={{ padding: 14 }}>
+            <Pressable
+              onPress={handleClearCache}
+              style={({ pressed }) => ({
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: pressed ? COLORS.surfaceHover : COLORS.surfaceElevated,
+                borderWidth: 1,
+                borderColor: COLORS.border,
+                borderRadius: RADIUS.md,
+                minHeight: 42,
+                paddingVertical: 9,
+              })}
+            >
+              <Trash2 size={15} color={COLORS.text} style={{ marginRight: 8 }} />
+              <Text style={{ fontSize: 13.5, fontWeight: '600', color: COLORS.text }}>
+                Vider le cache local
+              </Text>
+            </Pressable>
 
-          {cacheClearedNotice && (
-            <Text className="text-xs font-medium text-emerald-400 text-center mt-2.5">
-              Cache TanStack Query vidé avec succès.
-            </Text>
-          )}
+            {cacheClearedNotice && (
+              <Text
+                style={{
+                  fontSize: 12,
+                  fontWeight: '600',
+                  color: COLORS.winText,
+                  textAlign: 'center',
+                  marginTop: 8,
+                }}
+              >
+                Cache TanStack Query vidé avec succès.
+              </Text>
+            )}
+          </View>
         </Card>
       </ScrollView>
     </SafeAreaView>

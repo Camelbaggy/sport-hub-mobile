@@ -1,6 +1,7 @@
 import React from 'react';
 import { Text, View } from 'react-native';
 
+import { COLORS, TABULAR_NUMS } from '@/ui';
 import { computeWinPercent, formatEval } from '../pgn';
 
 export interface EvalBarProps {
@@ -11,8 +12,8 @@ export interface EvalBarProps {
   width?: number;
 }
 
-const DARK_BG = '#1E293B';
-const WHITE_BG = '#F1F5F9';
+const DARK_BG = COLORS.surface;
+const WHITE_BG = COLORS.text;
 
 export function EvalBar({
   evalCp = null,
@@ -38,7 +39,7 @@ export function EvalBar({
   // Choose text color based on which section sits at the label's end.
   const labelOnWhite =
     (labelAtBottom && !flipped) || (!labelAtBottom && flipped);
-  const labelColor = labelOnWhite ? '#0F172A' : '#F8FAFC';
+  const labelColor = labelOnWhite ? COLORS.bg : COLORS.text;
 
   return (
     <View
@@ -46,9 +47,12 @@ export function EvalBar({
         width,
         height,
         backgroundColor: DARK_BG,
-        borderColor: '#334155',
+        borderColor: COLORS.border,
+        borderWidth: 1,
+        borderRadius: 6,
+        overflow: 'hidden',
+        position: 'relative',
       }}
-      className="relative overflow-hidden rounded-md border"
       accessibilityLabel={`Évaluation ${evalLabel}`}
     >
       {flipped ? (
@@ -75,8 +79,15 @@ export function EvalBar({
           }}
         >
           <Text
-            style={{ color: labelColor, fontSize: 8, lineHeight: 10 }}
-            className="font-bold"
+            style={[
+              TABULAR_NUMS,
+              {
+                color: labelColor,
+                fontSize: 8,
+                lineHeight: 10,
+                fontWeight: '700',
+              },
+            ]}
             numberOfLines={1}
             adjustsFontSizeToFit
           >

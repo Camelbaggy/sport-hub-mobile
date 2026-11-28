@@ -1,34 +1,57 @@
 import React from 'react';
-import { Pressable, View, ViewStyle } from 'react-native';
+import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
+
+import { COLORS, RADIUS } from './theme';
 
 export interface CardProps {
   children: React.ReactNode;
   className?: string;
+  style?: StyleProp<ViewStyle>;
   onPress?: () => void;
+  /** Optional 3.5px dashboard-style left accent stripe (competition, category, French, live). */
   accentColor?: string;
-  style?: ViewStyle;
+  /** Compact density matching web dashboard tiles (12px padding vs 14px). */
+  compact?: boolean;
+  /** Remove internal padding for grouped lists/tables with hairline dividers. */
+  noPadding?: boolean;
+  /** Subtle French highlight tint (coupes-europe .fr-card / Echecs .fra-card). */
+  highlightFrench?: boolean;
 }
 
 export function Card({
   children,
   className = '',
+  style,
   onPress,
   accentColor,
-  style,
+  compact = false,
+  noPadding = false,
+  highlightFrench = false,
 }: CardProps) {
-  const baseClassName = `bg-slate-900 border border-slate-800 rounded-2xl p-4 overflow-hidden ${className}`;
-  const accentStyle = accentColor ? { borderLeftWidth: 4, borderLeftColor: accentColor } : undefined;
+  const baseStyle: ViewStyle = {
+    backgroundColor: highlightFrench ? '#162033' : COLORS.surface,
+    borderWidth: 1,
+    borderColor: highlightFrench ? COLORS.borderFrench : COLORS.border,
+    borderRadius: compact ? RADIUS.tile : RADIUS.card,
+    padding: noPadding ? 0 : compact ? 12 : 14,
+    ...(accentColor
+      ? {
+          borderLeftWidth: 4,
+          borderLeftColor: accentColor,
+        }
+      : {}),
+  };
 
   if (onPress) {
     return (
       <Pressable
         onPress={onPress}
         style={({ pressed }) => [
-          accentStyle,
+          baseStyle,
+          pressed ? { backgroundColor: COLORS.surfaceHover } : undefined,
           style,
-          pressed ? { opacity: 0.9, transform: [{ scale: 0.995 }] } : undefined,
         ]}
-        className={baseClassName}
+        className={className}
       >
         {children}
       </Pressable>
@@ -36,7 +59,7 @@ export function Card({
   }
 
   return (
-    <View style={[accentStyle, style]} className={baseClassName}>
+    <View style={[baseStyle, style]} className={className}>
       {children}
     </View>
   );

@@ -1,57 +1,122 @@
 import React from 'react';
-import { View, Text } from 'react-native';
+import { Text, View, type ViewStyle } from 'react-native';
 
-export type BadgeVariant = 'live' | 'upcoming' | 'finished' | 'spoiler' | 'neutral' | 'accent';
+import { COLORS, RADIUS, TABULAR_NUMS } from './theme';
+
+export type BadgeVariant =
+  | 'live'
+  | 'upcoming'
+  | 'finished'
+  | 'spoiler'
+  | 'accent'
+  | 'success'
+  | 'french'
+  | 'neutral';
 
 export interface BadgeProps {
-  variant: BadgeVariant;
-  color?: string;
   label: string;
+  variant?: BadgeVariant;
+  color?: string;
   className?: string;
 }
 
-export function Badge({ variant, color, label, className = '' }: BadgeProps) {
-  let variantStyles = 'bg-slate-800 text-slate-300 border-slate-700';
-  let dotColor = '';
+interface BadgePalette {
+  bg: string;
+  border: string;
+  text: string;
+  dot?: string;
+}
 
-  switch (variant) {
-    case 'live':
-      variantStyles = 'bg-red-500/10 text-red-400 border-red-500/30';
-      dotColor = '#EF4444';
-      break;
-    case 'upcoming':
-      variantStyles = 'bg-blue-500/10 text-blue-400 border-blue-500/30';
-      break;
-    case 'finished':
-      variantStyles = 'bg-slate-800/80 text-slate-400 border-slate-700/60';
-      break;
-    case 'spoiler':
-      variantStyles = 'bg-amber-500/10 text-amber-400 border-amber-500/30';
-      break;
-    case 'accent':
-      variantStyles = 'bg-purple-500/10 text-purple-400 border-purple-500/30';
-      break;
-    case 'neutral':
-    default:
-      variantStyles = 'bg-slate-800 text-slate-300 border-slate-700';
-      break;
-  }
+const VARIANT_PALETTES: Record<BadgeVariant, BadgePalette> = {
+  live: {
+    bg: COLORS.liveSoft,
+    border: COLORS.liveBorder,
+    text: COLORS.liveText,
+    dot: COLORS.live,
+  },
+  upcoming: {
+    bg: COLORS.primarySoft,
+    border: 'rgba(56, 189, 248, 0.35)',
+    text: COLORS.primary,
+  },
+  finished: {
+    bg: COLORS.surfaceElevated,
+    border: COLORS.border,
+    text: COLORS.textMuted,
+  },
+  spoiler: {
+    bg: COLORS.warnSoft,
+    border: 'rgba(245, 158, 11, 0.38)',
+    text: COLORS.warnText,
+  },
+  accent: {
+    bg: 'rgba(167, 139, 250, 0.16)',
+    border: 'rgba(167, 139, 250, 0.38)',
+    text: '#C4B5FD',
+  },
+  success: {
+    bg: COLORS.winSoft,
+    border: 'rgba(16, 185, 129, 0.38)',
+    text: COLORS.winText,
+  },
+  french: {
+    bg: COLORS.frenchSoft,
+    border: 'rgba(96, 165, 250, 0.38)',
+    text: COLORS.french,
+  },
+  neutral: {
+    bg: COLORS.surfaceElevated,
+    border: COLORS.border,
+    text: COLORS.textSecondary,
+  },
+};
 
-  const customStyle = color ? { backgroundColor: `${color}15`, borderColor: `${color}40`, color } : undefined;
+export function Badge({
+  label,
+  variant = 'neutral',
+  color,
+  className = '',
+}: BadgeProps) {
+  const palette = VARIANT_PALETTES[variant];
+
+  const containerStyle: ViewStyle = {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    backgroundColor: color ? `${color}22` : palette.bg,
+    borderColor: color ? `${color}60` : palette.border,
+  };
+
+  const textColor = color ?? palette.text;
 
   return (
-    <View
-      style={customStyle}
-      className={`flex-row items-center self-start px-2.5 py-1 rounded-full border ${variantStyles} ${className}`}
-    >
-      {variant === 'live' && (
-        <View className="w-2 h-2 rounded-full bg-red-500 mr-1.5 animate-pulse" />
-      )}
+    <View style={containerStyle} className={className}>
+      {palette.dot ? (
+        <View
+          style={{
+            width: 6,
+            height: 6,
+            borderRadius: 3,
+            backgroundColor: palette.dot,
+            marginRight: 5,
+          }}
+        />
+      ) : null}
       <Text
-        style={color ? { color } : undefined}
-        className={`text-xs font-semibold uppercase tracking-wider ${
-          variant === 'live' ? 'text-red-400' : ''
-        }`}
+        numberOfLines={1}
+        style={[
+          TABULAR_NUMS,
+          {
+            fontSize: 11,
+            fontWeight: '700',
+            letterSpacing: variant === 'live' ? 0.5 : 0.2,
+            color: textColor,
+          },
+        ]}
       >
         {label}
       </Text>

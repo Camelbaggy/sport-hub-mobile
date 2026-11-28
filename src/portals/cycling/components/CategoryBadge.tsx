@@ -17,20 +17,25 @@ export function CategoryBadge({
   const meta = getCategoryMeta(category);
   const label = (uciClass && uciClass.trim()) || meta.shortLabel;
 
-  const containerPadding = size === 'md' ? 'px-2.5 py-1' : 'px-2 py-0.5';
-  const textSize = size === 'md' ? 'text-xs' : 'text-[10px]';
+  const isMd = size === 'md';
 
   return (
     <View
       style={{
-        backgroundColor: `${meta.bgHex}30`,
-        borderColor: `${meta.bgHex}80`,
+        alignSelf: 'flex-start',
+        backgroundColor: meta.bgHex,
+        borderRadius: 6,
+        paddingHorizontal: isMd ? 8 : 6,
+        paddingVertical: isMd ? 3 : 2,
       }}
-      className={`self-start rounded-full border ${containerPadding}`}
     >
       <Text
-        style={{ color: meta.textHex }}
-        className={`font-bold uppercase tracking-wider ${textSize}`}
+        style={{
+          color: meta.textHex,
+          fontSize: isMd ? 11.5 : 11,
+          fontWeight: '700',
+          letterSpacing: 0.3,
+        }}
         numberOfLines={1}
       >
         {label}

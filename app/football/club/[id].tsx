@@ -11,7 +11,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowLeft,
   Calendar,
   ChevronRight,
   Eye,
@@ -36,7 +35,17 @@ import type {
   FootballSourceKind,
 } from '@/portals/football/types';
 import { usePreferences } from '@/store';
-import { EmptyState } from '@/ui';
+import {
+  Card,
+  COLORS,
+  EmptyState,
+  RADIUS,
+  ScorePill,
+  ScreenHeader,
+  SectionHeader,
+  TabsBar,
+  TABULAR_NUMS,
+} from '@/ui';
 
 type ClubTab = 'matchs' | 'effectif' | 'infos';
 
@@ -59,18 +68,18 @@ function formatCapacity(cap?: number): string | null {
   return `${cap.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} places`;
 }
 
-function getFormPillStyle(result: string): { bg: string; text: string; border: string } {
+function getFormPillColors(result: string): { bg: string; text: string; border: string } {
   const r = result.toUpperCase();
   if (r === 'V' || r === 'W') {
-    return { bg: 'bg-emerald-500/20', text: 'text-emerald-300', border: 'border-emerald-500/40' };
+    return { bg: COLORS.winSoft, text: COLORS.winText, border: 'rgba(16, 185, 129, 0.4)' };
   }
   if (r === 'N' || r === 'D_DRAW') {
-    return { bg: 'bg-amber-500/20', text: 'text-amber-300', border: 'border-amber-500/40' };
+    return { bg: COLORS.warnSoft, text: COLORS.warnText, border: 'rgba(245, 158, 11, 0.4)' };
   }
   if (r === 'D' || r === 'L') {
-    return { bg: 'bg-rose-500/20', text: 'text-rose-300', border: 'border-rose-500/40' };
+    return { bg: COLORS.lossSoft, text: COLORS.lossText, border: 'rgba(239, 68, 68, 0.4)' };
   }
-  return { bg: 'bg-slate-800', text: 'text-slate-300', border: 'border-slate-700' };
+  return { bg: COLORS.surfaceElevated, text: COLORS.textSecondary, border: COLORS.border };
 }
 
 type PositionBucket = 'Gardien' | 'Défenseur' | 'Milieu' | 'Attaquant' | 'Autre';
@@ -190,7 +199,8 @@ export default function FootballClubScreen() {
   };
 
   const handleOpenMatch = (m: ClubSeasonMatch) => {
-    const isPlayed = m.pour !== null && m.pour !== undefined && m.contre !== null && m.contre !== undefined;
+    const isPlayed =
+      m.pour !== null && m.pour !== undefined && m.contre !== null && m.contre !== undefined;
     if (!isPlayed || !m.match_id) return;
 
     const compLower = (m.comp || '').toLowerCase();
@@ -222,46 +232,49 @@ export default function FootballClubScreen() {
     router.push(`/football/player/${encodeURIComponent(p.id)}${qs}`);
   };
 
-  const primaryColor = club?.couleurs?.principale || '#10B981';
+  const primaryColor = club?.couleurs?.principale || COLORS.primary;
   const flagEmoji = flagCodeToEmoji(club?.drapeau || club?.code_pays);
   const logoUri = club?.logos?.['240'] || club?.logos?.['70'] || club?.logos?.['700'];
 
   return (
-    <SafeAreaView edges={['top']} className="flex-1 bg-slate-950">
-      {/* Top Bar */}
-      <View className="flex-row items-center justify-between px-4 py-3 border-b border-slate-800/80 bg-slate-950">
-        <Pressable
-          onPress={handleBack}
-          style={({ pressed }) => (pressed ? { opacity: 0.7 } : undefined)}
-          className="w-9 h-9 rounded-full bg-slate-900 border border-slate-800 items-center justify-center"
-          accessibilityRole="button"
-          accessibilityLabel="Retour"
-        >
-          <ArrowLeft size={18} color="#F8FAFC" />
-        </Pressable>
-
-        <Text className="flex-1 mx-3 text-center text-sm font-bold text-slate-100" numberOfLines={1}>
-          {club?.nom || 'Fiche Club'}
-        </Text>
-
-        <Pressable
-          onPress={() => void handleShare()}
-          style={({ pressed }) => (pressed ? { opacity: 0.7 } : undefined)}
-          className="w-9 h-9 rounded-full bg-slate-900 border border-slate-800 items-center justify-center"
-          accessibilityRole="button"
-          accessibilityLabel="Partager le club"
-        >
-          <Share2 size={16} color="#F8FAFC" />
-        </Pressable>
-      </View>
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: COLORS.bg }}>
+      <ScreenHeader
+        title={club?.nom || 'Fiche Club'}
+        subtitle={club?.pays ? `${flagEmoji ? `${flagEmoji} ` : ''}${club.pays}` : undefined}
+        onBack={handleBack}
+        accentColor={club?.francais ? COLORS.french : primaryColor}
+        bordered
+        rightSlot={
+          <Pressable
+            onPress={() => void handleShare()}
+            hitSlop={8}
+            style={({ pressed }) => ({
+              width: 36,
+              height: 36,
+              borderRadius: RADIUS.md,
+              backgroundColor: pressed ? COLORS.surfaceElevated : COLORS.surface,
+              borderWidth: 1,
+              borderColor: COLORS.border,
+              alignItems: 'center',
+              justifyContent: 'center',
+            })}
+            accessibilityRole="button"
+            accessibilityLabel="Partager le club"
+          >
+            <Share2 size={16} color={COLORS.text} />
+          </Pressable>
+        }
+      />
 
       {clubQuery.isLoading ? (
-        <View className="flex-1 items-center justify-center p-8">
-          <ActivityIndicator size="large" color="#10B981" />
-          <Text className="text-sm text-slate-400 mt-3">Chargement de la fiche club...</Text>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
+          <ActivityIndicator size="large" color={COLORS.primary} />
+          <Text style={{ fontSize: 13, color: COLORS.textMuted, marginTop: 12 }}>
+            Chargement de la fiche club...
+          </Text>
         </View>
       ) : !club ? (
-        <View className="flex-1 justify-center p-5">
+        <View style={{ flex: 1, justifyContent: 'center', padding: 20 }}>
           <EmptyState
             title="Club introuvable"
             description="Les données de ce club ne sont pas disponibles actuellement."
@@ -271,443 +284,715 @@ export default function FootballClubScreen() {
         </View>
       ) : (
         <ScrollView
-          className="flex-1"
-          contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingBottom: 40 }}
           showsVerticalScrollIndicator={false}
         >
-          {/* Club Hero Card */}
-          <View className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden mb-4">
-            <View style={{ backgroundColor: primaryColor }} className="h-1.5 w-full" />
-            <View className="p-4">
-              <View className="flex-row items-center mb-4">
-                <TeamBadge
-                  name={club.nom}
-                  shortName={club.nom_court}
-                  logo={logoUri}
-                  color={club.couleurs?.principale}
-                  size={64}
-                  isFrench={club.francais}
-                />
-                <View className="flex-1 ml-3.5">
-                  <Text className="text-lg font-extrabold text-white" numberOfLines={2}>
-                    {club.nom_officiel || club.nom}
-                  </Text>
-                  <View className="flex-row items-center flex-wrap gap-2 mt-1">
-                    <Text className="text-xs text-slate-300">
-                      {flagEmoji ? `${flagEmoji} ` : ''}
-                      {club.pays}
+          <View style={{ paddingHorizontal: 14, paddingTop: 14, gap: 10 }}>
+            {/* Club Hero Card */}
+            <Card
+              noPadding
+              highlightFrench={club.francais}
+              style={{ borderRadius: RADIUS.card, overflow: 'hidden' }}
+            >
+              <View style={{ height: 4, width: '100%', backgroundColor: primaryColor }} />
+              <View style={{ padding: 14 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
+                  <TeamBadge
+                    name={club.nom}
+                    shortName={club.nom_court}
+                    logo={logoUri}
+                    color={club.couleurs?.principale}
+                    size={58}
+                    isFrench={club.francais}
+                  />
+                  <View style={{ flex: 1, marginLeft: 12 }}>
+                    <Text
+                      style={{ fontSize: 17, fontWeight: '800', color: COLORS.text }}
+                      numberOfLines={2}
+                    >
+                      {club.nom_officiel || club.nom}
                     </Text>
-                    {club.wikidata?.fondation_annee ? (
-                      <View className="flex-row items-center gap-1">
-                        <Calendar size={11} color="#94A3B8" />
-                        <Text className="text-xs text-slate-400">
-                          Fondé en {club.wikidata.fondation_annee}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
-                </View>
-              </View>
-
-              {/* Stadium info */}
-              {club.stade?.nom && (
-                <View className="bg-slate-950/70 border border-slate-800/80 rounded-xl px-3 py-2.5 mb-3.5 flex-row items-center justify-between">
-                  <View className="flex-row items-center flex-1 pr-2">
-                    <Landmark size={14} color="#10B981" />
-                    <View className="ml-2 flex-1">
-                      <Text className="text-xs font-semibold text-slate-200" numberOfLines={1}>
-                        {club.stade.nom}
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: 8,
+                        marginTop: 4,
+                      }}
+                    >
+                      <Text style={{ fontSize: 12, color: COLORS.textSecondary }}>
+                        {flagEmoji ? `${flagEmoji} ` : ''}
+                        {club.pays}
                       </Text>
-                      {club.stade.ville ? (
-                        <View className="flex-row items-center gap-1 mt-0.5">
-                          <MapPin size={10} color="#64748B" />
-                          <Text className="text-[11px] text-slate-400">{club.stade.ville}</Text>
+                      {club.wikidata?.fondation_annee ? (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                          <Calendar size={11} color={COLORS.textMuted} />
+                          <Text style={[TABULAR_NUMS, { fontSize: 12, color: COLORS.textMuted }]}>
+                            Fondé en {club.wikidata.fondation_annee}
+                          </Text>
                         </View>
                       ) : null}
                     </View>
                   </View>
-                  {formatCapacity(club.stade.capacite) && (
-                    <View className="flex-row items-center gap-1">
-                      <Users size={11} color="#94A3B8" />
-                      <Text className="text-[11px] text-slate-400">
-                        {formatCapacity(club.stade.capacite)}
-                      </Text>
-                    </View>
-                  )}
                 </View>
-              )}
 
-              {/* Follow & Alert buttons */}
-              <FollowEntityButton
-                entityType="club"
-                entityId={club.id}
-                entityName={club.nom}
-                ruleField="equipe"
-                ruleValue={club.nom_court || club.nom}
-                metadata={{ pays: club.pays, logo: logoUri }}
-              />
-            </View>
-          </View>
-
-          {/* Form strip */}
-          {formList.length > 0 && (
-            <View className="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 mb-4 flex-row items-center justify-between">
-              <Text className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Forme récente
-              </Text>
-              <View className="flex-row items-center gap-1.5">
-                {formList.slice(-5).map((res, idx) => {
-                  const style = getFormPillStyle(res);
-                  return (
-                    <View
-                      key={`${res}-${idx}`}
-                      className={`w-7 h-7 rounded-lg border items-center justify-center ${style.bg} ${style.border}`}
-                    >
-                      <Text className={`text-xs font-extrabold ${style.text}`}>{res}</Text>
-                    </View>
-                  );
-                })}
-              </View>
-            </View>
-          )}
-
-          {/* Rankings cards */}
-          {Array.isArray(club.rang) && club.rang.length > 0 && (
-            <View className="gap-2.5 mb-4">
-              {club.rang.map((r, idx) => {
-                const compMeta = getLeagueMeta(r.comp);
-                return (
+                {/* Stadium info */}
+                {club.stade?.nom && (
                   <View
-                    key={`${r.comp}-${idx}`}
-                    className="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 flex-row items-center justify-between"
+                    style={{
+                      backgroundColor: COLORS.surfaceInset,
+                      borderWidth: 1,
+                      borderColor: COLORS.border,
+                      borderRadius: RADIUS.md,
+                      paddingHorizontal: 11,
+                      paddingVertical: 9,
+                      marginBottom: 12,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                    }}
                   >
-                    <View className="flex-row items-center flex-1 pr-2">
-                      <View className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/35 items-center justify-center mr-3">
-                        <Text className="text-sm font-extrabold text-emerald-300">#{r.rang}</Text>
-                      </View>
-                      <View className="flex-1">
-                        <Text className="text-sm font-bold text-slate-100" numberOfLines={1}>
-                          {compMeta?.name || r.comp.toUpperCase()}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, paddingRight: 8 }}>
+                      <Landmark size={14} color={COLORS.primary} />
+                      <View style={{ marginLeft: 8, flex: 1 }}>
+                        <Text
+                          style={{ fontSize: 12.5, fontWeight: '700', color: COLORS.text }}
+                          numberOfLines={1}
+                        >
+                          {club.stade.nom}
                         </Text>
-                        <Text className="text-xs text-slate-400 mt-0.5">
-                          {r.joues}J · {r.v}V {r.n}N {r.d}D · Diff {r.diff >= 0 ? `+${r.diff}` : r.diff}
-                        </Text>
-                        {r.zone_libelle ? (
-                          <Text className="text-[11px] text-emerald-400 mt-0.5" numberOfLines={1}>
-                            {r.zone_libelle}
-                          </Text>
+                        {club.stade.ville ? (
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
+                            <MapPin size={10} color={COLORS.placeholder} />
+                            <Text style={{ fontSize: 11, color: COLORS.textMuted }}>
+                              {club.stade.ville}
+                            </Text>
+                          </View>
                         ) : null}
                       </View>
                     </View>
-                    <View className="items-end">
-                      <Text className="text-lg font-extrabold text-white">{r.points}</Text>
-                      <Text className="text-[10px] uppercase text-slate-500 font-semibold">pts</Text>
-                    </View>
+                    {formatCapacity(club.stade.capacite) && (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <Users size={11} color={COLORS.textMuted} />
+                        <Text style={[TABULAR_NUMS, { fontSize: 11, color: COLORS.textMuted }]}>
+                          {formatCapacity(club.stade.capacite)}
+                        </Text>
+                      </View>
+                    )}
                   </View>
-                );
-              })}
-            </View>
-          )}
+                )}
 
-          {/* 3 Internal Tabs */}
-          <View className="flex-row bg-slate-900 border border-slate-800 rounded-xl p-1 mb-4">
-            {(
-              [
-                { key: 'matchs', label: `Matchs (${sortedMatches.length})` },
-                { key: 'effectif', label: `Effectif (${club.effectif?.length ?? 0})` },
-                { key: 'infos', label: 'Infos & Stats' },
-              ] as const
-            ).map((tab) => {
-              const active = activeTab === tab.key;
-              return (
-                <Pressable
-                  key={tab.key}
-                  onPress={() => setActiveTab(tab.key)}
-                  className={`flex-1 py-2 px-1.5 rounded-lg items-center ${
-                    active ? 'bg-emerald-500/20 border border-emerald-500/40' : ''
-                  }`}
+                {/* Follow & Alert buttons */}
+                <FollowEntityButton
+                  entityType="club"
+                  entityId={club.id}
+                  entityName={club.nom}
+                  ruleField="equipe"
+                  ruleValue={club.nom_court || club.nom}
+                  metadata={{ pays: club.pays, logo: logoUri }}
+                />
+              </View>
+            </Card>
+
+            {/* Form strip */}
+            {formList.length > 0 && (
+              <Card
+                compact
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 11.5,
+                    fontWeight: '700',
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.6,
+                    color: COLORS.textMuted,
+                  }}
                 >
-                  <Text
-                    className={`text-xs font-semibold ${
-                      active ? 'text-emerald-300' : 'text-slate-400'
-                    }`}
-                    numberOfLines={1}
-                  >
-                    {tab.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
+                  Forme récente
+                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  {formList.slice(-5).map((res, idx) => {
+                    const colors = getFormPillColors(res);
+                    return (
+                      <View
+                        key={`${res}-${idx}`}
+                        style={{
+                          width: 26,
+                          height: 26,
+                          borderRadius: 7,
+                          borderWidth: 1,
+                          backgroundColor: colors.bg,
+                          borderColor: colors.border,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Text style={{ fontSize: 11.5, fontWeight: '800', color: colors.text }}>
+                          {res}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              </Card>
+            )}
+
+            {/* Rankings cards */}
+            {Array.isArray(club.rang) && club.rang.length > 0 && (
+              <View style={{ gap: 8 }}>
+                {club.rang.map((r, idx) => {
+                  const compMeta = getLeagueMeta(r.comp);
+                  return (
+                    <Card
+                      key={`${r.comp}-${idx}`}
+                      compact
+                      accentColor={COLORS.primary}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                      }}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, paddingRight: 8 }}>
+                        <View
+                          style={{
+                            width: 34,
+                            height: 34,
+                            borderRadius: RADIUS.md,
+                            backgroundColor: COLORS.primarySoft,
+                            borderWidth: 1,
+                            borderColor: 'rgba(56, 189, 248, 0.35)',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            marginRight: 10,
+                          }}
+                        >
+                          <Text
+                            style={[
+                              TABULAR_NUMS,
+                              { fontSize: 13.5, fontWeight: '800', color: COLORS.primary },
+                            ]}
+                          >
+                            #{r.rang}
+                          </Text>
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text
+                            style={{ fontSize: 13.5, fontWeight: '700', color: COLORS.text }}
+                            numberOfLines={1}
+                          >
+                            {compMeta?.name || r.comp.toUpperCase()}
+                          </Text>
+                          <Text
+                            style={[
+                              TABULAR_NUMS,
+                              { fontSize: 11.5, color: COLORS.textMuted, marginTop: 2 },
+                            ]}
+                          >
+                            {r.joues}J · {r.v}V {r.n}N {r.d}D · Diff{' '}
+                            {r.diff >= 0 ? `+${r.diff}` : r.diff}
+                          </Text>
+                          {r.zone_libelle ? (
+                            <Text
+                              style={{ fontSize: 11, color: COLORS.winText, marginTop: 2 }}
+                              numberOfLines={1}
+                            >
+                              {r.zone_libelle}
+                            </Text>
+                          ) : null}
+                        </View>
+                      </View>
+                      <View style={{ alignItems: 'flex-end' }}>
+                        <Text
+                          style={[
+                            TABULAR_NUMS,
+                            { fontSize: 18, fontWeight: '800', color: COLORS.text },
+                          ]}
+                        >
+                          {r.points}
+                        </Text>
+                        <Text
+                          style={{
+                            fontSize: 10,
+                            textTransform: 'uppercase',
+                            color: COLORS.textMuted,
+                            fontWeight: '700',
+                          }}
+                        >
+                          pts
+                        </Text>
+                      </View>
+                    </Card>
+                  );
+                })}
+              </View>
+            )}
           </View>
 
-          {/* TAB 1: Matchs */}
-          {activeTab === 'matchs' && (
-            <View className="gap-2.5">
-              {globalSpoilerHidden && (
-                <Pressable
-                  onPress={() => setSpoilerRevealed(!spoilerRevealed)}
-                  className="flex-row items-center justify-center bg-slate-900 border border-amber-500/35 rounded-xl py-2 px-3 mb-1"
-                >
-                  {hideSpoiler ? (
-                    <>
-                      <Eye size={14} color="#F59E0B" />
-                      <Text className="text-xs font-semibold text-amber-300 ml-1.5">
-                        Scores masqués — Appuyer pour révéler
-                      </Text>
-                    </>
-                  ) : (
-                    <>
-                      <EyeOff size={14} color="#94A3B8" />
-                      <Text className="text-xs font-semibold text-slate-300 ml-1.5">
-                        Masquer les scores
-                      </Text>
-                    </>
-                  )}
-                </Pressable>
-              )}
+          {/* Underline TabsBar */}
+          <View style={{ marginTop: 12 }}>
+            <TabsBar<ClubTab>
+              tabs={[
+                { key: 'matchs', label: 'Matchs', badge: sortedMatches.length },
+                { key: 'effectif', label: 'Effectif', badge: club.effectif?.length ?? 0 },
+                { key: 'infos', label: 'Infos & Stats' },
+              ]}
+              activeKey={activeTab}
+              onChange={setActiveTab}
+              accentColor={COLORS.primary}
+            />
+          </View>
 
-              {sortedMatches.length === 0 ? (
-                <EmptyState
-                  title="Aucun match"
-                  description="Aucun match n'est répertorié pour cette saison."
-                />
-              ) : (
-                sortedMatches.map((m, idx) => {
-                  const isPlayed =
-                    m.pour !== null && m.pour !== undefined && m.contre !== null && m.contre !== undefined;
-                  const resStyle = m.resultat ? getFormPillStyle(m.resultat) : null;
-                  const compLabel = getLeagueMeta(m.comp)?.shortName || m.comp.toUpperCase();
+          <View style={{ padding: 14 }}>
+            {/* TAB 1: Matchs */}
+            {activeTab === 'matchs' && (
+              <View style={{ gap: 8 }}>
+                {globalSpoilerHidden && (
+                  <Pressable
+                    onPress={() => setSpoilerRevealed(!spoilerRevealed)}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: COLORS.surface,
+                      borderWidth: 1,
+                      borderColor: 'rgba(245, 158, 11, 0.35)',
+                      borderRadius: RADIUS.tile,
+                      paddingVertical: 8,
+                      paddingHorizontal: 12,
+                      marginBottom: 4,
+                    }}
+                  >
+                    {hideSpoiler ? (
+                      <>
+                        <Eye size={14} color={COLORS.warn} />
+                        <Text
+                          style={{
+                            fontSize: 12,
+                            fontWeight: '700',
+                            color: COLORS.warnText,
+                            marginLeft: 6,
+                          }}
+                        >
+                          Scores masqués — Appuyer pour révéler
+                        </Text>
+                      </>
+                    ) : (
+                      <>
+                        <EyeOff size={14} color={COLORS.textMuted} />
+                        <Text
+                          style={{
+                            fontSize: 12,
+                            fontWeight: '600',
+                            color: COLORS.textSecondary,
+                            marginLeft: 6,
+                          }}
+                        >
+                          Masquer les scores
+                        </Text>
+                      </>
+                    )}
+                  </Pressable>
+                )}
 
-                  return (
-                    <Pressable
-                      key={`${m.match_id || m.date}-${idx}`}
-                      onPress={() => handleOpenMatch(m)}
-                      disabled={!isPlayed}
-                      style={({ pressed }) => (pressed && isPlayed ? { opacity: 0.75 } : undefined)}
-                      className="bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-3 flex-row items-center justify-between"
-                    >
-                      <View className="flex-1 pr-2">
-                        <View className="flex-row items-center gap-2 mb-1">
-                          <Text className="text-[11px] font-bold text-emerald-400">
-                            {compLabel}
-                          </Text>
-                          <Text className="text-[11px] text-slate-500">
-                            {formatDateShort(m.date)}
-                          </Text>
-                          <View className="bg-slate-800 px-1.5 py-0.5 rounded">
-                            <Text className="text-[10px] font-semibold text-slate-300">
-                              {m.domicile ? 'DOM' : 'EXT'}
+                {sortedMatches.length === 0 ? (
+                  <EmptyState
+                    title="Aucun match"
+                    description="Aucun match n'est répertorié pour cette saison."
+                  />
+                ) : (
+                  sortedMatches.map((m, idx) => {
+                    const isPlayed =
+                      m.pour !== null &&
+                      m.pour !== undefined &&
+                      m.contre !== null &&
+                      m.contre !== undefined;
+                    const resColors = m.resultat ? getFormPillColors(m.resultat) : null;
+                    const compLabel = getLeagueMeta(m.comp)?.shortName || m.comp.toUpperCase();
+
+                    return (
+                      <Card
+                        key={`${m.match_id || m.date}-${idx}`}
+                        compact
+                        onPress={isPlayed ? () => handleOpenMatch(m) : undefined}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          paddingVertical: 10,
+                          paddingHorizontal: 12,
+                        }}
+                      >
+                        <View style={{ flex: 1, paddingRight: 8 }}>
+                          <View
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              gap: 6,
+                              marginBottom: 5,
+                            }}
+                          >
+                            <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.primary }}>
+                              {compLabel}
+                            </Text>
+                            <Text style={[TABULAR_NUMS, { fontSize: 11, color: COLORS.textMuted }]}>
+                              {formatDateShort(m.date)}
+                            </Text>
+                            <View
+                              style={{
+                                backgroundColor: COLORS.surfaceElevated,
+                                paddingHorizontal: 5,
+                                paddingVertical: 1,
+                                borderRadius: 4,
+                              }}
+                            >
+                              <Text
+                                style={{
+                                  fontSize: 9.5,
+                                  fontWeight: '700',
+                                  color: COLORS.textSecondary,
+                                }}
+                              >
+                                {m.domicile ? 'DOM' : 'EXT'}
+                              </Text>
+                            </View>
+                          </View>
+
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                            <TeamBadge
+                              name={m.adversaire.nom}
+                              logo={m.adversaire.logo}
+                              size={22}
+                            />
+                            <Text
+                              style={{
+                                fontSize: 13.5,
+                                fontWeight: '700',
+                                color: COLORS.text,
+                                flex: 1,
+                              }}
+                              numberOfLines={1}
+                            >
+                              {m.domicile ? 'vs ' : '@ '}
+                              {m.adversaire.nom}
                             </Text>
                           </View>
                         </View>
 
-                        <View className="flex-row items-center gap-2">
-                          <TeamBadge
-                            name={m.adversaire.nom}
-                            logo={m.adversaire.logo}
-                            size={24}
-                          />
-                          <Text className="text-sm font-semibold text-slate-100 flex-1" numberOfLines={1}>
-                            {m.domicile ? 'vs ' : '@ '}
-                            {m.adversaire.nom}
-                          </Text>
-                        </View>
-                      </View>
-
-                      <View className="flex-row items-center gap-2">
-                        {isPlayed ? (
-                          hideSpoiler ? (
-                            <View className="bg-amber-500/15 border border-amber-500/35 px-2.5 py-1 rounded-lg">
-                              <Text className="text-xs font-bold text-amber-300">• - •</Text>
-                            </View>
-                          ) : (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                          {isPlayed ? (
                             <>
-                              <Text className="text-sm font-extrabold text-white">
-                                {m.pour} - {m.contre}
-                              </Text>
-                              {resStyle && m.resultat && (
+                              <ScorePill
+                                value={`${m.pour} - ${m.contre}`}
+                                spoilerHidden={hideSpoiler}
+                                minWidth={48}
+                              />
+                              {!hideSpoiler && resColors && m.resultat && (
                                 <View
-                                  className={`w-6 h-6 rounded-md border items-center justify-center ${resStyle.bg} ${resStyle.border}`}
+                                  style={{
+                                    width: 24,
+                                    height: 24,
+                                    borderRadius: 6,
+                                    borderWidth: 1,
+                                    backgroundColor: resColors.bg,
+                                    borderColor: resColors.border,
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                  }}
                                 >
-                                  <Text className={`text-[11px] font-extrabold ${resStyle.text}`}>
+                                  <Text
+                                    style={{
+                                      fontSize: 11,
+                                      fontWeight: '800',
+                                      color: resColors.text,
+                                    }}
+                                  >
                                     {m.resultat}
                                   </Text>
                                 </View>
                               )}
                             </>
-                          )
-                        ) : (
-                          <Text className="text-xs font-semibold text-slate-400">
-                            {m.heure_utc || 'À venir'}
-                          </Text>
-                        )}
-                        {isPlayed && <ChevronRight size={15} color="#64748B" />}
-                      </View>
-                    </Pressable>
-                  );
-                })
-              )}
-            </View>
-          )}
-
-          {/* TAB 2: Effectif */}
-          {activeTab === 'effectif' && (
-            <View className="gap-4">
-              {!club.effectif || club.effectif.length === 0 ? (
-                <EmptyState
-                  title="Effectif indisponible"
-                  description="La liste des joueurs de ce club n'est pas renseignée."
-                />
-              ) : (
-                POSITION_ORDER.map((bucket) => {
-                  const players = groupedSquad[bucket];
-                  if (players.length === 0) return null;
-                  return (
-                    <View
-                      key={bucket}
-                      className="bg-slate-900 border border-slate-800 rounded-2xl px-4 py-3"
-                    >
-                      <Text className="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-2">
-                        {bucket}s ({players.length})
-                      </Text>
-                      {players.map((p, idx) => (
-                        <Pressable
-                          key={`${p.id}-${idx}`}
-                          onPress={() => handleOpenPlayer(p)}
-                          style={({ pressed }) => (pressed ? { opacity: 0.75 } : undefined)}
-                          className={`flex-row items-center justify-between py-2.5 ${
-                            idx < players.length - 1 ? 'border-b border-slate-800/70' : ''
-                          }`}
-                        >
-                          <View className="flex-row items-center flex-1 pr-2">
-                            <View className="w-7 h-7 rounded-lg bg-slate-800 border border-slate-700/70 items-center justify-center mr-2.5">
-                              <Text className="text-xs font-bold text-slate-200">
-                                {p.numero || '—'}
-                              </Text>
-                            </View>
-                            <View className="flex-1">
-                              <Text className="text-sm font-semibold text-slate-100" numberOfLines={1}>
-                                {p.nom}
-                              </Text>
-                              <Text className="text-xs text-slate-400 mt-0.5">
-                                {flagCodeToEmoji(p.drapeau || p.pays)}{' '}
-                                {p.nationalite || p.pays || ''}
-                                {p.age ? ` · ${p.age} ans` : ''}
-                              </Text>
-                            </View>
-                          </View>
-                          <ChevronRight size={16} color="#64748B" />
-                        </Pressable>
-                      ))}
-                    </View>
-                  );
-                })
-              )}
-            </View>
-          )}
-
-          {/* TAB 3: Infos & Stats */}
-          {activeTab === 'infos' && (
-            <View className="gap-4">
-              {/* Per-competition stats */}
-              {club.stats && Object.keys(club.stats).length > 0 && (
-                <View className="gap-3">
-                  {Object.entries(club.stats).map(([compKey, statBlock]) => {
-                    const compMeta = getLeagueMeta(compKey);
-                    const cumulEntries = Object.entries(statBlock.cumul ?? {}).slice(0, 6);
-                    const perMatchEntries = Object.entries(statBlock.par_match ?? {}).slice(0, 6);
-                    return (
-                      <View
-                        key={compKey}
-                        className="bg-slate-900 border border-slate-800 rounded-2xl p-4"
-                      >
-                        <View className="flex-row items-center justify-between mb-3">
-                          <View className="flex-row items-center gap-2">
-                            <Trophy size={15} color="#10B981" />
-                            <Text className="text-sm font-bold text-slate-100">
-                              {compMeta?.name || compKey.toUpperCase()}
+                          ) : (
+                            <Text
+                              style={[
+                                TABULAR_NUMS,
+                                { fontSize: 12, fontWeight: '600', color: COLORS.textMuted },
+                              ]}
+                            >
+                              {m.heure_utc || 'À venir'}
                             </Text>
-                          </View>
-                          <Text className="text-xs font-semibold text-slate-400">
-                            {statBlock.matchs} matchs
-                            {statBlock.vnd
-                              ? ` · ${statBlock.vnd.v}V ${statBlock.vnd.n}N ${statBlock.vnd.d}D`
-                              : ''}
-                          </Text>
+                          )}
+                          {isPlayed && <ChevronRight size={15} color={COLORS.placeholder} />}
                         </View>
-
-                        {cumulEntries.length > 0 && (
-                          <View className="mb-3">
-                            <Text className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold mb-1.5">
-                              Cumul
-                            </Text>
-                            <View className="flex-row flex-wrap gap-2">
-                              {cumulEntries.map(([k, v]) => (
-                                <View
-                                  key={k}
-                                  className="bg-slate-950/80 border border-slate-800 rounded-lg px-2.5 py-1.5 min-w-[92px]"
-                                >
-                                  <Text className="text-[10px] text-slate-400" numberOfLines={1}>
-                                    {formatStatKey(k)}
-                                  </Text>
-                                  <Text className="text-sm font-bold text-slate-100">
-                                    {Number.isInteger(v) ? v : v.toFixed(2)}
-                                  </Text>
-                                </View>
-                              ))}
-                            </View>
-                          </View>
-                        )}
-
-                        {perMatchEntries.length > 0 && (
-                          <View>
-                            <Text className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold mb-1.5">
-                              Par match
-                            </Text>
-                            <View className="flex-row flex-wrap gap-2">
-                              {perMatchEntries.map(([k, v]) => (
-                                <View
-                                  key={k}
-                                  className="bg-slate-950/80 border border-slate-800 rounded-lg px-2.5 py-1.5 min-w-[92px]"
-                                >
-                                  <Text className="text-[10px] text-slate-400" numberOfLines={1}>
-                                    {formatStatKey(k)}
-                                  </Text>
-                                  <Text className="text-sm font-bold text-emerald-300">
-                                    {Number.isInteger(v) ? v : v.toFixed(2)}
-                                  </Text>
-                                </View>
-                              ))}
-                            </View>
-                          </View>
-                        )}
-                      </View>
+                      </Card>
                     );
-                  })}
-                </View>
-              )}
-
-              {/* Wikipedia extract */}
-              {club.wikipedia?.extrait ? (
-                <View className="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-                  <Text className="text-sm font-bold text-slate-100 mb-2">
-                    À propos ({club.wikipedia.titre || club.nom})
-                  </Text>
-                  <Text className="text-sm text-slate-300 leading-6">
-                    {club.wikipedia.extrait}
-                  </Text>
-                </View>
-              ) : null}
-
-              {(!club.stats || Object.keys(club.stats).length === 0) &&
-                !club.wikipedia?.extrait && (
-                  <EmptyState
-                    title="Informations indisponibles"
-                    description="Aucune statistique ou présentation complémentaire pour ce club."
-                  />
+                  })
                 )}
-            </View>
-          )}
+              </View>
+            )}
+
+            {/* TAB 2: Effectif */}
+            {activeTab === 'effectif' && (
+              <View style={{ gap: 12 }}>
+                {!club.effectif || club.effectif.length === 0 ? (
+                  <EmptyState
+                    title="Effectif indisponible"
+                    description="La liste des joueurs de ce club n'est pas renseignée."
+                  />
+                ) : (
+                  POSITION_ORDER.map((bucket) => {
+                    const players = groupedSquad[bucket];
+                    if (players.length === 0) return null;
+                    return (
+                      <Card key={bucket}>
+                        <SectionHeader
+                          title={`${bucket}s (${players.length})`}
+                          accentColor={COLORS.primary}
+                        />
+                        {players.map((p, idx) => (
+                          <Pressable
+                            key={`${p.id}-${idx}`}
+                            onPress={() => handleOpenPlayer(p)}
+                            style={({ pressed }) => ({
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              paddingVertical: 9,
+                              borderBottomWidth: idx < players.length - 1 ? 1 : 0,
+                              borderBottomColor: COLORS.borderSubtle,
+                              opacity: pressed ? 0.75 : 1,
+                            })}
+                          >
+                            <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, paddingRight: 8 }}>
+                              <View
+                                style={{
+                                  width: 28,
+                                  height: 28,
+                                  borderRadius: RADIUS.sm,
+                                  backgroundColor: COLORS.surfaceElevated,
+                                  borderWidth: 1,
+                                  borderColor: COLORS.border,
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  marginRight: 10,
+                                }}
+                              >
+                                <Text
+                                  style={[
+                                    TABULAR_NUMS,
+                                    { fontSize: 12, fontWeight: '700', color: COLORS.text },
+                                  ]}
+                                >
+                                  {p.numero || '—'}
+                                </Text>
+                              </View>
+                              <View style={{ flex: 1 }}>
+                                <Text
+                                  style={{ fontSize: 13.5, fontWeight: '700', color: COLORS.text }}
+                                  numberOfLines={1}
+                                >
+                                  {p.nom}
+                                </Text>
+                                <Text
+                                  style={[
+                                    TABULAR_NUMS,
+                                    { fontSize: 11.5, color: COLORS.textMuted, marginTop: 2 },
+                                  ]}
+                                >
+                                  {flagCodeToEmoji(p.drapeau || p.pays)}{' '}
+                                  {p.nationalite || p.pays || ''}
+                                  {p.age ? ` · ${p.age} ans` : ''}
+                                </Text>
+                              </View>
+                            </View>
+                            <ChevronRight size={15} color={COLORS.placeholder} />
+                          </Pressable>
+                        ))}
+                      </Card>
+                    );
+                  })
+                )}
+              </View>
+            )}
+
+            {/* TAB 3: Infos & Stats */}
+            {activeTab === 'infos' && (
+              <View style={{ gap: 12 }}>
+                {club.stats && Object.keys(club.stats).length > 0 && (
+                  <View style={{ gap: 10 }}>
+                    {Object.entries(club.stats).map(([compKey, statBlock]) => {
+                      const compMeta = getLeagueMeta(compKey);
+                      const cumulEntries = Object.entries(statBlock.cumul ?? {}).slice(0, 6);
+                      const perMatchEntries = Object.entries(statBlock.par_match ?? {}).slice(0, 6);
+                      return (
+                        <Card key={compKey}>
+                          <View
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              marginBottom: 11,
+                            }}
+                          >
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                              <Trophy size={15} color={COLORS.primary} />
+                              <Text style={{ fontSize: 14, fontWeight: '700', color: COLORS.text }}>
+                                {compMeta?.name || compKey.toUpperCase()}
+                              </Text>
+                            </View>
+                            <Text
+                              style={[
+                                TABULAR_NUMS,
+                                { fontSize: 11.5, fontWeight: '600', color: COLORS.textMuted },
+                              ]}
+                            >
+                              {statBlock.matchs} matchs
+                              {statBlock.vnd
+                                ? ` · ${statBlock.vnd.v}V ${statBlock.vnd.n}N ${statBlock.vnd.d}D`
+                                : ''}
+                            </Text>
+                          </View>
+
+                          {cumulEntries.length > 0 && (
+                            <View style={{ marginBottom: 10 }}>
+                              <Text
+                                style={{
+                                  fontSize: 10.5,
+                                  textTransform: 'uppercase',
+                                  letterSpacing: 0.6,
+                                  color: COLORS.textMuted,
+                                  fontWeight: '700',
+                                  marginBottom: 6,
+                                }}
+                              >
+                                Cumul
+                              </Text>
+                              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+                                {cumulEntries.map(([k, v]) => (
+                                  <View
+                                    key={k}
+                                    style={{
+                                      backgroundColor: COLORS.surfaceInset,
+                                      borderWidth: 1,
+                                      borderColor: COLORS.border,
+                                      borderRadius: RADIUS.sm,
+                                      paddingHorizontal: 10,
+                                      paddingVertical: 6,
+                                      minWidth: 90,
+                                    }}
+                                  >
+                                    <Text
+                                      style={{ fontSize: 10, color: COLORS.textMuted }}
+                                      numberOfLines={1}
+                                    >
+                                      {formatStatKey(k)}
+                                    </Text>
+                                    <Text
+                                      style={[
+                                        TABULAR_NUMS,
+                                        {
+                                          fontSize: 14,
+                                          fontWeight: '800',
+                                          color: COLORS.text,
+                                          marginTop: 1,
+                                        },
+                                      ]}
+                                    >
+                                      {Number.isInteger(v) ? v : v.toFixed(2)}
+                                    </Text>
+                                  </View>
+                                ))}
+                              </View>
+                            </View>
+                          )}
+
+                          {perMatchEntries.length > 0 && (
+                            <View>
+                              <Text
+                                style={{
+                                  fontSize: 10.5,
+                                  textTransform: 'uppercase',
+                                  letterSpacing: 0.6,
+                                  color: COLORS.textMuted,
+                                  fontWeight: '700',
+                                  marginBottom: 6,
+                                }}
+                              >
+                                Par match
+                              </Text>
+                              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+                                {perMatchEntries.map(([k, v]) => (
+                                  <View
+                                    key={k}
+                                    style={{
+                                      backgroundColor: COLORS.surfaceInset,
+                                      borderWidth: 1,
+                                      borderColor: COLORS.border,
+                                      borderRadius: RADIUS.sm,
+                                      paddingHorizontal: 10,
+                                      paddingVertical: 6,
+                                      minWidth: 90,
+                                    }}
+                                  >
+                                    <Text
+                                      style={{ fontSize: 10, color: COLORS.textMuted }}
+                                      numberOfLines={1}
+                                    >
+                                      {formatStatKey(k)}
+                                    </Text>
+                                    <Text
+                                      style={[
+                                        TABULAR_NUMS,
+                                        {
+                                          fontSize: 14,
+                                          fontWeight: '800',
+                                          color: COLORS.primary,
+                                          marginTop: 1,
+                                        },
+                                      ]}
+                                    >
+                                      {Number.isInteger(v) ? v : v.toFixed(2)}
+                                    </Text>
+                                  </View>
+                                ))}
+                              </View>
+                            </View>
+                          )}
+                        </Card>
+                      );
+                    })}
+                  </View>
+                )}
+
+                {club.wikipedia?.extrait ? (
+                  <Card>
+                    <SectionHeader
+                      title={`À propos (${club.wikipedia.titre || club.nom})`}
+                      accentColor={COLORS.primary}
+                    />
+                    <Text style={{ fontSize: 13.5, color: COLORS.textSecondary, lineHeight: 21 }}>
+                      {club.wikipedia.extrait}
+                    </Text>
+                  </Card>
+                ) : null}
+
+                {(!club.stats || Object.keys(club.stats).length === 0) &&
+                  !club.wikipedia?.extrait && (
+                    <EmptyState
+                      title="Informations indisponibles"
+                      description="Aucune statistique ou présentation complémentaire pour ce club."
+                    />
+                  )}
+              </View>
+            )}
+          </View>
         </ScrollView>
       )}
     </SafeAreaView>

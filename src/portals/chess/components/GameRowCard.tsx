@@ -1,7 +1,7 @@
 import React from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View, type ViewStyle } from 'react-native';
 
-import { Card, SpoilerText } from '@/ui';
+import { COLORS, RADIUS, ScorePill, SpoilerText, TABULAR_NUMS } from '@/ui';
 import { flagCodeToEmoji, formatDisplayName } from '../api';
 import type { ChessGame, ChessGameResult, ChessPlayerInGame } from '../types';
 import { TitleBadge } from './TitleBadge';
@@ -15,7 +15,7 @@ export interface GameRowCardProps {
 
 function formatResultLabel(result: ChessGameResult): string {
   if (result === '1/2-1/2') return '½-½';
-  if (result === '*') return 'En cours';
+  if (result === '*') return 'LIVE';
   return result;
 }
 
@@ -32,28 +32,47 @@ function PlayerLine({
   const displayName = formatDisplayName(player.nom);
 
   return (
-    <View className="flex-row items-center gap-1.5">
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       <View
-        className={`h-2.5 w-2.5 rounded-sm border ${
-          side === 'white'
-            ? 'border-slate-400 bg-slate-100'
-            : 'border-slate-500 bg-slate-800'
-        }`}
+        style={{
+          width: 9,
+          height: 9,
+          borderRadius: 2,
+          borderWidth: 1,
+          backgroundColor: side === 'white' ? COLORS.text : COLORS.bg,
+          borderColor: side === 'white' ? COLORS.textMuted : '#475569',
+        }}
       />
-      {flag ? <Text className="text-xs">{flag}</Text> : null}
+      {flag ? <Text style={{ fontSize: 12 }}>{flag}</Text> : null}
       <TitleBadge title={player.titre} compact />
       <Text
-        className={`flex-1 text-sm ${
-          isWinner
-            ? 'font-bold text-slate-50'
-            : 'font-medium text-slate-200'
-        }`}
+        style={{
+          flex: 1,
+          fontSize: 14,
+          fontWeight: isWinner ? '700' : '500',
+          color: isWinner
+            ? COLORS.text
+            : player.francais
+              ? '#BFDBFE'
+              : COLORS.textSecondary,
+        }}
         numberOfLines={1}
       >
         {displayName}
       </Text>
       {player.elo != null ? (
-        <Text className="text-xs font-mono text-slate-400">{player.elo}</Text>
+        <Text
+          style={[
+            TABULAR_NUMS,
+            {
+              fontSize: 11.5,
+              color: COLORS.textMuted,
+              fontWeight: '600',
+            },
+          ]}
+        >
+          {player.elo}
+        </Text>
       ) : null}
     </View>
   );
@@ -74,96 +93,155 @@ export function GameRowCard({
 
   const openingLabel = [game.eco, game.ouverture].filter(Boolean).join(' · ');
 
-  return (
-    <Card
-      onPress={onPress}
-      accentColor={game.est_francais ? '#60A5FA' : undefined}
-      className={game.est_francais ? 'border-blue-400/40' : ''}
-    >
-      {/* Top Row: Board number, French badge, Live/Finished status */}
-      <View className="mb-2 flex-row items-center justify-between gap-2">
-        <View className="flex-row items-center gap-2">
-          {showBoardNumber && game.echiquier > 0 ? (
-            <Text className="text-xs font-semibold text-slate-400">
-              Éch. {game.echiquier}
-            </Text>
-          ) : null}
-          {game.est_francais ? (
-            <View className="rounded-full border border-blue-400/40 bg-blue-500/15 px-1.5 py-0.5">
-              <Text className="text-[10px] font-bold text-blue-300">🇫🇷 FR</Text>
-            </View>
-          ) : null}
+  const containerStyle: ViewStyle = {
+    backgroundColor: game.est_francais ? '#162033' : COLORS.surface,
+    borderWidth: 1,
+    borderColor: game.est_francais ? COLORS.borderFrench : COLORS.border,
+    borderRadius: RADIUS.tile,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    ...(game.est_francais
+      ? {
+          borderLeftWidth: 3,
+          borderLeftColor: COLORS.french,
+        }
+      : {}),
+  };
+
+  const content = (
+    <>
+      {/* Main Row: 2 stacked player lines (left) + ScorePill & meta (right) */}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10,
+        }}
+      >
+        <View style={{ flex: 1, gap: 5, minWidth: 0 }}>
+          <PlayerLine player={game.blancs} side="white" isWinner={whiteWon} />
+          <PlayerLine player={game.noirs} side="black" isWinner={blackWon} />
         </View>
 
-        {isLive ? (
-          <View className="flex-row items-center rounded-full border border-red-500/40 bg-red-500/15 px-2 py-0.5">
-            <View className="mr-1.5 h-1.5 w-1.5 rounded-full bg-red-500" />
-            <Text className="text-[10px] font-bold uppercase tracking-wider text-red-400">
-              En direct
-            </Text>
-          </View>
-        ) : (
-          <View className="rounded-full border border-slate-700/80 bg-slate-800/80 px-2 py-0.5">
-            <Text className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-              Terminée
-            </Text>
-          </View>
-        )}
-      </View>
-
-      {/* Middle Row: Players & Result */}
-      <View className="flex-row items-center justify-between gap-3">
-        <View className="flex-1 gap-1.5">
-          <PlayerLine
-            player={game.blancs}
-            side="white"
-            isWinner={whiteWon}
-          />
-          <PlayerLine
-            player={game.noirs}
-            side="black"
-            isWinner={blackWon}
-          />
-        </View>
-
-        <View className="shrink-0 items-end justify-center">
+        <View
+          style={{
+            flexShrink: 0,
+            alignItems: 'flex-end',
+            justifyContent: 'center',
+            gap: 4,
+          }}
+        >
           {shouldMaskResult ? (
             <SpoilerText
-              text={resultLabel}
+              value={resultLabel}
               hidden={true}
               placeholder="Masqué"
               className="px-2 py-1 text-xs"
             />
           ) : (
-            <View className="rounded-lg border border-slate-700/80 bg-slate-800/90 px-2.5 py-1.5">
-              <Text
-                className={`text-xs font-bold ${
-                  isLive ? 'text-red-400' : 'text-slate-100'
-                }`}
-              >
-                {resultLabel}
-              </Text>
-            </View>
+            <ScorePill value={resultLabel} live={isLive} minWidth={50} />
           )}
-        </View>
-      </View>
-
-      {/* Footer Row: Opening / ECO & Move count */}
-      {(openingLabel || game.nb_coups > 0) && (
-        <View className="mt-2.5 flex-row items-center justify-between gap-2 border-t border-slate-800/80 pt-2">
-          <Text
-            className="flex-1 text-xs text-slate-400"
-            numberOfLines={1}
-          >
-            {openingLabel || 'Ouverture inconnue'}
-          </Text>
           {game.nb_coups > 0 ? (
-            <Text className="shrink-0 text-xs text-slate-500">
+            <Text
+              style={[
+                TABULAR_NUMS,
+                { fontSize: 10.5, color: COLORS.textMuted, fontWeight: '600' },
+              ]}
+            >
               {game.nb_coups} coup{game.nb_coups > 1 ? 's' : ''}
             </Text>
           ) : null}
         </View>
+      </View>
+
+      {/* Compact Footer: Board number, French tag & Opening / ECO */}
+      {(openingLabel || (showBoardNumber && game.echiquier > 0) || game.est_francais) && (
+        <View
+          style={{
+            marginTop: 8,
+            paddingTop: 6,
+            borderTopWidth: 1,
+            borderTopColor: COLORS.borderSubtle,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+          }}
+        >
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              flexShrink: 0,
+            }}
+          >
+            {showBoardNumber && game.echiquier > 0 ? (
+              <Text
+                style={[
+                  TABULAR_NUMS,
+                  { fontSize: 11, fontWeight: '700', color: COLORS.textMuted },
+                ]}
+              >
+                Éch. {game.echiquier}
+              </Text>
+            ) : null}
+            {game.est_francais ? (
+              <View
+                style={{
+                  borderRadius: RADIUS.pill,
+                  borderWidth: 1,
+                  borderColor: 'rgba(96, 165, 250, 0.38)',
+                  backgroundColor: COLORS.frenchSoft,
+                  paddingHorizontal: 6,
+                  paddingVertical: 1,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 9.5,
+                    fontWeight: '700',
+                    color: COLORS.french,
+                  }}
+                >
+                  🇫🇷 FR
+                </Text>
+              </View>
+            ) : null}
+          </View>
+
+          {openingLabel ? (
+            <Text
+              style={{
+                flex: 1,
+                fontSize: 11,
+                color: COLORS.textMuted,
+                textAlign: 'right',
+              }}
+              numberOfLines={1}
+            >
+              {openingLabel}
+            </Text>
+          ) : null}
+        </View>
       )}
-    </Card>
+    </>
   );
+
+  if (onPress) {
+    return (
+      <Pressable
+        onPress={onPress}
+        style={({ pressed }) => [
+          containerStyle,
+          pressed ? { backgroundColor: COLORS.surfaceHover } : undefined,
+        ]}
+      >
+        {content}
+      </Pressable>
+    );
+  }
+
+  return <View style={containerStyle}>{content}</View>;
 }

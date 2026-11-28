@@ -1,6 +1,7 @@
 import React from 'react';
 import { Text, View } from 'react-native';
 
+import { RADIUS } from '@/ui';
 import { getCategoryMeta } from '../api';
 import type { ChessCategory } from '../types';
 
@@ -18,18 +19,23 @@ export function ChessCategoryBadge({
   return (
     <View
       style={{
+        alignSelf: 'flex-start',
+        borderRadius: RADIUS.pill,
+        borderWidth: 1,
         backgroundColor: meta.bgColor,
         borderColor: meta.borderColor,
+        paddingHorizontal: compact ? 7 : 10,
+        paddingVertical: compact ? 2 : 3.5,
       }}
-      className={`self-start rounded-full border ${
-        compact ? 'px-2 py-0.5' : 'px-2.5 py-1'
-      }`}
     >
       <Text
-        style={{ color: meta.color }}
-        className={`font-semibold uppercase tracking-wider ${
-          compact ? 'text-[10px]' : 'text-xs'
-        }`}
+        style={{
+          color: meta.color,
+          fontSize: compact ? 10 : 11,
+          fontWeight: '700',
+          textTransform: 'uppercase',
+          letterSpacing: 0.5,
+        }}
         numberOfLines={1}
       >
         {compact ? meta.shortLabel : meta.label}

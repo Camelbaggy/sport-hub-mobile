@@ -2,18 +2,21 @@ import React from 'react';
 import { Tabs } from 'expo-router';
 import { Bell, Home, Search, Settings } from 'lucide-react-native';
 
+import { COLORS } from '@/ui';
+
 export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: '#0B1120',
-          borderTopColor: '#1F2937',
+          backgroundColor: COLORS.bg,
+          borderTopColor: COLORS.border,
           borderTopWidth: 1,
+          paddingTop: 4,
         },
-        tabBarActiveTintColor: '#3B82F6',
-        tabBarInactiveTintColor: '#64748B',
+        tabBarActiveTintColor: COLORS.primary,
+        tabBarInactiveTintColor: COLORS.textMuted,
         tabBarLabelStyle: {
           fontSize: 11,
           fontWeight: '600',

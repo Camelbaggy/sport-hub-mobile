@@ -5,15 +5,20 @@ import { getDisplayValueForItem, isItemSpoilerMasked, selectWidgetItems } from '
 import type { LiveFeedItem, LiveFeedPayload } from '../types';
 
 const PALETTE = {
-  bg: '#0B1120' as HexColor,
-  card: '#111827' as HexColor,
-  surface: '#1E293B' as HexColor,
-  border: '#334155' as HexColor,
-  textPrimary: '#F8FAFC' as HexColor,
-  textSecondary: '#94A3B8' as HexColor,
+  bg: '#0B0F17' as HexColor,
+  card: '#151C28' as HexColor,
+  surfaceElevated: '#202B3D' as HexColor,
+  border: '#263248' as HexColor,
+  textPrimary: '#F1F5F9' as HexColor,
+  textSecondary: '#B3BFD3' as HexColor,
+  textMuted: '#94A3B8' as HexColor,
+  primary: '#38BDF8' as HexColor,
+  french: '#60A5FA' as HexColor,
   live: '#EF4444' as HexColor,
+  liveText: '#FCA5A5' as HexColor,
   liveBg: '#450A0A' as HexColor,
-  spoilerBg: '#1E293B' as HexColor,
+  liveBorder: '#7F1D1D' as HexColor,
+  spoilerBg: '#202B3D' as HexColor,
   accentFallback: '#38BDF8' as HexColor,
 } as const;
 
@@ -60,6 +65,8 @@ function LiveDotBadge({ compact = false }: { compact?: boolean }) {
         flexDirection: 'row',
         alignItems: 'center',
         backgroundColor: PALETTE.liveBg,
+        borderColor: PALETTE.liveBorder,
+        borderWidth: 1,
         borderRadius: 999,
         paddingHorizontal: compact ? 5 : 6,
         paddingVertical: 2,
@@ -77,7 +84,7 @@ function LiveDotBadge({ compact = false }: { compact?: boolean }) {
       <TextWidget
         text="LIVE"
         style={{
-          color: PALETTE.live,
+          color: PALETTE.liveText,
           fontSize: compact ? 9 : 10,
           fontWeight: 'bold',
           letterSpacing: 0.4,
@@ -114,15 +121,17 @@ function WidgetEventRow({ item, payload, compact = false }: WidgetRowProps) {
         flexDirection: 'row',
         alignItems: 'center',
         backgroundColor: PALETTE.card,
+        borderColor: PALETTE.border,
+        borderWidth: 1,
         borderRadius: 10,
         paddingHorizontal: 8,
-        paddingVertical: compact ? 6 : 7,
+        paddingVertical: compact ? 5 : 7,
         flexGap: 8,
       }}
     >
       <FlexWidget
         style={{
-          width: 3,
+          width: 4,
           height: compact ? 24 : 28,
           borderRadius: 2,
           backgroundColor: accent,
@@ -183,9 +192,11 @@ function WidgetEventRow({ item, payload, compact = false }: WidgetRowProps) {
           flexDirection: 'column',
           alignItems: 'flex-end',
           justifyContent: 'center',
-          backgroundColor: masked ? PALETTE.spoilerBg : PALETTE.surface,
-          borderRadius: 6,
-          paddingHorizontal: 7,
+          backgroundColor: masked ? PALETTE.spoilerBg : PALETTE.surfaceElevated,
+          borderColor: PALETTE.border,
+          borderWidth: 1,
+          borderRadius: 8,
+          paddingHorizontal: 8,
           paddingVertical: 3,
         }}
       >
@@ -194,7 +205,7 @@ function WidgetEventRow({ item, payload, compact = false }: WidgetRowProps) {
           maxLines={1}
           truncate="END"
           style={{
-            color: masked ? PALETTE.textSecondary : PALETTE.textPrimary,
+            color: masked ? PALETTE.textMuted : PALETTE.textPrimary,
             fontSize: compact ? 11 : 12,
             fontWeight: masked ? 'normal' : 'bold',
           }}
@@ -219,26 +230,44 @@ export function SportHubSmallWidget({ payload }: SportHubWidgetProps) {
           width: 'match_parent',
           height: 'match_parent',
           backgroundColor: PALETTE.bg,
+          borderColor: PALETTE.border,
+          borderWidth: 1,
           borderRadius: 16,
           padding: 12,
           flexDirection: 'column',
           justifyContent: 'space-between',
         }}
       >
-        <TextWidget
-          text="Iriscore"
+        <FlexWidget
           style={{
-            color: PALETTE.textPrimary,
-            fontSize: 13,
-            fontWeight: 'bold',
+            flexDirection: 'row',
+            alignItems: 'center',
+            flexGap: 6,
           }}
-        />
+        >
+          <FlexWidget
+            style={{
+              width: 4,
+              height: 14,
+              borderRadius: 2,
+              backgroundColor: PALETTE.primary,
+            }}
+          />
+          <TextWidget
+            text="Iriscore"
+            style={{
+              color: PALETTE.textPrimary,
+              fontSize: 13,
+              fontWeight: 'bold',
+            }}
+          />
+        </FlexWidget>
         <TextWidget
           text="Aucun direct en cours"
           maxLines={2}
           truncate="END"
           style={{
-            color: PALETTE.textSecondary,
+            color: PALETTE.textMuted,
             fontSize: 11,
           }}
         />
@@ -260,6 +289,8 @@ export function SportHubSmallWidget({ payload }: SportHubWidgetProps) {
         width: 'match_parent',
         height: 'match_parent',
         backgroundColor: PALETTE.bg,
+        borderColor: PALETTE.border,
+        borderWidth: 1,
         borderRadius: 16,
         padding: 12,
         flexDirection: 'column',
@@ -307,7 +338,7 @@ export function SportHubSmallWidget({ payload }: SportHubWidgetProps) {
             text={item.timeLabel ?? ''}
             maxLines={1}
             style={{
-              color: PALETTE.textSecondary,
+              color: PALETTE.textMuted,
               fontSize: 10,
             }}
           />
@@ -318,7 +349,8 @@ export function SportHubSmallWidget({ payload }: SportHubWidgetProps) {
         style={{
           width: 'match_parent',
           flexDirection: 'column',
-          flexGap: 4,
+          alignItems: 'flex-start',
+          flexGap: 6,
         }}
       >
         <TextWidget
@@ -331,16 +363,27 @@ export function SportHubSmallWidget({ payload }: SportHubWidgetProps) {
             fontWeight: 'bold',
           }}
         />
-        <TextWidget
-          text={displayValue}
-          maxLines={1}
-          truncate="END"
+        <FlexWidget
           style={{
-            color: masked ? PALETTE.textSecondary : PALETTE.textPrimary,
-            fontSize: masked ? 12 : 18,
-            fontWeight: 'bold',
+            backgroundColor: masked ? PALETTE.spoilerBg : PALETTE.surfaceElevated,
+            borderColor: PALETTE.border,
+            borderWidth: 1,
+            borderRadius: 8,
+            paddingHorizontal: 8,
+            paddingVertical: 4,
           }}
-        />
+        >
+          <TextWidget
+            text={displayValue}
+            maxLines={1}
+            truncate="END"
+            style={{
+              color: masked ? PALETTE.textMuted : PALETTE.textPrimary,
+              fontSize: masked ? 12 : 16,
+              fontWeight: 'bold',
+            }}
+          />
+        </FlexWidget>
       </FlexWidget>
 
       <TextWidget
@@ -371,6 +414,8 @@ export function SportHubMediumWidget({ payload }: SportHubWidgetProps) {
         width: 'match_parent',
         height: 'match_parent',
         backgroundColor: PALETTE.bg,
+        borderColor: PALETTE.border,
+        borderWidth: 1,
         borderRadius: 16,
         padding: 10,
         flexDirection: 'column',
@@ -386,20 +431,38 @@ export function SportHubMediumWidget({ payload }: SportHubWidgetProps) {
           paddingHorizontal: 2,
         }}
       >
-        <TextWidget
-          text="Iriscore"
+        <FlexWidget
           style={{
-            color: PALETTE.textPrimary,
-            fontSize: 13,
-            fontWeight: 'bold',
+            flexDirection: 'row',
+            alignItems: 'center',
+            flexGap: 6,
           }}
-        />
+        >
+          <FlexWidget
+            style={{
+              width: 4,
+              height: 14,
+              borderRadius: 2,
+              backgroundColor: PALETTE.primary,
+            }}
+          />
+          <TextWidget
+            text="Iriscore"
+            style={{
+              color: PALETTE.textPrimary,
+              fontSize: 13,
+              fontWeight: 'bold',
+            }}
+          />
+        </FlexWidget>
 
         <FlexWidget
           style={{
             flexDirection: 'row',
             alignItems: 'center',
-            backgroundColor: liveCount > 0 ? PALETTE.liveBg : PALETTE.surface,
+            backgroundColor: liveCount > 0 ? PALETTE.liveBg : PALETTE.surfaceElevated,
+            borderColor: liveCount > 0 ? PALETTE.liveBorder : PALETTE.border,
+            borderWidth: 1,
             borderRadius: 999,
             paddingHorizontal: 7,
             paddingVertical: 2,
@@ -419,7 +482,7 @@ export function SportHubMediumWidget({ payload }: SportHubWidgetProps) {
           <TextWidget
             text={liveCount > 0 ? `${liveCount} LIVE` : `${payload.counts.upcoming} à venir`}
             style={{
-              color: liveCount > 0 ? PALETTE.live : PALETTE.textSecondary,
+              color: liveCount > 0 ? PALETTE.liveText : PALETTE.textSecondary,
               fontSize: 10,
               fontWeight: 'bold',
             }}
@@ -434,12 +497,16 @@ export function SportHubMediumWidget({ payload }: SportHubWidgetProps) {
             width: 'match_parent',
             alignItems: 'center',
             justifyContent: 'center',
+            backgroundColor: PALETTE.card,
+            borderColor: PALETTE.border,
+            borderWidth: 1,
+            borderRadius: 10,
           }}
         >
           <TextWidget
             text="Aucun événement sportif pour le moment"
             style={{
-              color: PALETTE.textSecondary,
+              color: PALETTE.textMuted,
               fontSize: 12,
             }}
           />
@@ -479,6 +546,8 @@ export function SportHubLargeWidget({ payload }: SportHubWidgetProps) {
         width: 'match_parent',
         height: 'match_parent',
         backgroundColor: PALETTE.bg,
+        borderColor: PALETTE.border,
+        borderWidth: 1,
         borderRadius: 16,
         padding: 12,
         flexDirection: 'column',
@@ -496,25 +565,41 @@ export function SportHubLargeWidget({ payload }: SportHubWidgetProps) {
       >
         <FlexWidget
           style={{
-            flexDirection: 'column',
-            flexGap: 2,
+            flexDirection: 'row',
+            alignItems: 'center',
+            flexGap: 8,
           }}
         >
-          <TextWidget
-            text="Iriscore • En direct"
+          <FlexWidget
             style={{
-              color: PALETTE.textPrimary,
-              fontSize: 14,
-              fontWeight: 'bold',
+              width: 4,
+              height: 26,
+              borderRadius: 2,
+              backgroundColor: PALETTE.primary,
             }}
           />
-          <TextWidget
-            text={`${liveCount} en direct • ${upcomingCount} à venir${updatedTime ? ` • ${updatedTime}` : ''}`}
+          <FlexWidget
             style={{
-              color: PALETTE.textSecondary,
-              fontSize: 10,
+              flexDirection: 'column',
+              flexGap: 2,
             }}
-          />
+          >
+            <TextWidget
+              text="Iriscore • En direct"
+              style={{
+                color: PALETTE.textPrimary,
+                fontSize: 14,
+                fontWeight: 'bold',
+              }}
+            />
+            <TextWidget
+              text={`${liveCount} en direct • ${upcomingCount} à venir${updatedTime ? ` • ${updatedTime}` : ''}`}
+              style={{
+                color: PALETTE.textMuted,
+                fontSize: 10,
+              }}
+            />
+          </FlexWidget>
         </FlexWidget>
 
         {liveCount > 0 ? <LiveDotBadge /> : null}
@@ -528,6 +613,8 @@ export function SportHubLargeWidget({ payload }: SportHubWidgetProps) {
             alignItems: 'center',
             justifyContent: 'center',
             backgroundColor: PALETTE.card,
+            borderColor: PALETTE.border,
+            borderWidth: 1,
             borderRadius: 12,
             padding: 16,
           }}
@@ -535,7 +622,7 @@ export function SportHubLargeWidget({ payload }: SportHubWidgetProps) {
           <TextWidget
             text="Aucun événement actif"
             style={{
-              color: PALETTE.textSecondary,
+              color: PALETTE.textMuted,
               fontSize: 12,
             }}
           />

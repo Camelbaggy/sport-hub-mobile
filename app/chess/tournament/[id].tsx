@@ -13,7 +13,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowLeft,
   Calendar,
   Clock,
   ExternalLink,
@@ -23,7 +22,6 @@ import {
   MapPin,
   Radio,
   Share2,
-  Trophy,
   Users,
 } from 'lucide-react-native';
 
@@ -34,6 +32,7 @@ import {
   fetchTournamentDetail,
   flagCodeToEmoji,
   formatDisplayName,
+  getCategoryMeta,
 } from '@/portals/chess/api';
 import {
   ChessCategoryBadge,
@@ -49,7 +48,19 @@ import type {
   ChessTournamentStatus,
 } from '@/portals/chess/types';
 import { usePreferences } from '@/store/preferences';
-import { EmptyState } from '@/ui';
+import {
+  Card,
+  COLORS,
+  EmptyState,
+  FilterChips,
+  type FilterChipOption,
+  RADIUS,
+  ScreenHeader,
+  SectionHeader,
+  TabsBar,
+  type TabBarItem,
+  TABULAR_NUMS,
+} from '@/ui';
 
 type TournamentTab = 'rondes' | 'classement' | 'francais';
 
@@ -93,26 +104,26 @@ function getStatusBadge(
   if (statut === 'en_cours') {
     return {
       label: isLive ? 'En direct' : 'En cours',
-      bg: 'rgba(16, 185, 129, 0.16)',
-      border: 'rgba(16, 185, 129, 0.45)',
-      text: '#34D399',
+      bg: COLORS.winSoft,
+      border: 'rgba(16, 185, 129, 0.42)',
+      text: COLORS.winText,
       pulse: true,
     };
   }
   if (statut === 'termine') {
     return {
       label: 'Terminé',
-      bg: 'rgba(148, 163, 184, 0.14)',
-      border: 'rgba(148, 163, 184, 0.30)',
-      text: '#CBD5E1',
+      bg: COLORS.surfaceElevated,
+      border: COLORS.border,
+      text: COLORS.textMuted,
       pulse: false,
     };
   }
   return {
     label: 'À venir',
-    bg: 'rgba(139, 92, 246, 0.16)',
-    border: 'rgba(139, 92, 246, 0.40)',
-    text: '#C4B5FD',
+    bg: COLORS.primarySoft,
+    border: 'rgba(56, 189, 248, 0.38)',
+    text: COLORS.primary,
     pulse: false,
   };
 }
@@ -318,7 +329,11 @@ export default function ChessTournamentDetailScreen() {
     );
   };
 
-  const renderStandingRow = (row: ChessStandingEntry, index: number) => {
+  const renderStandingRow = (
+    row: ChessStandingEntry,
+    index: number,
+    isLast: boolean,
+  ) => {
     const flag = flagCodeToEmoji(row.drapeau || row.fed);
     const displayName = formatDisplayName(row.nom);
     const hasLink = Boolean(row.fide_id && row.fide_id.trim().length > 0);
@@ -326,11 +341,11 @@ export default function ChessTournamentDetailScreen() {
     const diffColor =
       diff !== null && diff !== undefined
         ? diff > 0
-          ? 'text-emerald-400'
+          ? COLORS.winText
           : diff < 0
-            ? 'text-rose-400'
-            : 'text-slate-400'
-        : 'text-slate-500';
+            ? COLORS.lossText
+            : COLORS.textMuted
+        : COLORS.placeholder;
     const diffLabel =
       diff !== null && diff !== undefined
         ? `${diff > 0 ? '+' : ''}${diff}`
@@ -341,67 +356,114 @@ export default function ChessTournamentDetailScreen() {
         key={`${row.fide_id || row.nom}-${row.rang}-${index}`}
         onPress={hasLink ? () => handlePlayerPress(row.fide_id) : undefined}
         disabled={!hasLink}
-        style={({ pressed }) => [
-          pressed && hasLink ? { opacity: 0.78 } : undefined,
-        ]}
-        className={`flex-row items-center px-3 py-2.5 border-b border-slate-800/70 ${
-          row.francais
-            ? 'bg-blue-500/12 border-l-2 border-l-blue-400'
-            : index % 2 === 0
-              ? 'bg-slate-900/40'
-              : 'bg-slate-900/15'
-        }`}
+        style={({ pressed }) => ({
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingHorizontal: 12,
+          paddingVertical: 10,
+          borderBottomWidth: isLast ? 0 : 1,
+          borderBottomColor: COLORS.borderSubtle,
+          borderLeftWidth: row.francais ? 3 : 0,
+          borderLeftColor: row.francais ? COLORS.french : 'transparent',
+          backgroundColor:
+            pressed && hasLink
+              ? COLORS.surfaceHover
+              : row.francais
+                ? '#162033'
+                : index % 2 === 1
+                  ? COLORS.zebra
+                  : 'transparent',
+        })}
       >
-        <View className="w-9 items-center">
+        <View style={{ width: 34, alignItems: 'center' }}>
           <Text
-            className={`text-xs font-bold ${
-              row.rang <= 3 ? 'text-amber-300 text-sm' : 'text-slate-400'
-            }`}
+            style={[
+              TABULAR_NUMS,
+              {
+                fontSize: row.rang <= 3 ? 14 : 12,
+                fontWeight: '800',
+                color: row.rang <= 3 ? COLORS.gold : COLORS.textMuted,
+              },
+            ]}
           >
             {formatRankDisplay(row.rang)}
           </Text>
         </View>
 
-        <View className="flex-1 pr-2">
-          <View className="flex-row items-center gap-1.5">
-            {flag ? <Text className="text-xs">{flag}</Text> : null}
+        <View style={{ flex: 1, paddingRight: 8, minWidth: 0 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            {flag ? <Text style={{ fontSize: 12 }}>{flag}</Text> : null}
             <TitleBadge title={row.titre} compact />
             <Text
-              className={`flex-1 text-sm ${
-                row.francais
-                  ? 'font-semibold text-blue-200'
-                  : 'font-medium text-slate-100'
-              }`}
+              style={{
+                flex: 1,
+                fontSize: 13.5,
+                fontWeight: row.francais ? '700' : '600',
+                color: row.francais ? '#BFDBFE' : COLORS.text,
+              }}
               numberOfLines={1}
             >
               {displayName}
             </Text>
           </View>
-          <View className="flex-row items-center gap-2 mt-0.5">
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              marginTop: 2,
+            }}
+          >
             {row.elo != null ? (
-              <Text className="text-[11px] font-mono text-slate-400">
+              <Text
+                style={[
+                  TABULAR_NUMS,
+                  { fontSize: 11, color: COLORS.textMuted },
+                ]}
+              >
                 Elo {row.elo}
               </Text>
             ) : null}
             {row.perf != null ? (
-              <Text className="text-[11px] font-mono text-violet-300">
+              <Text
+                style={[
+                  TABULAR_NUMS,
+                  { fontSize: 11, fontWeight: '600', color: COLORS.primary },
+                ]}
+              >
                 Perf {row.perf}
               </Text>
             ) : null}
           </View>
         </View>
 
-        <View className="w-16 items-end">
-          <Text className="text-sm font-bold font-mono text-slate-100">
+        <View style={{ width: 60, alignItems: 'flex-end' }}>
+          <Text
+            style={[
+              TABULAR_NUMS,
+              { fontSize: 13.5, fontWeight: '800', color: COLORS.text },
+            ]}
+          >
             {formatScore(row.score)}
-            <Text className="text-[11px] font-normal text-slate-400">
+            <Text
+              style={{
+                fontSize: 11,
+                fontWeight: '500',
+                color: COLORS.textMuted,
+              }}
+            >
               /{row.jouees}
             </Text>
           </Text>
         </View>
 
-        <View className="w-12 items-end">
-          <Text className={`text-xs font-mono font-semibold ${diffColor}`}>
+        <View style={{ width: 46, alignItems: 'flex-end' }}>
+          <Text
+            style={[
+              TABULAR_NUMS,
+              { fontSize: 12, fontWeight: '700', color: diffColor },
+            ]}
+          >
             {diffLabel}
           </Text>
         </View>
@@ -411,20 +473,13 @@ export default function ChessTournamentDetailScreen() {
 
   if (isLoading && !tournament) {
     return (
-      <SafeAreaView className="flex-1 bg-[#0B1120]">
-        <View className="flex-row items-center justify-between px-4 py-3 border-b border-slate-800/80">
-          <Pressable
-            onPress={handleBack}
-            className="w-9 h-9 rounded-full bg-slate-900 border border-slate-800 items-center justify-center"
-          >
-            <ArrowLeft size={18} color="#E2E8F0" />
-          </Pressable>
-          <Text className="text-sm font-semibold text-slate-300">Tournoi</Text>
-          <View className="w-9" />
-        </View>
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="large" color="#8B5CF6" />
-          <Text className="text-xs text-slate-400 mt-3">
+      <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.bg }}>
+        <ScreenHeader title="Tournoi" onBack={handleBack} />
+        <View
+          style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <ActivityIndicator size="large" color={COLORS.primary} />
+          <Text style={{ fontSize: 12.5, color: COLORS.textMuted, marginTop: 12 }}>
             Chargement du tournoi…
           </Text>
         </View>
@@ -434,18 +489,11 @@ export default function ChessTournamentDetailScreen() {
 
   if (isError || !tournament) {
     return (
-      <SafeAreaView className="flex-1 bg-[#0B1120]">
-        <View className="flex-row items-center justify-between px-4 py-3 border-b border-slate-800/80">
-          <Pressable
-            onPress={handleBack}
-            className="w-9 h-9 rounded-full bg-slate-900 border border-slate-800 items-center justify-center"
-          >
-            <ArrowLeft size={18} color="#E2E8F0" />
-          </Pressable>
-          <Text className="text-sm font-semibold text-slate-300">Tournoi</Text>
-          <View className="w-9" />
-        </View>
-        <View className="flex-1 justify-center px-5">
+      <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.bg }}>
+        <ScreenHeader title="Tournoi" onBack={handleBack} />
+        <View
+          style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 18 }}
+        >
           <EmptyState
             title="Tournoi introuvable"
             description="Impossible de charger les données de ce tournoi d’échecs."
@@ -459,85 +507,144 @@ export default function ChessTournamentDetailScreen() {
     );
   }
 
+  const categoryMeta = getCategoryMeta(tournament.categorie);
   const statusBadge = getStatusBadge(
     tournament.statut,
     Boolean(tournament.isLiveMerged || isLiveParam),
   );
   const dateRange = formatDateRange(tournament.debut, tournament.fin);
 
+  const tabs: TabBarItem<TournamentTab>[] = [
+    ...(rondes.length > 0
+      ? [{ key: 'rondes' as const, label: 'Rondes & Parties', badge: rondes.length }]
+      : []),
+    { key: 'classement', label: 'Classement', badge: classement.length || undefined },
+    ...(hasFrenchTab
+      ? [
+          {
+            key: 'francais' as const,
+            label: '🇫🇷 Français',
+            accentColor: COLORS.french,
+          },
+        ]
+      : []),
+  ];
+
+  const roundChipOptions: FilterChipOption<string>[] = rondes.map((round) => ({
+    key: round.id,
+    label: round.statut === 'en_cours' ? `● ${round.nom}` : round.nom,
+    accentColor: round.statut === 'en_cours' ? COLORS.win : COLORS.primary,
+  }));
+
+  const tableHeader = (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        backgroundColor: COLORS.surfaceElevated,
+        borderBottomWidth: 1,
+        borderBottomColor: COLORS.border,
+      }}
+    >
+      <Text
+        style={{
+          width: 34,
+          fontSize: 10,
+          fontWeight: '700',
+          textTransform: 'uppercase',
+          letterSpacing: 0.6,
+          color: COLORS.textMuted,
+          textAlign: 'center',
+        }}
+      >
+        Rg
+      </Text>
+      <Text
+        style={{
+          flex: 1,
+          fontSize: 10,
+          fontWeight: '700',
+          textTransform: 'uppercase',
+          letterSpacing: 0.6,
+          color: COLORS.textMuted,
+        }}
+      >
+        Joueur
+      </Text>
+      <Text
+        style={{
+          width: 60,
+          fontSize: 10,
+          fontWeight: '700',
+          textTransform: 'uppercase',
+          letterSpacing: 0.6,
+          color: COLORS.textMuted,
+          textAlign: 'right',
+        }}
+      >
+        Pts
+      </Text>
+      <Text
+        style={{
+          width: 46,
+          fontSize: 10,
+          fontWeight: '700',
+          textTransform: 'uppercase',
+          letterSpacing: 0.6,
+          color: COLORS.textMuted,
+          textAlign: 'right',
+        }}
+      >
+        Δ Elo
+      </Text>
+    </View>
+  );
+
   return (
-    <SafeAreaView className="flex-1 bg-[#0B1120]" edges={['top', 'left', 'right']}>
-      {/* Sticky top header */}
-      <View className="px-4 py-3 border-b border-slate-800/80 bg-[#0B1120]">
-        <View className="flex-row items-center justify-between gap-2">
-          <Pressable
-            onPress={handleBack}
-            style={({ pressed }) => [pressed ? { opacity: 0.7 } : undefined]}
-            className="w-9 h-9 rounded-full bg-slate-900 border border-slate-800 items-center justify-center"
-            accessibilityLabel="Retour"
-          >
-            <ArrowLeft size={18} color="#E2E8F0" />
-          </Pressable>
-
-          <View className="flex-1 px-1">
-            <Text
-              className="text-base font-bold text-slate-50"
-              numberOfLines={2}
-            >
-              {tournament.nom}
-            </Text>
-          </View>
-
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: COLORS.bg }}
+      edges={['top', 'left', 'right']}
+    >
+      {/* Compact ScreenHeader */}
+      <ScreenHeader
+        title={tournament.nom}
+        subtitle={[tournament.lieu, dateRange].filter(Boolean).join(' · ') || undefined}
+        onBack={handleBack}
+        accentColor={categoryMeta.color}
+        bordered={false}
+        rightSlot={
           <Pressable
             onPress={handleShare}
-            style={({ pressed }) => [pressed ? { opacity: 0.7 } : undefined]}
-            className="w-9 h-9 rounded-full bg-slate-900 border border-slate-800 items-center justify-center"
+            hitSlop={8}
+            style={({ pressed }) => ({
+              width: 36,
+              height: 36,
+              borderRadius: RADIUS.md,
+              backgroundColor: pressed ? COLORS.surfaceElevated : COLORS.surface,
+              borderWidth: 1,
+              borderColor: COLORS.border,
+              alignItems: 'center',
+              justifyContent: 'center',
+            })}
             accessibilityLabel="Partager le tournoi"
           >
-            <Share2 size={16} color="#C4B5FD" />
+            <Share2 size={16} color={COLORS.primary} />
           </Pressable>
-        </View>
+        }
+      />
 
-        <View className="flex-row flex-wrap items-center gap-2 mt-2.5">
-          <ChessCategoryBadge category={tournament.categorie} compact />
-          <View
-            style={{
-              backgroundColor: statusBadge.bg,
-              borderColor: statusBadge.border,
-            }}
-            className="flex-row items-center gap-1.5 px-2.5 py-0.5 rounded-full border"
-          >
-            {statusBadge.pulse ? (
-              <Radio size={11} color={statusBadge.text} />
-            ) : null}
-            <Text
-              style={{ color: statusBadge.text }}
-              className="text-[11px] font-semibold"
-            >
-              {statusBadge.label}
-            </Text>
-          </View>
-          {tournament.nb_joueurs ? (
-            <View className="flex-row items-center gap-1 px-2 py-0.5 rounded-full bg-slate-900 border border-slate-800">
-              <Users size={11} color="#94A3B8" />
-              <Text className="text-[11px] text-slate-300">
-                {tournament.nb_joueurs} joueurs
-              </Text>
-            </View>
-          ) : null}
-          {tournament.nb_francais > 0 ? (
-            <View className="flex-row items-center gap-1 px-2 py-0.5 rounded-full bg-blue-500/15 border border-blue-400/30">
-              <Text className="text-[11px]">🇫🇷</Text>
-              <Text className="text-[11px] font-semibold text-blue-300">
-                {tournament.nb_francais}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-      </View>
+      {/* Underline TabsBar */}
+      <TabsBar
+        tabs={tabs}
+        activeKey={effectiveTab}
+        onChange={setActiveTab}
+        accentColor={COLORS.primary}
+      />
 
       <ScrollView
-        className="flex-1"
+        style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: 40 }}
         refreshControl={
           <RefreshControl
@@ -545,21 +652,45 @@ export default function ChessTournamentDetailScreen() {
             onRefresh={() => {
               void refetch();
             }}
-            tintColor="#8B5CF6"
-            colors={['#8B5CF6']}
+            tintColor={COLORS.primary}
+            colors={[COLORS.primary]}
           />
         }
       >
         {/* Spoiler toggle banner */}
         {spoilerBase ? (
-          <View className="mx-4 mt-3 px-3.5 py-2.5 rounded-xl bg-violet-500/12 border border-violet-500/35 flex-row items-center justify-between gap-2">
-            <View className="flex-row items-center gap-2 flex-1">
+          <View
+            style={{
+              marginHorizontal: 14,
+              marginTop: 12,
+              paddingHorizontal: 12,
+              paddingVertical: 10,
+              borderRadius: RADIUS.tile,
+              backgroundColor: COLORS.warnSoft,
+              borderWidth: 1,
+              borderColor: 'rgba(245, 158, 11, 0.38)',
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+                flex: 1,
+              }}
+            >
               {spoilerActive ? (
-                <EyeOff size={15} color="#C4B5FD" />
+                <EyeOff size={15} color={COLORS.warnText} />
               ) : (
-                <Eye size={15} color="#34D399" />
+                <Eye size={15} color={COLORS.winText} />
               )}
-              <Text className="text-xs text-slate-200 flex-1">
+              <Text
+                style={{ fontSize: 12, color: COLORS.text, flex: 1 }}
+              >
                 {spoilerActive
                   ? 'Mode anti-spoiler actif : résultats masqués'
                   : 'Résultats révélés pour cette session'}
@@ -567,180 +698,296 @@ export default function ChessTournamentDetailScreen() {
             </View>
             <Pressable
               onPress={() => setSpoilerRevealed((prev) => !prev)}
-              className="px-2.5 py-1 rounded-lg bg-violet-600/80"
+              style={({ pressed }) => ({
+                paddingHorizontal: 10,
+                paddingVertical: 5,
+                borderRadius: RADIUS.sm,
+                backgroundColor: COLORS.primary,
+                opacity: pressed ? 0.85 : 1,
+              })}
             >
-              <Text className="text-xs font-semibold text-white">
+              <Text
+                style={{
+                  fontSize: 12,
+                  fontWeight: '700',
+                  color: COLORS.onBright,
+                }}
+              >
                 {spoilerActive ? 'Révéler' : 'Masquer'}
               </Text>
             </Pressable>
           </View>
         ) : null}
 
-        {/* Metadata & action bar */}
-        <View className="mx-4 mt-3 p-3.5 rounded-2xl bg-slate-900/75 border border-slate-800/90 gap-3">
-          <View className="flex-row flex-wrap items-center justify-between gap-2">
-            <FollowChessButton
-              entityType="tournament"
-              entityId={tournament.id}
-              entityName={tournament.nom}
-              ruleValue={tournament.categorie}
-            />
-            {tournament.url_lichess ? (
-              <Pressable
-                onPress={handleOpenLichess}
-                style={({ pressed }) => [pressed ? { opacity: 0.8 } : undefined]}
-                className="flex-row items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700"
+        {/* Metadata & action card */}
+        <View style={{ marginHorizontal: 14, marginTop: 12 }}>
+          <Card accentColor={categoryMeta.color} compact>
+            <View style={{ gap: 10 }}>
+              {/* Badges row */}
+              <View
+                style={{
+                  flexDirection: 'row',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
               >
-                <ExternalLink size={13} color="#C4B5FD" />
-                <Text className="text-xs font-semibold text-violet-300">
-                  Lichess
-                </Text>
-              </Pressable>
-            ) : null}
-          </View>
+                <ChessCategoryBadge category={tournament.categorie} compact />
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 5,
+                    paddingHorizontal: 8,
+                    paddingVertical: 2.5,
+                    borderRadius: RADIUS.pill,
+                    borderWidth: 1,
+                    backgroundColor: statusBadge.bg,
+                    borderColor: statusBadge.border,
+                  }}
+                >
+                  {statusBadge.pulse ? (
+                    <Radio size={10} color={statusBadge.text} />
+                  ) : null}
+                  <Text
+                    style={{
+                      color: statusBadge.text,
+                      fontSize: 10.5,
+                      fontWeight: '700',
+                      textTransform: 'uppercase',
+                      letterSpacing: 0.4,
+                    }}
+                  >
+                    {statusBadge.label}
+                  </Text>
+                </View>
+                {tournament.nb_joueurs ? (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 4,
+                      paddingHorizontal: 8,
+                      paddingVertical: 2.5,
+                      borderRadius: RADIUS.pill,
+                      backgroundColor: COLORS.surfaceElevated,
+                      borderWidth: 1,
+                      borderColor: COLORS.border,
+                    }}
+                  >
+                    <Users size={11} color={COLORS.textMuted} />
+                    <Text
+                      style={[
+                        TABULAR_NUMS,
+                        { fontSize: 11, color: COLORS.textSecondary },
+                      ]}
+                    >
+                      {tournament.nb_joueurs} joueurs
+                    </Text>
+                  </View>
+                ) : null}
+                {tournament.nb_francais > 0 ? (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 4,
+                      paddingHorizontal: 8,
+                      paddingVertical: 2.5,
+                      borderRadius: RADIUS.pill,
+                      backgroundColor: COLORS.frenchSoft,
+                      borderWidth: 1,
+                      borderColor: 'rgba(96, 165, 250, 0.38)',
+                    }}
+                  >
+                    <Text
+                      style={[
+                        TABULAR_NUMS,
+                        { fontSize: 11, fontWeight: '700', color: COLORS.french },
+                      ]}
+                    >
+                      🇫🇷 {tournament.nb_francais}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
 
-          <View className="flex-row flex-wrap gap-x-4 gap-y-1.5">
-            {tournament.lieu ? (
-              <View className="flex-row items-center gap-1.5">
-                <MapPin size={13} color="#94A3B8" />
-                <Text className="text-xs text-slate-300">{tournament.lieu}</Text>
-              </View>
-            ) : null}
-            {dateRange ? (
-              <View className="flex-row items-center gap-1.5">
-                <Calendar size={13} color="#94A3B8" />
-                <Text className="text-xs text-slate-300">{dateRange}</Text>
-              </View>
-            ) : null}
-            {tournament.cadence || tournament.cadence_fide ? (
-              <View className="flex-row items-center gap-1.5">
-                <Clock size={13} color="#94A3B8" />
-                <Text className="text-xs text-slate-300">
-                  {tournament.cadence || tournament.cadence_fide}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-        </View>
+              {/* Location / dates / cadence */}
+              {(tournament.lieu ||
+                dateRange ||
+                tournament.cadence ||
+                tournament.cadence_fide) && (
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    flexWrap: 'wrap',
+                    columnGap: 14,
+                    rowGap: 5,
+                  }}
+                >
+                  {tournament.lieu ? (
+                    <View
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
+                    >
+                      <MapPin size={12} color={COLORS.textMuted} />
+                      <Text style={{ fontSize: 12, color: COLORS.textSecondary }}>
+                        {tournament.lieu}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {dateRange ? (
+                    <View
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
+                    >
+                      <Calendar size={12} color={COLORS.textMuted} />
+                      <Text
+                        style={[
+                          TABULAR_NUMS,
+                          { fontSize: 12, color: COLORS.textSecondary },
+                        ]}
+                      >
+                        {dateRange}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {tournament.cadence || tournament.cadence_fide ? (
+                    <View
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
+                    >
+                      <Clock size={12} color={COLORS.textMuted} />
+                      <Text style={{ fontSize: 12, color: COLORS.textSecondary }}>
+                        {tournament.cadence || tournament.cadence_fide}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              )}
 
-        {/* Main tabs */}
-        <View className="mx-4 mt-4 flex-row bg-slate-900/90 p-1 rounded-xl border border-slate-800">
-          {rondes.length > 0 ? (
-            <Pressable
-              onPress={() => setActiveTab('rondes')}
-              className={`flex-1 py-2 rounded-lg items-center ${
-                effectiveTab === 'rondes' ? 'bg-[#8B5CF6]' : 'bg-transparent'
-              }`}
-            >
-              <Text
-                className={`text-xs font-semibold ${
-                  effectiveTab === 'rondes' ? 'text-white' : 'text-slate-400'
-                }`}
+              {/* Actions */}
+              <View
+                style={{
+                  paddingTop: 8,
+                  borderTopWidth: 1,
+                  borderTopColor: COLORS.borderSubtle,
+                  flexDirection: 'row',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                }}
               >
-                Rondes & Parties
-              </Text>
-            </Pressable>
-          ) : null}
-
-          <Pressable
-            onPress={() => setActiveTab('classement')}
-            className={`flex-1 py-2 rounded-lg items-center ${
-              effectiveTab === 'classement' ? 'bg-[#8B5CF6]' : 'bg-transparent'
-            }`}
-          >
-            <Text
-              className={`text-xs font-semibold ${
-                effectiveTab === 'classement' ? 'text-white' : 'text-slate-400'
-              }`}
-            >
-              Classement
-            </Text>
-          </Pressable>
-
-          {hasFrenchTab ? (
-            <Pressable
-              onPress={() => setActiveTab('francais')}
-              className={`flex-1 py-2 rounded-lg items-center ${
-                effectiveTab === 'francais' ? 'bg-[#8B5CF6]' : 'bg-transparent'
-              }`}
-            >
-              <Text
-                className={`text-xs font-semibold ${
-                  effectiveTab === 'francais' ? 'text-white' : 'text-slate-400'
-                }`}
-              >
-                🇫🇷 Français
-              </Text>
-            </Pressable>
-          ) : null}
+                <FollowChessButton
+                  entityType="tournament"
+                  entityId={tournament.id}
+                  entityName={tournament.nom}
+                  ruleValue={tournament.categorie}
+                  compact
+                />
+                {tournament.url_lichess ? (
+                  <Pressable
+                    onPress={handleOpenLichess}
+                    style={({ pressed }) => ({
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 5,
+                      paddingHorizontal: 11,
+                      paddingVertical: 6,
+                      borderRadius: RADIUS.pill,
+                      backgroundColor: pressed
+                        ? COLORS.surfaceHover
+                        : COLORS.surfaceElevated,
+                      borderWidth: 1,
+                      borderColor: COLORS.border,
+                    })}
+                  >
+                    <ExternalLink size={12} color={COLORS.primary} />
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '700',
+                        color: COLORS.primary,
+                      }}
+                    >
+                      Lichess
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            </View>
+          </Card>
         </View>
 
         {/* Tab 1: Rondes & Parties */}
         {effectiveTab === 'rondes' ? (
-          <View className="mt-4">
+          <View style={{ marginTop: 14 }}>
             {rondes.length > 0 ? (
               <>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}
-                >
-                  {rondes.map((round) => {
-                    const isSelected = round.id === effectiveRoundId;
-                    const isOngoing = round.statut === 'en_cours';
-                    return (
-                      <Pressable
-                        key={round.id}
-                        onPress={() => setSelectedRoundId(round.id)}
-                        className={`flex-row items-center gap-1.5 px-3 py-1.5 rounded-full border ${
-                          isSelected
-                            ? 'bg-[#8B5CF6]/25 border-[#8B5CF6]'
-                            : 'bg-slate-900/80 border-slate-800'
-                        }`}
-                      >
-                        {isOngoing ? (
-                          <View className="w-2 h-2 rounded-full bg-emerald-400" />
-                        ) : null}
-                        <Text
-                          className={`text-xs font-semibold ${
-                            isSelected ? 'text-violet-200' : 'text-slate-300'
-                          }`}
-                        >
-                          {round.nom}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
+                <FilterChips
+                  options={roundChipOptions}
+                  activeKey={effectiveRoundId ?? ''}
+                  onChange={setSelectedRoundId}
+                  accentColor={COLORS.primary}
+                />
 
-                <View className="mx-4 mt-3 flex-row items-center justify-between">
-                  <Text className="text-xs font-medium text-slate-400">
+                <View
+                  style={{
+                    marginHorizontal: 14,
+                    marginTop: 12,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <Text
+                    style={[
+                      TABULAR_NUMS,
+                      {
+                        fontSize: 12,
+                        fontWeight: '600',
+                        color: COLORS.textMuted,
+                      },
+                    ]}
+                  >
                     {activeRound?.nom ?? 'Ronde'} · {displayedRoundGames.length}{' '}
                     {displayedRoundGames.length > 1 ? 'parties' : 'partie'}
                   </Text>
                   <Pressable
                     onPress={() => setFrenchOnly((prev) => !prev)}
-                    className={`flex-row items-center gap-1.5 px-3 py-1 rounded-full border ${
-                      frenchOnly
-                        ? 'bg-blue-500/20 border-blue-400/60'
-                        : 'bg-slate-900 border-slate-800'
-                    }`}
+                    style={({ pressed }) => ({
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 5,
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: RADIUS.pill,
+                      borderWidth: 1,
+                      backgroundColor: frenchOnly
+                        ? COLORS.frenchSoft
+                        : pressed
+                          ? COLORS.surfaceHover
+                          : COLORS.surface,
+                      borderColor: frenchOnly
+                        ? 'rgba(96, 165, 250, 0.55)'
+                        : COLORS.border,
+                    })}
                   >
                     <Flag
-                      size={12}
-                      color={frenchOnly ? '#60A5FA' : '#94A3B8'}
+                      size={11}
+                      color={frenchOnly ? COLORS.french : COLORS.textMuted}
                     />
                     <Text
-                      className={`text-xs font-semibold ${
-                        frenchOnly ? 'text-blue-200' : 'text-slate-400'
-                      }`}
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: '700',
+                        color: frenchOnly ? COLORS.french : COLORS.textSecondary,
+                      }}
                     >
                       Français uniquement
                     </Text>
                   </Pressable>
                 </View>
 
-                <View className="mx-4 mt-3 gap-2.5">
+                <View style={{ marginHorizontal: 14, marginTop: 10, gap: 9 }}>
                   {displayedRoundGames.length > 0 && activeRound ? (
                     displayedRoundGames.map((game) => (
                       <GameRowCard
@@ -768,7 +1015,7 @@ export default function ChessTournamentDetailScreen() {
                 </View>
               </>
             ) : (
-              <View className="mx-4">
+              <View style={{ marginHorizontal: 14 }}>
                 <EmptyState
                   title="Aucune ronde disponible"
                   description="Ce tournoi est issu des archives : consultez le classement final."
@@ -780,43 +1027,62 @@ export default function ChessTournamentDetailScreen() {
 
         {/* Tab 2: Classement */}
         {effectiveTab === 'classement' ? (
-          <View className="mx-4 mt-4">
+          <View style={{ marginHorizontal: 14, marginTop: 14 }}>
             {spoilerActive ? (
-              <View className="p-6 rounded-2xl bg-slate-900/70 border border-slate-800 items-center">
-                <EyeOff size={24} color="#C4B5FD" />
-                <Text className="text-sm font-semibold text-slate-100 mt-3 text-center">
-                  Classement masqué (Mode anti-spoiler)
-                </Text>
-                <Text className="text-xs text-slate-400 mt-1 text-center">
-                  Touchez le bouton ci-dessous pour afficher le classement.
-                </Text>
-                <Pressable
-                  onPress={() => setSpoilerRevealed(true)}
-                  className="mt-4 px-4 py-2 rounded-xl bg-[#8B5CF6]"
-                >
-                  <Text className="text-xs font-semibold text-white">
-                    Révéler le classement
+              <Card>
+                <View style={{ alignItems: 'center', paddingVertical: 14 }}>
+                  <EyeOff size={24} color={COLORS.warnText} />
+                  <Text
+                    style={{
+                      fontSize: 14,
+                      fontWeight: '700',
+                      color: COLORS.text,
+                      marginTop: 10,
+                      textAlign: 'center',
+                    }}
+                  >
+                    Classement masqué (Mode anti-spoiler)
                   </Text>
-                </Pressable>
-              </View>
-            ) : classement.length > 0 ? (
-              <View className="rounded-2xl overflow-hidden border border-slate-800 bg-slate-900/50">
-                <View className="flex-row items-center px-3 py-2 bg-slate-900 border-b border-slate-800">
-                  <Text className="w-9 text-[10px] font-bold uppercase tracking-wider text-slate-400 text-center">
-                    Rg
+                  <Text
+                    style={{
+                      fontSize: 12.5,
+                      color: COLORS.textMuted,
+                      marginTop: 4,
+                      textAlign: 'center',
+                    }}
+                  >
+                    Touchez le bouton ci-dessous pour afficher le classement.
                   </Text>
-                  <Text className="flex-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    Joueur
-                  </Text>
-                  <Text className="w-16 text-[10px] font-bold uppercase tracking-wider text-slate-400 text-right">
-                    Pts
-                  </Text>
-                  <Text className="w-12 text-[10px] font-bold uppercase tracking-wider text-slate-400 text-right">
-                    Δ Elo
-                  </Text>
+                  <Pressable
+                    onPress={() => setSpoilerRevealed(true)}
+                    style={({ pressed }) => ({
+                      marginTop: 14,
+                      paddingHorizontal: 16,
+                      paddingVertical: 9,
+                      borderRadius: RADIUS.md,
+                      backgroundColor: COLORS.primary,
+                      opacity: pressed ? 0.85 : 1,
+                    })}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 12.5,
+                        fontWeight: '700',
+                        color: COLORS.onBright,
+                      }}
+                    >
+                      Révéler le classement
+                    </Text>
+                  </Pressable>
                 </View>
-                {classement.map((row, idx) => renderStandingRow(row, idx))}
-              </View>
+              </Card>
+            ) : classement.length > 0 ? (
+              <Card noPadding style={{ overflow: 'hidden' }}>
+                {tableHeader}
+                {classement.map((row, idx) =>
+                  renderStandingRow(row, idx, idx === classement.length - 1),
+                )}
+              </Card>
             ) : (
               <EmptyState
                 title="Classement indisponible"
@@ -828,58 +1094,68 @@ export default function ChessTournamentDetailScreen() {
 
         {/* Tab 3: Français */}
         {effectiveTab === 'francais' ? (
-          <View className="mx-4 mt-4 gap-5">
+          <View style={{ marginHorizontal: 14, marginTop: 14, gap: 18 }}>
             {frenchStandings.length > 0 ? (
               <View>
-                <View className="flex-row items-center gap-2 mb-2.5">
-                  <Trophy size={15} color="#60A5FA" />
-                  <Text className="text-sm font-bold text-slate-100">
-                    Classement des Français ({frenchStandings.length})
-                  </Text>
-                </View>
+                <SectionHeader
+                  title={`Classement des Français (${frenchStandings.length})`}
+                  accentColor={COLORS.french}
+                />
                 {spoilerActive ? (
-                  <Pressable
-                    onPress={() => setSpoilerRevealed(true)}
-                    className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 flex-row items-center justify-center gap-2"
-                  >
-                    <EyeOff size={15} color="#C4B5FD" />
-                    <Text className="text-xs font-semibold text-slate-200">
-                      Classement masqué — toucher pour révéler
-                    </Text>
-                  </Pressable>
-                ) : (
-                  <View className="rounded-2xl overflow-hidden border border-slate-800 bg-slate-900/50">
-                    <View className="flex-row items-center px-3 py-2 bg-slate-900 border-b border-slate-800">
-                      <Text className="w-9 text-[10px] font-bold uppercase tracking-wider text-slate-400 text-center">
-                        Rg
-                      </Text>
-                      <Text className="flex-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        Joueur
-                      </Text>
-                      <Text className="w-16 text-[10px] font-bold uppercase tracking-wider text-slate-400 text-right">
-                        Pts
-                      </Text>
-                      <Text className="w-12 text-[10px] font-bold uppercase tracking-wider text-slate-400 text-right">
-                        Δ Elo
+                  <Card onPress={() => setSpoilerRevealed(true)} compact>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 8,
+                        paddingVertical: 6,
+                      }}
+                    >
+                      <EyeOff size={15} color={COLORS.warnText} />
+                      <Text
+                        style={{
+                          fontSize: 12.5,
+                          fontWeight: '600',
+                          color: COLORS.textSecondary,
+                        }}
+                      >
+                        Classement masqué — toucher pour révéler
                       </Text>
                     </View>
+                  </Card>
+                ) : (
+                  <Card noPadding style={{ overflow: 'hidden' }}>
+                    {tableHeader}
                     {frenchStandings.map((row, idx) =>
-                      renderStandingRow(row, idx),
+                      renderStandingRow(
+                        row,
+                        idx,
+                        idx === frenchStandings.length - 1,
+                      ),
                     )}
-                  </View>
+                  </Card>
                 )}
               </View>
             ) : null}
 
             <View>
-              <Text className="text-sm font-bold text-slate-100 mb-2.5">
-                Parties des Français ({allFrenchGames.length})
-              </Text>
+              <SectionHeader
+                title={`Parties des Français (${allFrenchGames.length})`}
+                accentColor={COLORS.french}
+              />
               {allFrenchGames.length > 0 ? (
-                <View className="gap-2.5">
+                <View style={{ gap: 10 }}>
                   {allFrenchGames.map(({ game, round }) => (
-                    <View key={`${round.id}-${game.id}`} className="gap-1">
-                      <Text className="text-[11px] font-semibold text-violet-300 px-1">
+                    <View key={`${round.id}-${game.id}`} style={{ gap: 4 }}>
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          fontWeight: '700',
+                          color: COLORS.primary,
+                          paddingHorizontal: 2,
+                        }}
+                      >
                         {round.nom}
                       </Text>
                       <GameRowCard

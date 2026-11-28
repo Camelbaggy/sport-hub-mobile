@@ -12,7 +12,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowLeft,
   Calendar,
   Eye,
   EyeOff,
@@ -23,7 +22,6 @@ import {
   Share2,
   Sparkles,
   TrendingUp,
-  Trophy,
 } from 'lucide-react-native';
 
 import {
@@ -35,6 +33,7 @@ import {
   formatRank,
   formatStageChip,
   formatStageType,
+  getCategoryMeta,
 } from '@/portals/cycling/api';
 import {
   CategoryBadge,
@@ -52,7 +51,16 @@ import type {
   CyclingTeamResultRow,
 } from '@/portals/cycling/types';
 import { useFavorites, usePreferences } from '@/store';
-import { EmptyState } from '@/ui';
+import {
+  COLORS,
+  Card,
+  EmptyState,
+  RADIUS,
+  ScreenHeader,
+  SectionHeader,
+  TABULAR_NUMS,
+  TabsBar,
+} from '@/ui';
 
 type StageSelection = 'final' | number;
 type ClassificationTabKey = 'stage' | 'gc' | 'points' | 'mountain' | 'youth' | 'teams';
@@ -96,74 +104,76 @@ function formatDateRange(startDate?: string | null, endDate?: string | null): st
 
 function getStatusPillMeta(status?: string | null): {
   label: string;
-  bgClass: string;
-  textClass: string;
-  borderClass: string;
+  bg: string;
+  text: string;
+  border: string;
+  isLive?: boolean;
 } {
   const normalized = (status ?? '').toLowerCase();
-  if (normalized === 'in_progress' || normalized === 'ongoing') {
+  if (normalized === 'in_progress' || normalized === 'ongoing' || normalized === 'live') {
     return {
       label: 'En cours',
-      bgClass: 'bg-emerald-500/20',
-      textClass: 'text-emerald-300',
-      borderClass: 'border-emerald-500/40',
+      bg: COLORS.liveSoft,
+      text: COLORS.liveText,
+      border: COLORS.liveBorder,
+      isLive: true,
     };
   }
   if (normalized === 'finished') {
     return {
       label: 'Terminée',
-      bgClass: 'bg-slate-800',
-      textClass: 'text-slate-300',
-      borderClass: 'border-slate-700',
+      bg: COLORS.surfaceElevated,
+      text: COLORS.textSecondary,
+      border: COLORS.border,
     };
   }
   if (normalized === 'upcoming') {
     return {
       label: 'À venir',
-      bgClass: 'bg-sky-500/20',
-      textClass: 'text-sky-300',
-      borderClass: 'border-sky-500/40',
+      bg: COLORS.primarySoft,
+      text: COLORS.primary,
+      border: 'rgba(56, 189, 248, 0.35)',
     };
   }
   return {
     label: status || 'Course',
-    bgClass: 'bg-slate-800',
-    textClass: 'text-slate-300',
-    borderClass: 'border-slate-700',
+    bg: COLORS.surfaceElevated,
+    text: COLORS.textSecondary,
+    border: COLORS.border,
   };
 }
 
 function getClimbCategoryStyle(category?: string | null): {
-  bgClass: string;
-  textClass: string;
-  borderClass: string;
+  bg: string;
+  text: string;
+  border: string;
 } {
   const cat = (category ?? '').toUpperCase().trim();
   if (cat === 'HC') {
     return {
-      bgClass: 'bg-rose-500/20',
-      textClass: 'text-rose-300',
-      borderClass: 'border-rose-500/40',
+      bg: COLORS.liveSoft,
+      text: COLORS.liveText,
+      border: COLORS.liveBorder,
     };
   }
   if (cat === '1' || cat === 'CAT.1' || cat === '1ERE') {
     return {
-      bgClass: 'bg-amber-500/20',
-      textClass: 'text-amber-300',
-      borderClass: 'border-amber-500/40',
+      bg: COLORS.warnSoft,
+      text: COLORS.warnText,
+      border: 'rgba(245, 158, 11, 0.42)',
     };
   }
   if (cat === '2' || cat === 'CAT.2') {
     return {
-      bgClass: 'bg-orange-500/20',
-      textClass: 'text-orange-300',
-      borderClass: 'border-orange-500/40',
+      bg: 'rgba(249, 115, 22, 0.16)',
+      text: '#FDBA74',
+      border: 'rgba(249, 115, 22, 0.42)',
     };
   }
   return {
-    bgClass: 'bg-slate-800',
-    textClass: 'text-slate-300',
-    borderClass: 'border-slate-700',
+    bg: COLORS.surfaceElevated,
+    text: COLORS.textSecondary,
+    border: COLORS.border,
   };
 }
 
@@ -454,6 +464,7 @@ export default function CyclingRaceScreen() {
     router.push(buildRiderDeepLink(riderId, { season: effectiveSeason }) as Href);
   };
 
+  const catMeta = getCategoryMeta(race?.category);
   const flagEmoji = flagCodeToEmoji(race?.flag ?? race?.country);
   const statusPill = getStatusPillMeta(race?.status);
   const dateRangeLabel = formatDateRange(race?.start_date, race?.end_date);
@@ -464,54 +475,74 @@ export default function CyclingRaceScreen() {
   const hasFrenchHighlights = frenchHighlights.length > 0;
   const fallbackBestFrench = race?.best_french ?? null;
 
+  const standingsTabItems = useMemo(
+    () =>
+      classificationTabs.map((t) => ({
+        key: t.key,
+        label: t.label,
+      })),
+    [classificationTabs],
+  );
+
   return (
-    <SafeAreaView edges={['top']} className="flex-1 bg-slate-950">
-      {/* Top Bar */}
-      <View className="flex-row items-center gap-2 px-3 py-2.5 border-b border-slate-800/80 bg-slate-950">
-        <Pressable
-          onPress={handleBack}
-          style={({ pressed }) => (pressed ? { opacity: 0.7 } : undefined)}
-          className="w-9 h-9 rounded-full bg-slate-900 border border-slate-800 items-center justify-center"
-          accessibilityRole="button"
-          accessibilityLabel="Retour"
-        >
-          <ArrowLeft size={18} color="#F8FAFC" />
-        </Pressable>
-
-        <Text
-          className="flex-1 text-sm font-bold text-slate-100"
-          numberOfLines={1}
-        >
-          {race?.name ?? 'Course cycliste'}
-        </Text>
-
-        {race ? (
-          <FollowCyclingButton
-            entityType="race"
-            entityId={race.id}
-            entityName={race.name}
-            compact
-          />
-        ) : null}
-
-        <Pressable
-          onPress={() => void handleShare()}
-          style={({ pressed }) => (pressed ? { opacity: 0.7 } : undefined)}
-          className="w-9 h-9 rounded-full bg-slate-900 border border-slate-800 items-center justify-center"
-          accessibilityRole="button"
-          accessibilityLabel="Partager"
-        >
-          <Share2 size={17} color="#F8FAFC" />
-        </Pressable>
-      </View>
+    <SafeAreaView
+      edges={['top']}
+      style={{ flex: 1, backgroundColor: COLORS.bg }}
+    >
+      {/* Compact Header with Follow & Share */}
+      <ScreenHeader
+        title={race?.name ?? 'Course cycliste'}
+        onBack={handleBack}
+        accentColor={catMeta.bgHex}
+        rightSlot={
+          <>
+            {race ? (
+              <FollowCyclingButton
+                entityType="race"
+                entityId={race.id}
+                entityName={race.name}
+                compact
+              />
+            ) : null}
+            <Pressable
+              onPress={() => void handleShare()}
+              style={({ pressed }) => ({
+                width: 34,
+                height: 34,
+                borderRadius: RADIUS.md,
+                backgroundColor: pressed
+                  ? COLORS.surfaceElevated
+                  : COLORS.surface,
+                borderWidth: 1,
+                borderColor: COLORS.border,
+                alignItems: 'center',
+                justifyContent: 'center',
+              })}
+              accessibilityRole="button"
+              accessibilityLabel="Partager"
+            >
+              <Share2 size={16} color={COLORS.text} />
+            </Pressable>
+          </>
+        }
+      />
 
       {raceQuery.isLoading ? (
-        <View className="flex-1 items-center justify-center gap-3">
-          <ActivityIndicator size="large" color="#F59E0B" />
-          <Text className="text-sm text-slate-400">Chargement de la course…</Text>
+        <View
+          style={{
+            flex: 1,
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 10,
+          }}
+        >
+          <ActivityIndicator size="large" color={COLORS.cycling} />
+          <Text style={{ fontSize: 13, color: COLORS.textMuted }}>
+            Chargement de la course…
+          </Text>
         </View>
       ) : !race ? (
-        <View className="flex-1 justify-center px-4">
+        <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 14 }}>
           <EmptyState
             title="Course introuvable"
             description="Impossible de charger les données de cette course cycliste."
@@ -521,26 +552,73 @@ export default function CyclingRaceScreen() {
         </View>
       ) : (
         <ScrollView
-          className="flex-1"
-          contentContainerClassName="px-4 py-4 pb-12 gap-4"
+          style={{ flex: 1 }}
+          contentContainerStyle={{ padding: 14, paddingBottom: 42, gap: 14 }}
           refreshControl={
             <RefreshControl
               refreshing={raceQuery.isRefetching}
               onRefresh={() => void raceQuery.refetch()}
-              tintColor="#F59E0B"
+              tintColor={COLORS.cycling}
             />
           }
         >
-          {/* Hero Card */}
-          <View className="rounded-2xl border border-slate-800 bg-slate-900 p-4 gap-3">
-            <View className="flex-row items-start justify-between gap-3">
-              <View className="flex-1 flex-row items-center gap-2.5 min-w-0">
-                <Text className="text-2xl">{flagEmoji}</Text>
-                <View className="flex-1 min-w-0">
-                  <Text className="text-lg font-bold text-slate-50 leading-tight">
+          {/* Category-Colored Hero Header Card (.une style) */}
+          <Card
+            accentColor={catMeta.bgHex}
+            style={{
+              gap: 10,
+              borderColor: `${catMeta.bgHex}55`,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
+                gap: 10,
+              }}
+            >
+              <View
+                style={{
+                  flex: 1,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 10,
+                  minWidth: 0,
+                }}
+              >
+                <View
+                  style={{
+                    width: 42,
+                    height: 42,
+                    borderRadius: RADIUS.tile,
+                    backgroundColor: COLORS.surfaceInset,
+                    borderWidth: 1,
+                    borderColor: COLORS.border,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: 22 }}>{flagEmoji}</Text>
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text
+                    style={{
+                      fontSize: 17,
+                      fontWeight: '800',
+                      color: COLORS.text,
+                      letterSpacing: -0.3,
+                      lineHeight: 22,
+                    }}
+                  >
                     {race.name}
                   </Text>
-                  <Text className="mt-0.5 text-xs text-slate-400">
+                  <Text
+                    style={[
+                      TABULAR_NUMS,
+                      { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
+                    ]}
+                  >
                     {raceTypeLabel}
                     {effectiveSeason ? ` • Saison ${effectiveSeason}` : ''}
                   </Text>
@@ -554,41 +632,134 @@ export default function CyclingRaceScreen() {
               />
             </View>
 
-            <View className="flex-row flex-wrap items-center gap-2">
+            <View
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: 7,
+              }}
+            >
               <View
-                className={`flex-row items-center gap-1.5 rounded-full border px-2.5 py-1 ${statusPill.bgClass} ${statusPill.borderClass}`}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 5,
+                  borderRadius: RADIUS.pill,
+                  borderWidth: 1,
+                  paddingHorizontal: 9,
+                  paddingVertical: 3.5,
+                  backgroundColor: statusPill.bg,
+                  borderColor: statusPill.border,
+                }}
               >
-                <Text className={`text-xs font-semibold ${statusPill.textClass}`}>
+                {statusPill.isLive ? (
+                  <View
+                    style={{
+                      width: 6,
+                      height: 6,
+                      borderRadius: 3,
+                      backgroundColor: COLORS.live,
+                    }}
+                  />
+                ) : null}
+                <Text
+                  style={{
+                    fontSize: 11.5,
+                    fontWeight: '700',
+                    color: statusPill.text,
+                  }}
+                >
                   {statusPill.label}
                 </Text>
                 {race.stages_total != null && race.stages_total > 0 ? (
-                  <Text className={`text-xs font-mono ${statusPill.textClass}`}>
+                  <Text
+                    style={[
+                      TABULAR_NUMS,
+                      {
+                        fontSize: 11.5,
+                        fontWeight: '700',
+                        color: statusPill.text,
+                      },
+                    ]}
+                  >
                     {race.stages_done ?? 0}/{race.stages_total}
                   </Text>
                 ) : null}
               </View>
 
               {dateRangeLabel ? (
-                <View className="flex-row items-center gap-1.5 rounded-full border border-slate-800 bg-slate-950/70 px-2.5 py-1">
-                  <Calendar size={12} color="#94A3B8" />
-                  <Text className="text-xs text-slate-300">{dateRangeLabel}</Text>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 5,
+                    borderRadius: RADIUS.pill,
+                    borderWidth: 1,
+                    borderColor: COLORS.border,
+                    backgroundColor: COLORS.surfaceInset,
+                    paddingHorizontal: 9,
+                    paddingVertical: 3.5,
+                  }}
+                >
+                  <Calendar size={12} color={COLORS.textMuted} />
+                  <Text
+                    style={[
+                      TABULAR_NUMS,
+                      { fontSize: 11.5, color: COLORS.textSecondary },
+                    ]}
+                  >
+                    {dateRangeLabel}
+                  </Text>
                 </View>
               ) : null}
             </View>
-          </View>
+          </Card>
 
           {/* Spoiler-Free Banner */}
           {hideResults ? (
-            <View className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 gap-3">
-              <View className="flex-row items-center gap-2.5">
-                <View className="w-9 h-9 rounded-full bg-amber-500/20 border border-amber-500/30 items-center justify-center">
-                  <EyeOff size={18} color="#FBBF24" />
+            <View
+              style={{
+                borderRadius: RADIUS.card,
+                borderWidth: 1,
+                borderColor: 'rgba(245, 158, 11, 0.38)',
+                backgroundColor: COLORS.warnSoft,
+                padding: 14,
+                gap: 10,
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 18,
+                    backgroundColor: 'rgba(245, 158, 11, 0.22)',
+                    borderWidth: 1,
+                    borderColor: 'rgba(245, 158, 11, 0.40)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <EyeOff size={17} color={COLORS.warnText} />
                 </View>
-                <View className="flex-1">
-                  <Text className="text-sm font-bold text-amber-200">
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{
+                      fontSize: 13.5,
+                      fontWeight: '700',
+                      color: COLORS.warnText,
+                    }}
+                  >
                     Mode anti-spoiler activé
                   </Text>
-                  <Text className="text-xs text-amber-200/80 mt-0.5">
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      color: COLORS.textSecondary,
+                      marginTop: 2,
+                    }}
+                  >
                     Les maillots, résumés et classements sont masqués jusqu’à votre action.
                   </Text>
                 </View>
@@ -596,25 +767,40 @@ export default function CyclingRaceScreen() {
 
               <Pressable
                 onPress={() => setLocalReveal(true)}
-                style={({ pressed }) => (pressed ? { opacity: 0.85 } : undefined)}
-                className="flex-row items-center justify-center gap-2 rounded-xl bg-amber-500 py-2.5 px-4"
+                style={({ pressed }) => ({
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 7,
+                  borderRadius: RADIUS.md,
+                  backgroundColor: COLORS.cycling,
+                  paddingVertical: 10,
+                  paddingHorizontal: 14,
+                  opacity: pressed ? 0.85 : 1,
+                })}
                 accessibilityRole="button"
                 accessibilityLabel="Révéler les résultats"
               >
-                <Eye size={16} color="#0F172A" />
-                <Text className="text-sm font-bold text-slate-950">
+                <Eye size={16} color={COLORS.onBright} />
+                <Text
+                  style={{
+                    fontSize: 13.5,
+                    fontWeight: '800',
+                    color: COLORS.onBright,
+                  }}
+                >
                   Révéler les résultats
                 </Text>
               </Pressable>
             </View>
           ) : null}
 
-          {/* Stage Selector */}
+          {/* Compact Stage Selector Chips (minWidth: 52, rounded-[10px]) */}
           {showStageSelector && (
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerClassName="gap-2 py-0.5"
+              contentContainerStyle={{ gap: 6, paddingVertical: 2 }}
             >
               {hasFinal && (
                 <Pressable
@@ -624,20 +810,36 @@ export default function CyclingRaceScreen() {
                       value: 'final',
                     })
                   }
-                  style={({ pressed }) => (pressed ? { opacity: 0.8 } : undefined)}
-                  className={`rounded-full border px-3.5 py-2 ${
-                    activeSelection === 'final'
-                      ? 'bg-amber-500 border-amber-400'
-                      : 'bg-slate-900 border-slate-800'
-                  }`}
+                  style={({ pressed }) => ({
+                    minWidth: 52,
+                    borderRadius: RADIUS.md,
+                    borderWidth: 1,
+                    paddingHorizontal: 12,
+                    paddingVertical: 7,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor:
+                      activeSelection === 'final'
+                        ? COLORS.cycling
+                        : pressed
+                          ? COLORS.surfaceHover
+                          : COLORS.surface,
+                    borderColor:
+                      activeSelection === 'final'
+                        ? COLORS.cycling
+                        : COLORS.border,
+                  })}
                   accessibilityRole="button"
                 >
                   <Text
-                    className={`text-xs font-bold ${
-                      activeSelection === 'final'
-                        ? 'text-slate-950'
-                        : 'text-slate-300'
-                    }`}
+                    style={{
+                      fontSize: 12,
+                      fontWeight: '700',
+                      color:
+                        activeSelection === 'final'
+                          ? COLORS.onBright
+                          : COLORS.textSecondary,
+                    }}
                   >
                     Général final
                   </Text>
@@ -655,18 +857,34 @@ export default function CyclingRaceScreen() {
                         value: index,
                       })
                     }
-                    style={({ pressed }) => (pressed ? { opacity: 0.8 } : undefined)}
-                    className={`rounded-full border px-3.5 py-2 ${
-                      isSelected
-                        ? 'bg-amber-500 border-amber-400'
-                        : 'bg-slate-900 border-slate-800'
-                    }`}
+                    style={({ pressed }) => ({
+                      minWidth: 52,
+                      borderRadius: RADIUS.md,
+                      borderWidth: 1,
+                      paddingHorizontal: 11,
+                      paddingVertical: 7,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: isSelected
+                        ? COLORS.cycling
+                        : pressed
+                          ? COLORS.surfaceHover
+                          : COLORS.surface,
+                      borderColor: isSelected ? COLORS.cycling : COLORS.border,
+                    })}
                     accessibilityRole="button"
                   >
                     <Text
-                      className={`text-xs font-bold ${
-                        isSelected ? 'text-slate-950' : 'text-slate-300'
-                      }`}
+                      style={[
+                        TABULAR_NUMS,
+                        {
+                          fontSize: 12,
+                          fontWeight: '700',
+                          color: isSelected
+                            ? COLORS.onBright
+                            : COLORS.textSecondary,
+                        },
+                      ]}
                     >
                       {formatStageChip(stage.number)}
                     </Text>
@@ -678,10 +896,23 @@ export default function CyclingRaceScreen() {
 
           {/* Stage Info & Route Card */}
           {activeStage && (
-            <View className="rounded-2xl border border-slate-800 bg-slate-900 p-4 gap-3">
-              <View className="flex-row items-start justify-between gap-2">
-                <View className="flex-1 min-w-0">
-                  <Text className="text-base font-bold text-slate-100">
+            <Card compact style={{ gap: 10 }}>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'flex-start',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                }}
+              >
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text
+                    style={{
+                      fontSize: 15,
+                      fontWeight: '700',
+                      color: COLORS.text,
+                    }}
+                  >
                     {activeStage.name ||
                       (activeStage.number != null
                         ? activeStage.number === 0
@@ -690,53 +921,156 @@ export default function CyclingRaceScreen() {
                         : 'Course')}
                   </Text>
                   {activeStage.date ? (
-                    <Text className="text-xs text-slate-400 mt-0.5">
+                    <Text
+                      style={[
+                        TABULAR_NUMS,
+                        { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
+                      ]}
+                    >
                       {formatDateShort(activeStage.date)}
                     </Text>
                   ) : null}
                 </View>
 
-                <View className="rounded-full border border-slate-700 bg-slate-800/80 px-2.5 py-1">
-                  <Text className="text-[11px] font-semibold text-slate-200">
+                <View
+                  style={{
+                    borderRadius: RADIUS.pill,
+                    borderWidth: 1,
+                    borderColor: COLORS.border,
+                    backgroundColor: COLORS.surfaceElevated,
+                    paddingHorizontal: 9,
+                    paddingVertical: 3.5,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontWeight: '700',
+                      color: COLORS.textSecondary,
+                    }}
+                  >
                     {formatStageType(activeStage.type)}
                   </Text>
                 </View>
               </View>
 
               {(activeStage.start || activeStage.finish) && (
-                <View className="flex-row items-center gap-2 rounded-xl bg-slate-950/60 border border-slate-800/80 px-3 py-2">
-                  <MapPin size={14} color="#F59E0B" />
-                  <Text className="flex-1 text-xs font-medium text-slate-200">
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 7,
+                    borderRadius: RADIUS.md,
+                    backgroundColor: COLORS.surfaceInset,
+                    borderWidth: 1,
+                    borderColor: COLORS.border,
+                    paddingHorizontal: 10,
+                    paddingVertical: 8,
+                  }}
+                >
+                  <MapPin size={14} color={COLORS.cycling} />
+                  <Text
+                    style={{
+                      flex: 1,
+                      fontSize: 12.5,
+                      fontWeight: '600',
+                      color: COLORS.text,
+                    }}
+                  >
                     {activeStage.start ?? '—'} → {activeStage.finish ?? '—'}
                   </Text>
                 </View>
               )}
 
               {activeStage.route && (
-                <View className="gap-3">
+                <View style={{ gap: 10 }}>
                   {/* Route KPI pills */}
-                  <View className="flex-row flex-wrap items-center gap-2">
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      gap: 7,
+                    }}
+                  >
                     {activeStage.route.distance_km != null && (
-                      <View className="flex-row items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950/70 px-2.5 py-1.5">
-                        <Route size={13} color="#38BDF8" />
-                        <Text className="text-xs font-semibold text-slate-100">
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 5,
+                          borderRadius: RADIUS.sm,
+                          borderWidth: 1,
+                          borderColor: COLORS.border,
+                          backgroundColor: COLORS.surfaceInset,
+                          paddingHorizontal: 9,
+                          paddingVertical: 5,
+                        }}
+                      >
+                        <Route size={13} color={COLORS.primary} />
+                        <Text
+                          style={[
+                            TABULAR_NUMS,
+                            {
+                              fontSize: 12,
+                              fontWeight: '700',
+                              color: COLORS.text,
+                            },
+                          ]}
+                        >
                           {activeStage.route.distance_km} km
                         </Text>
                       </View>
                     )}
 
                     {activeStage.route.elevation_m != null && (
-                      <View className="flex-row items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950/70 px-2.5 py-1.5">
-                        <TrendingUp size={13} color="#F59E0B" />
-                        <Text className="text-xs font-semibold text-slate-100">
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 5,
+                          borderRadius: RADIUS.sm,
+                          borderWidth: 1,
+                          borderColor: COLORS.border,
+                          backgroundColor: COLORS.surfaceInset,
+                          paddingHorizontal: 9,
+                          paddingVertical: 5,
+                        }}
+                      >
+                        <TrendingUp size={13} color={COLORS.cycling} />
+                        <Text
+                          style={[
+                            TABULAR_NUMS,
+                            {
+                              fontSize: 12,
+                              fontWeight: '700',
+                              color: COLORS.text,
+                            },
+                          ]}
+                        >
                           {activeStage.route.elevation_m} m D+
                         </Text>
                       </View>
                     )}
 
                     {activeStage.route.profile ? (
-                      <View className="rounded-lg border border-indigo-500/30 bg-indigo-500/15 px-2.5 py-1.5">
-                        <Text className="text-xs font-semibold text-indigo-300">
+                      <View
+                        style={{
+                          borderRadius: RADIUS.sm,
+                          borderWidth: 1,
+                          borderColor: 'rgba(96, 165, 250, 0.35)',
+                          backgroundColor: COLORS.frenchSoft,
+                          paddingHorizontal: 9,
+                          paddingVertical: 5,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 12,
+                            fontWeight: '700',
+                            color: COLORS.french,
+                          }}
+                        >
                           {activeStage.route.profile}
                         </Text>
                       </View>
@@ -746,14 +1080,39 @@ export default function CyclingRaceScreen() {
                   {/* Climbs */}
                   {Array.isArray(activeStage.route.climbs) &&
                     activeStage.route.climbs.length > 0 && (
-                      <View className="gap-1.5">
-                        <View className="flex-row items-center gap-1.5">
-                          <Mountain size={13} color="#94A3B8" />
-                          <Text className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                      <View style={{ gap: 6 }}>
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 5,
+                          }}
+                        >
+                          <Mountain size={13} color={COLORS.textMuted} />
+                          <Text
+                            style={[
+                              TABULAR_NUMS,
+                              {
+                                fontSize: 11,
+                                fontWeight: '700',
+                                textTransform: 'uppercase',
+                                letterSpacing: 0.6,
+                                color: COLORS.textMuted,
+                              },
+                            ]}
+                          >
                             Difficultés ({activeStage.route.climbs.length})
                           </Text>
                         </View>
-                        <View className="rounded-xl border border-slate-800/80 bg-slate-950/50 overflow-hidden">
+                        <View
+                          style={{
+                            borderRadius: RADIUS.md,
+                            borderWidth: 1,
+                            borderColor: COLORS.border,
+                            backgroundColor: COLORS.surfaceInset,
+                            overflow: 'hidden',
+                          }}
+                        >
                           {activeStage.route.climbs.map((climb, idx) => {
                             const catStyle = getClimbCategoryStyle(climb.category);
                             const details: string[] = [];
@@ -766,33 +1125,73 @@ export default function CyclingRaceScreen() {
                             return (
                               <View
                                 key={`climb-${climb.name}-${idx}`}
-                                className={`flex-row items-center justify-between px-3 py-2 gap-2 ${
-                                  idx < (activeStage.route?.climbs?.length ?? 0) - 1
-                                    ? 'border-b border-slate-800/60'
-                                    : ''
-                                }`}
+                                style={{
+                                  flexDirection: 'row',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between',
+                                  paddingHorizontal: 10,
+                                  paddingVertical: 7,
+                                  gap: 8,
+                                  borderBottomWidth:
+                                    idx < (activeStage.route?.climbs?.length ?? 0) - 1
+                                      ? 1
+                                      : 0,
+                                  borderBottomColor: COLORS.borderSubtle,
+                                }}
                               >
-                                <View className="flex-row items-center gap-2 flex-1 min-w-0">
+                                <View
+                                  style={{
+                                    flexDirection: 'row',
+                                    alignItems: 'center',
+                                    gap: 7,
+                                    flex: 1,
+                                    minWidth: 0,
+                                  }}
+                                >
                                   {climb.category ? (
                                     <View
-                                      className={`rounded border px-1.5 py-0.5 ${catStyle.bgClass} ${catStyle.borderClass}`}
+                                      style={{
+                                        borderRadius: 4,
+                                        borderWidth: 1,
+                                        paddingHorizontal: 5,
+                                        paddingVertical: 1,
+                                        backgroundColor: catStyle.bg,
+                                        borderColor: catStyle.border,
+                                      }}
                                     >
                                       <Text
-                                        className={`text-[10px] font-bold ${catStyle.textClass}`}
+                                        style={{
+                                          fontSize: 10,
+                                          fontWeight: '800',
+                                          color: catStyle.text,
+                                        }}
                                       >
                                         {climb.category}
                                       </Text>
                                     </View>
                                   ) : null}
                                   <Text
-                                    className="text-xs font-medium text-slate-200 flex-1"
+                                    style={{
+                                      fontSize: 12,
+                                      fontWeight: '600',
+                                      color: COLORS.text,
+                                      flex: 1,
+                                    }}
                                     numberOfLines={1}
                                   >
                                     {climb.name}
                                   </Text>
                                 </View>
                                 {details.length > 0 && (
-                                  <Text className="text-[11px] font-mono text-slate-400">
+                                  <Text
+                                    style={[
+                                      TABULAR_NUMS,
+                                      {
+                                        fontSize: 11,
+                                        color: COLORS.textMuted,
+                                      },
+                                    ]}
+                                  >
                                     {details.join(' · ')}
                                   </Text>
                                 )}
@@ -806,11 +1205,30 @@ export default function CyclingRaceScreen() {
                   {/* Cobbles */}
                   {Array.isArray(activeStage.route.cobbles) &&
                     activeStage.route.cobbles.length > 0 && (
-                      <View className="gap-1.5">
-                        <Text className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                      <View style={{ gap: 6 }}>
+                        <Text
+                          style={[
+                            TABULAR_NUMS,
+                            {
+                              fontSize: 11,
+                              fontWeight: '700',
+                              textTransform: 'uppercase',
+                              letterSpacing: 0.6,
+                              color: COLORS.textMuted,
+                            },
+                          ]}
+                        >
                           Secteurs pavés ({activeStage.route.cobbles.length})
                         </Text>
-                        <View className="rounded-xl border border-slate-800/80 bg-slate-950/50 overflow-hidden">
+                        <View
+                          style={{
+                            borderRadius: RADIUS.md,
+                            borderWidth: 1,
+                            borderColor: COLORS.border,
+                            backgroundColor: COLORS.surfaceInset,
+                            overflow: 'hidden',
+                          }}
+                        >
                           {activeStage.route.cobbles.map((cobble, idx) => {
                             const details: string[] = [];
                             if (cobble.km != null) details.push(`km ${cobble.km}`);
@@ -819,20 +1237,41 @@ export default function CyclingRaceScreen() {
                             return (
                               <View
                                 key={`cobble-${cobble.name}-${idx}`}
-                                className={`flex-row items-center justify-between px-3 py-2 gap-2 ${
-                                  idx < (activeStage.route?.cobbles?.length ?? 0) - 1
-                                    ? 'border-b border-slate-800/60'
-                                    : ''
-                                }`}
+                                style={{
+                                  flexDirection: 'row',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between',
+                                  paddingHorizontal: 10,
+                                  paddingVertical: 7,
+                                  gap: 8,
+                                  borderBottomWidth:
+                                    idx < (activeStage.route?.cobbles?.length ?? 0) - 1
+                                      ? 1
+                                      : 0,
+                                  borderBottomColor: COLORS.borderSubtle,
+                                }}
                               >
                                 <Text
-                                  className="text-xs font-medium text-slate-200 flex-1"
+                                  style={{
+                                    fontSize: 12,
+                                    fontWeight: '600',
+                                    color: COLORS.text,
+                                    flex: 1,
+                                  }}
                                   numberOfLines={1}
                                 >
                                   {cobble.name}
                                 </Text>
                                 {details.length > 0 && (
-                                  <Text className="text-[11px] font-mono text-slate-400">
+                                  <Text
+                                    style={[
+                                      TABULAR_NUMS,
+                                      {
+                                        fontSize: 11,
+                                        color: COLORS.textMuted,
+                                      },
+                                    ]}
+                                  >
                                     {details.join(' · ')}
                                   </Text>
                                 )}
@@ -844,21 +1283,25 @@ export default function CyclingRaceScreen() {
                     )}
                 </View>
               )}
-            </View>
+            </Card>
           )}
 
           {/* Distinctive Jerseys Card */}
           {!hideResults && jerseyLeaders.length > 0 && (
-            <View className="gap-2">
-              <View className="flex-row items-center gap-2 px-0.5">
-                <Trophy size={14} color="#F59E0B" />
-                <Text className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Maillots distinctifs
-                </Text>
-              </View>
-              <View className="flex-row flex-wrap -mx-1">
+            <View>
+              <SectionHeader
+                title="Maillots distinctifs"
+                accentColor={COLORS.gold}
+              />
+              <View
+                style={{
+                  flexDirection: 'row',
+                  flexWrap: 'wrap',
+                  marginHorizontal: -4,
+                }}
+              >
                 {jerseyLeaders.map((item) => (
-                  <View key={item.type} className="w-1/2 p-1">
+                  <View key={item.type} style={{ width: '50%', padding: 4 }}>
                     <JerseyBadge
                       type={item.type}
                       riderName={item.rider?.name ?? item.riderId}
@@ -874,42 +1317,79 @@ export default function CyclingRaceScreen() {
 
           {/* Best French / French Highlights Card */}
           {!hideResults && (hasFrenchHighlights || fallbackBestFrench) && (
-            <View className="rounded-2xl border border-indigo-500/30 bg-indigo-950/25 p-4 gap-2.5">
-              <View className="flex-row items-center gap-2">
-                <Flag size={14} color="#818CF8" />
-                <Text className="text-xs font-bold uppercase tracking-wider text-indigo-300">
+            <Card
+              accentColor={COLORS.french}
+              highlightFrench
+              compact
+              style={{ gap: 9 }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Flag size={13} color={COLORS.french} />
+                <Text
+                  style={{
+                    fontSize: 11.5,
+                    fontWeight: '700',
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.7,
+                    color: COLORS.french,
+                  }}
+                >
                   {hasFrenchHighlights ? 'Côté Français' : 'Meilleur Français'}
                 </Text>
               </View>
 
               {hasFrenchHighlights ? (
-                <View className="gap-2">
+                <View style={{ gap: 6 }}>
                   {frenchHighlights.map((highlight, idx) => (
                     <Pressable
                       key={`fr-${highlight.rider.id}-${idx}`}
                       onPress={() => handleOpenRider(highlight.rider.id)}
-                      style={({ pressed }) =>
-                        pressed ? { opacity: 0.75 } : undefined
-                      }
-                      className="flex-row items-center justify-between rounded-xl border border-indigo-500/20 bg-slate-900/80 px-3 py-2.5 gap-2"
+                      style={({ pressed }) => ({
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        borderRadius: RADIUS.md,
+                        borderWidth: 1,
+                        borderColor: COLORS.borderFrench,
+                        backgroundColor: pressed
+                          ? COLORS.surfaceHover
+                          : COLORS.surface,
+                        paddingHorizontal: 10,
+                        paddingVertical: 8,
+                        gap: 8,
+                      })}
                       accessibilityRole="button"
                     >
-                      <View className="flex-1 flex-row items-center gap-2 min-w-0">
-                        <Text className="text-sm">
+                      <View
+                        style={{
+                          flex: 1,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 7,
+                          minWidth: 0,
+                        }}
+                      >
+                        <Text style={{ fontSize: 13.5 }}>
                           {flagCodeToEmoji(
-                            highlight.rider.flag ?? highlight.rider.nationality ?? 'FRA',
+                            highlight.rider.flag ??
+                              highlight.rider.nationality ??
+                              'FRA',
                           )}
                         </Text>
-                        <View className="flex-1 min-w-0">
+                        <View style={{ flex: 1, minWidth: 0 }}>
                           <Text
-                            className="text-sm font-semibold text-slate-100"
+                            style={{
+                              fontSize: 13,
+                              fontWeight: '700',
+                              color: COLORS.text,
+                            }}
                             numberOfLines={1}
                           >
                             {highlight.rider.name}
                           </Text>
                           {highlight.rider.team ? (
                             <Text
-                              className="text-[11px] text-slate-400"
+                              style={{ fontSize: 11, color: COLORS.textMuted }}
                               numberOfLines={1}
                             >
                               {highlight.rider.team}
@@ -918,17 +1398,59 @@ export default function CyclingRaceScreen() {
                         </View>
                       </View>
 
-                      <View className="flex-row items-center gap-1.5">
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 5,
+                        }}
+                      >
                         {highlight.stage_rank != null && (
-                          <View className="rounded-md bg-slate-800 border border-slate-700 px-2 py-0.5">
-                            <Text className="text-[11px] font-bold text-slate-200">
+                          <View
+                            style={{
+                              borderRadius: 6,
+                              backgroundColor: COLORS.surfaceElevated,
+                              borderWidth: 1,
+                              borderColor: COLORS.border,
+                              paddingHorizontal: 7,
+                              paddingVertical: 2,
+                            }}
+                          >
+                            <Text
+                              style={[
+                                TABULAR_NUMS,
+                                {
+                                  fontSize: 11,
+                                  fontWeight: '700',
+                                  color: COLORS.text,
+                                },
+                              ]}
+                            >
                               Ét. {formatRank(highlight.stage_rank)}
                             </Text>
                           </View>
                         )}
                         {highlight.gc_rank != null && (
-                          <View className="rounded-md bg-amber-500/15 border border-amber-500/30 px-2 py-0.5">
-                            <Text className="text-[11px] font-bold text-amber-300">
+                          <View
+                            style={{
+                              borderRadius: 6,
+                              backgroundColor: COLORS.warnSoft,
+                              borderWidth: 1,
+                              borderColor: 'rgba(245, 158, 11, 0.35)',
+                              paddingHorizontal: 7,
+                              paddingVertical: 2,
+                            }}
+                          >
+                            <Text
+                              style={[
+                                TABULAR_NUMS,
+                                {
+                                  fontSize: 11,
+                                  fontWeight: '700',
+                                  color: COLORS.warnText,
+                                },
+                              ]}
+                            >
                               CG {formatRank(highlight.gc_rank)}
                               {highlight.gc_gap_s != null
                                 ? ` (${formatGapSeconds(highlight.gc_gap_s)})`
@@ -943,28 +1465,52 @@ export default function CyclingRaceScreen() {
               ) : fallbackBestFrench ? (
                 <Pressable
                   onPress={() => handleOpenRider(fallbackBestFrench.rider.id)}
-                  style={({ pressed }) => (pressed ? { opacity: 0.75 } : undefined)}
-                  className="flex-row items-center justify-between rounded-xl border border-indigo-500/20 bg-slate-900/80 px-3 py-2.5 gap-2"
+                  style={({ pressed }) => ({
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    borderRadius: RADIUS.md,
+                    borderWidth: 1,
+                    borderColor: COLORS.borderFrench,
+                    backgroundColor: pressed
+                      ? COLORS.surfaceHover
+                      : COLORS.surface,
+                    paddingHorizontal: 10,
+                    paddingVertical: 8,
+                    gap: 8,
+                  })}
                   accessibilityRole="button"
                 >
-                  <View className="flex-1 flex-row items-center gap-2 min-w-0">
-                    <Text className="text-sm">
+                  <View
+                    style={{
+                      flex: 1,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 7,
+                      minWidth: 0,
+                    }}
+                  >
+                    <Text style={{ fontSize: 13.5 }}>
                       {flagCodeToEmoji(
                         fallbackBestFrench.rider.flag ??
                           fallbackBestFrench.rider.nationality ??
                           'FRA',
                       )}
                     </Text>
-                    <View className="flex-1 min-w-0">
+                    <View style={{ flex: 1, minWidth: 0 }}>
                       <Text
-                        className="text-sm font-semibold text-slate-100"
+                        style={{
+                          fontSize: 13,
+                          fontWeight: '700',
+                          color: COLORS.text,
+                        }}
                         numberOfLines={1}
                       >
                         {fallbackBestFrench.rider.name}
                       </Text>
                       {fallbackBestFrench.rider.team ? (
                         <Text
-                          className="text-[11px] text-slate-400"
+                          style={{ fontSize: 11, color: COLORS.textMuted }}
                           numberOfLines={1}
                         >
                           {fallbackBestFrench.rider.team}
@@ -973,8 +1519,26 @@ export default function CyclingRaceScreen() {
                     </View>
                   </View>
 
-                  <View className="rounded-md bg-indigo-500/20 border border-indigo-400/40 px-2.5 py-1">
-                    <Text className="text-xs font-bold text-indigo-200">
+                  <View
+                    style={{
+                      borderRadius: 6,
+                      backgroundColor: COLORS.frenchSoft,
+                      borderWidth: 1,
+                      borderColor: 'rgba(96, 165, 250, 0.38)',
+                      paddingHorizontal: 8,
+                      paddingVertical: 3,
+                    }}
+                  >
+                    <Text
+                      style={[
+                        TABULAR_NUMS,
+                        {
+                          fontSize: 11.5,
+                          fontWeight: '700',
+                          color: COLORS.french,
+                        },
+                      ]}
+                    >
                       {formatRank(fallbackBestFrench.rank)}
                       {fallbackBestFrench.classification
                         ? ` · ${
@@ -989,70 +1553,63 @@ export default function CyclingRaceScreen() {
                   </View>
                 </Pressable>
               ) : null}
-            </View>
+            </Card>
           )}
 
           {/* AI Summary Card */}
           {!hideResults && activeStage?.ai_summary ? (
-            <View className="rounded-2xl border border-violet-500/30 bg-violet-950/20 p-4 gap-2">
-              <View className="flex-row items-center gap-2">
-                <Sparkles size={15} color="#A78BFA" />
-                <Text className="text-xs font-bold uppercase tracking-wider text-violet-300">
+            <Card accentColor={COLORS.chess} compact style={{ gap: 7 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Sparkles size={14} color={COLORS.chess} />
+                <Text
+                  style={{
+                    fontSize: 11.5,
+                    fontWeight: '700',
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.7,
+                    color: COLORS.chess,
+                  }}
+                >
                   Résumé de l’étape
                 </Text>
               </View>
-              <Text className="text-sm text-slate-200 leading-relaxed">
+              <Text
+                style={{
+                  fontSize: 13,
+                  color: COLORS.textSecondary,
+                  lineHeight: 19,
+                }}
+              >
                 {activeStage.ai_summary}
               </Text>
-            </View>
+            </Card>
           ) : null}
 
-          {/* Classifications Section */}
+          {/* Classifications Section with Underline TabsBar */}
           {!hideResults && (
-            <View className="gap-3">
-              <Text className="text-xs font-bold uppercase tracking-wider text-slate-400 px-0.5">
-                Classements
-              </Text>
+            <View style={{ gap: 10 }}>
+              <SectionHeader
+                title="Classements"
+                accentColor={catMeta.bgHex}
+                style={{ marginBottom: 0 }}
+              />
 
-              {classificationTabs.length > 0 ? (
+              {classificationTabs.length > 0 && activeClassificationKey ? (
                 <>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerClassName="gap-2"
-                  >
-                    {classificationTabs.map((tab) => {
-                      const isActive = tab.key === activeClassificationKey;
-                      return (
-                        <Pressable
-                          key={tab.key}
-                          onPress={() =>
-                            setSelectedClassOverride({
-                              scopeKey: classificationScopeKey,
-                              value: tab.key,
-                            })
-                          }
-                          style={({ pressed }) =>
-                            pressed ? { opacity: 0.8 } : undefined
-                          }
-                          className={`rounded-xl border px-3.5 py-2 ${
-                            isActive
-                              ? 'bg-slate-100 border-slate-100'
-                              : 'bg-slate-900 border-slate-800'
-                          }`}
-                          accessibilityRole="button"
-                        >
-                          <Text
-                            className={`text-xs font-bold ${
-                              isActive ? 'text-slate-950' : 'text-slate-300'
-                            }`}
-                          >
-                            {tab.label}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </ScrollView>
+                  <View style={{ marginHorizontal: -14 }}>
+                    <TabsBar
+                      tabs={standingsTabItems}
+                      activeKey={activeClassificationKey}
+                      onChange={(key) =>
+                        setSelectedClassOverride({
+                          scopeKey: classificationScopeKey,
+                          value: key,
+                        })
+                      }
+                      accentColor={COLORS.cycling}
+                      scrollable
+                    />
+                  </View>
 
                   {activeClassificationTab && (
                     <ResultsTable
@@ -1067,8 +1624,17 @@ export default function CyclingRaceScreen() {
                   )}
                 </>
               ) : (
-                <View className="rounded-2xl border border-slate-800 bg-slate-900 p-5 items-center">
-                  <Text className="text-sm text-slate-400">
+                <View
+                  style={{
+                    borderRadius: RADIUS.tile,
+                    borderWidth: 1,
+                    borderColor: COLORS.border,
+                    backgroundColor: COLORS.surface,
+                    padding: 20,
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: 13, color: COLORS.textMuted }}>
                     Aucun classement disponible pour cette sélection.
                   </Text>
                 </View>

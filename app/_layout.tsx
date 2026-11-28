@@ -152,7 +152,14 @@ function AuthGuardAndDeepLinkHandler() {
 
   if (isLoading) {
     return (
-      <View className="flex-1 items-center justify-center bg-slate-950">
+      <View
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: COLORS.bg,
+        }}
+      >
         <ActivityIndicator size="large" color={COLORS.primary} />
       </View>
     );
@@ -164,7 +171,7 @@ function AuthGuardAndDeepLinkHandler() {
       <Stack
         screenOptions={{
           headerShown: false,
-          contentStyle: { backgroundColor: '#0B1120' },
+          contentStyle: { backgroundColor: COLORS.bg },
         }}
       />
     </>

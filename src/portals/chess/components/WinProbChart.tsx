@@ -133,8 +133,15 @@ export function WinProbChart({
       accessibilityLabel="Courbe de probabilité de victoire"
     >
       <View
-        style={{ height }}
-        className="w-full overflow-hidden rounded-xl border border-slate-700/80 bg-slate-800"
+        style={{
+          height,
+          width: '100%',
+          overflow: 'hidden',
+          borderRadius: 12,
+          borderWidth: 1,
+          borderColor: '#263248',
+          backgroundColor: '#151C28',
+        }}
       >
         <Svg
           width="100%"
@@ -148,7 +155,7 @@ export function WinProbChart({
             y={0}
             width={VIEW_WIDTH}
             height={VIEW_HEIGHT}
-            fill="#1E293B"
+            fill="#151C28"
           />
 
           {/* White advantage area */}
@@ -198,7 +205,7 @@ export function WinProbChart({
                   cy={cy}
                   r={3.2}
                   fill={getTurningPointColor(tp.type)}
-                  stroke="#0F172A"
+                  stroke="#0B0F17"
                   strokeWidth={0.8}
                 />
               );
@@ -211,7 +218,7 @@ export function WinProbChart({
               y1={0}
               x2={getX(clampedCursorPly)}
               y2={VIEW_HEIGHT}
-              stroke="#8B5CF6"
+              stroke="#38BDF8"
               strokeWidth={2}
             />
           )}

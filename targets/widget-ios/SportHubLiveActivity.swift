@@ -88,11 +88,32 @@ private struct FootballLockScreenView: View {
             HStack {
                 Text(football.competition.uppercased())
                     .font(.system(size: 10, weight: .bold))
-                    .foregroundColor(SportHubPalette.textSecondary)
+                    .foregroundColor(SportHubPalette.textMuted)
                 Spacer()
-                Text(football.minute)
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
-                    .foregroundColor(state.status == .live ? SportHubPalette.liveRed : SportHubPalette.textSecondary)
+                if state.status == .live {
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(SportHubPalette.liveRed)
+                            .frame(width: 6, height: 6)
+                        Text(football.minute)
+                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundColor(SportHubPalette.liveText)
+                    }
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(SportHubPalette.liveRed.opacity(0.16))
+                    .overlay(
+                        Capsule()
+                            .stroke(SportHubPalette.liveRed.opacity(0.40), lineWidth: 1)
+                    )
+                    .clipShape(Capsule())
+                } else {
+                    Text(football.minute)
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundColor(SportHubPalette.textMuted)
+                }
             }
 
             HStack(spacing: 10) {
@@ -109,10 +130,15 @@ private struct FootballLockScreenView: View {
 
                 Text(state.spoilerFree ? "• - •" : "\(football.homeScore) - \(football.awayScore)")
                     .font(.system(size: 20, weight: .heavy, design: .rounded))
+                    .monospacedDigit()
                     .foregroundColor(SportHubPalette.textPrimary)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
-                    .background(SportHubPalette.surface)
+                    .background(SportHubPalette.surfaceElevated)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8)
+                            .stroke(SportHubPalette.border, lineWidth: 1)
+                    )
                     .clipShape(RoundedRectangle(cornerRadius: 8))
 
                 HStack(spacing: 6) {
@@ -136,7 +162,7 @@ private struct FootballLockScreenView: View {
                 HStack(spacing: 4) {
                     Image(systemName: "soccerball")
                         .font(.system(size: 10))
-                        .foregroundColor(SportHubPalette.footballGreen)
+                        .foregroundColor(SportHubPalette.footballAccent)
                     Text(scorer)
                         .font(.system(size: 11, weight: .medium))
                         .foregroundColor(SportHubPalette.textSecondary)
@@ -159,12 +185,13 @@ private struct ChessLockScreenView: View {
             HStack {
                 Text(chess.tournamentName.uppercased())
                     .font(.system(size: 10, weight: .bold))
-                    .foregroundColor(SportHubPalette.textSecondary)
+                    .foregroundColor(SportHubPalette.textMuted)
                     .lineLimit(1)
                 Spacer()
                 if let move = chess.moveNumber {
                     Text("Coup \(move)")
                         .font(.system(size: 10, weight: .semibold))
+                        .monospacedDigit()
                         .foregroundColor(SportHubPalette.chessPurple)
                 }
             }
@@ -188,12 +215,16 @@ private struct ChessLockScreenView: View {
                         .foregroundColor(SportHubPalette.textPrimary)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
-                        .background(SportHubPalette.surface)
+                        .background(SportHubPalette.surfaceElevated)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6)
+                                .stroke(SportHubPalette.border, lineWidth: 1)
+                        )
                         .clipShape(RoundedRectangle(cornerRadius: 6))
                 } else if state.spoilerFree {
                     Text("En cours")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(SportHubPalette.textSecondary)
+                        .foregroundColor(SportHubPalette.textMuted)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
@@ -213,13 +244,17 @@ private struct ChessLockScreenView: View {
                 GeometryReader { proxy in
                     HStack(spacing: 0) {
                         Rectangle()
-                            .fill(Color.white)
+                            .fill(SportHubPalette.textPrimary)
                             .frame(width: proxy.size.width * (whitePct / 100.0))
                         Rectangle()
-                            .fill(SportHubPalette.border)
+                            .fill(SportHubPalette.surfaceElevated)
                     }
                 }
                 .frame(height: 6)
+                .overlay(
+                    Capsule()
+                        .stroke(SportHubPalette.border, lineWidth: 1)
+                )
                 .clipShape(Capsule())
             }
         }
@@ -242,7 +277,16 @@ private struct CyclingLockScreenView: View {
                 if let km = cycling.kmRemaining {
                     Text("\(Int(km.rounded())) km")
                         .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .monospacedDigit()
                         .foregroundColor(SportHubPalette.cyclingAmber)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(SportHubPalette.surfaceElevated)
+                        .overlay(
+                            Capsule()
+                                .stroke(SportHubPalette.border, lineWidth: 1)
+                        )
+                        .clipShape(Capsule())
                 }
             }
 
@@ -254,7 +298,7 @@ private struct CyclingLockScreenView: View {
             if state.spoilerFree {
                 Text(state.spoilerSafeBody)
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(SportHubPalette.textSecondary)
+                    .foregroundColor(SportHubPalette.textMuted)
             } else {
                 HStack(spacing: 12) {
                     if let leader = cycling.leaderName, !leader.isEmpty {
@@ -267,7 +311,7 @@ private struct CyclingLockScreenView: View {
                     if let fr = cycling.bestFrench, !fr.isEmpty {
                         Text("FR: \(fr)")
                             .font(.system(size: 11, weight: .semibold))
-                            .foregroundColor(SportHubPalette.cyclingAmber)
+                            .foregroundColor(SportHubPalette.french)
                             .lineLimit(1)
                     }
                 }
@@ -331,6 +375,7 @@ private struct CompactTrailingView: View {
         } else if let football = state.football, attributes.sport == .football {
             Text("\(football.homeScore)-\(football.awayScore)")
                 .font(.system(size: 12, weight: .heavy, design: .rounded))
+                .monospacedDigit()
                 .foregroundColor(SportHubPalette.textPrimary)
         } else if let chess = state.chess, attributes.sport == .chess {
             Text(chess.evalText ?? "LIVE")
@@ -339,6 +384,7 @@ private struct CompactTrailingView: View {
         } else if let cycling = state.cycling, attributes.sport == .cycling, let km = cycling.kmRemaining {
             Text("\(Int(km.rounded()))km")
                 .font(.system(size: 11, weight: .bold, design: .rounded))
+                .monospacedDigit()
                 .foregroundColor(SportHubPalette.cyclingAmber)
         } else {
             Text("LIVE")
@@ -361,6 +407,7 @@ private struct ExpandedLeadingView: View {
                     .frame(width: 8, height: 8)
                 Text(football.homeTeam)
                     .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(SportHubPalette.textPrimary)
                     .lineLimit(1)
             }
         } else {
@@ -381,6 +428,7 @@ private struct ExpandedTrailingView: View {
             HStack(spacing: 4) {
                 Text(football.awayTeam)
                     .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(SportHubPalette.textPrimary)
                     .lineLimit(1)
                 Circle()
                     .fill(Color(hex: football.awayColor))
@@ -389,6 +437,7 @@ private struct ExpandedTrailingView: View {
         } else if let cycling = state.cycling, attributes.sport == .cycling, let km = cycling.kmRemaining {
             Text("\(Int(km.rounded())) km")
                 .font(.system(size: 12, weight: .bold, design: .rounded))
+                .monospacedDigit()
                 .foregroundColor(SportHubPalette.cyclingAmber)
         } else if let chess = state.chess, attributes.sport == .chess, !state.spoilerFree {
             Text(chess.evalText ?? "")
@@ -397,7 +446,7 @@ private struct ExpandedTrailingView: View {
         } else {
             Text(state.status == .live ? "LIVE" : "")
                 .font(.system(size: 11, weight: .bold))
-                .foregroundColor(SportHubPalette.liveRed)
+                .foregroundColor(SportHubPalette.liveText)
         }
     }
 }
@@ -411,9 +460,12 @@ private struct ExpandedCenterView: View {
         if let football = state.football, attributes.sport == .football {
             Text(state.spoilerFree ? "• - •" : "\(football.homeScore) - \(football.awayScore)")
                 .font(.system(size: 18, weight: .heavy, design: .rounded))
+                .monospacedDigit()
+                .foregroundColor(SportHubPalette.textPrimary)
         } else {
             Text(state.spoilerFree ? state.spoilerSafeTitle : state.title)
                 .font(.system(size: 13, weight: .bold))
+                .foregroundColor(SportHubPalette.textPrimary)
                 .lineLimit(1)
         }
     }
@@ -432,8 +484,9 @@ private struct ExpandedBottomView: View {
                     .foregroundColor(SportHubPalette.textSecondary)
                 Spacer()
                 Text(football.minute)
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundColor(SportHubPalette.liveRed)
+                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundColor(SportHubPalette.liveText)
             }
         } else if let chess = state.chess, attributes.sport == .chess, !state.spoilerFree {
             HStack {
@@ -455,7 +508,7 @@ private struct ExpandedBottomView: View {
                 if !state.spoilerFree, let fr = cycling.bestFrench {
                     Text("FR: \(fr)")
                         .font(.system(size: 10, weight: .semibold))
-                        .foregroundColor(SportHubPalette.cyclingAmber)
+                        .foregroundColor(SportHubPalette.french)
                 }
             }
             .foregroundColor(SportHubPalette.textSecondary)

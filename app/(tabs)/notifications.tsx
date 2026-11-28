@@ -54,7 +54,12 @@ import {
   COLORS,
   EmptyState,
   PortalIcon,
+  RADIUS,
+  ScreenHeader,
+  SectionHeader,
   SpoilerText,
+  TabsBar,
+  type TabBarItem,
 } from '@/ui';
 
 type ActiveTab = 'rules' | 'presets' | 'history';
@@ -586,48 +591,92 @@ export default function NotificationsScreen() {
     }
   };
 
+  const tabItems: TabBarItem<ActiveTab>[] = [
+    { key: 'rules', label: 'Mes règles', badge: rules.length },
+    { key: 'presets', label: 'Modèles' },
+    { key: 'history', label: 'Historique', badge: sentEvents.length },
+  ];
+
   return (
-    <SafeAreaView className="flex-1 bg-slate-950" edges={['top', 'left', 'right']}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 36 }}>
-        {/* Header */}
-        <View className="flex-row items-center justify-between mb-5">
-          <View className="flex-1 mr-3">
-            <Text className="text-2xl font-bold text-slate-50 tracking-tight">
-              Alertes & Règles
-            </Text>
-            <Text className="text-sm text-slate-400 mt-0.5">
-              Règles composées par critères
-            </Text>
-          </View>
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: COLORS.bg }}
+      edges={['top', 'left', 'right']}
+    >
+      {/* Compact ScreenHeader + Underline TabsBar */}
+      <ScreenHeader
+        title="Alertes & Règles"
+        subtitle="Règles composées par critères"
+        bordered={false}
+        rightSlot={
           <Pressable
             onPress={openCreateModal}
-            style={({ pressed }) => [pressed ? { opacity: 0.85 } : undefined]}
-            className="flex-row items-center bg-blue-600 px-3.5 py-2.5 rounded-xl"
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              backgroundColor: COLORS.primary,
+              paddingHorizontal: 11,
+              paddingVertical: 7,
+              borderRadius: RADIUS.md,
+              opacity: pressed ? 0.85 : 1,
+            })}
           >
-            <Plus size={16} color="#FFFFFF" style={{ marginRight: 5 }} />
-            <Text className="text-xs font-semibold text-white">
-              Nouvelle règle
+            <Plus size={14} color={COLORS.onBright} style={{ marginRight: 4 }} />
+            <Text
+              style={{
+                fontSize: 12,
+                fontWeight: '700',
+                color: COLORS.onBright,
+              }}
+            >
+              Nouvelle
             </Text>
           </Pressable>
-        </View>
+        }
+      />
 
-        {/* DND & Push Status Card */}
-        <Card className="mb-5">
+      <TabsBar
+        tabs={tabItems}
+        activeKey={activeTab}
+        onChange={setActiveTab}
+      />
+
+      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 32 }}>
+        {/* Compact Grouped DND & Push Status Card */}
+        <Card noPadding style={{ marginBottom: 16, overflow: 'hidden' }}>
           {/* DND Row */}
           <Pressable
             onPress={() => router.push('/(tabs)/settings')}
-            style={({ pressed }) => [pressed ? { opacity: 0.85 } : undefined]}
-            className="flex-row items-center justify-between pb-3 border-b border-slate-800"
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              minHeight: 48,
+              paddingHorizontal: 12,
+              paddingVertical: 10,
+              borderBottomWidth: 1,
+              borderBottomColor: COLORS.borderSubtle,
+              backgroundColor: pressed ? COLORS.surfaceHover : 'transparent',
+            })}
           >
-            <View className="flex-row items-center flex-1 mr-3">
-              <View className="w-9 h-9 rounded-xl bg-blue-500/15 items-center justify-center mr-3">
-                <Moon size={18} color="#60A5FA" />
+            <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 10 }}>
+              <View
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: RADIUS.sm,
+                  backgroundColor: COLORS.frenchSoft,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginRight: 10,
+                }}
+              >
+                <Moon size={15} color={COLORS.french} />
               </View>
-              <View className="flex-1">
-                <Text className="text-sm font-semibold text-slate-100">
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 13.5, fontWeight: '600', color: COLORS.text }}>
                   Ne pas déranger
                 </Text>
-                <Text className="text-xs text-slate-400 mt-0.5">
+                <Text numberOfLines={1} style={{ fontSize: 11.5, color: COLORS.textMuted, marginTop: 1 }}>
                   {dndEnabled
                     ? `${dndStart} → ${dndEnd} • ${
                         dndAllowLiveExceptions
@@ -638,34 +687,49 @@ export default function NotificationsScreen() {
                 </Text>
               </View>
             </View>
-            <View className="flex-row items-center gap-2">
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Badge
                 variant={dndEnabled ? 'upcoming' : 'neutral'}
                 label={dndEnabled ? 'Actif' : 'Inactif'}
               />
-              <ChevronRight size={16} color={COLORS.textMuted} />
+              <ChevronRight size={15} color={COLORS.textMuted} />
             </View>
           </Pressable>
 
           {/* Push Status Row */}
-          <View className="flex-row items-center justify-between pt-3">
-            <View className="flex-row items-center flex-1 mr-3">
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              minHeight: 48,
+              paddingHorizontal: 12,
+              paddingVertical: 10,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 10 }}>
               <View
-                className={`w-9 h-9 rounded-xl items-center justify-center mr-3 ${
-                  pushToken ? 'bg-emerald-500/15' : 'bg-slate-800'
-                }`}
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: RADIUS.sm,
+                  backgroundColor: pushToken ? COLORS.winSoft : COLORS.surfaceElevated,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginRight: 10,
+                }}
               >
                 {pushToken ? (
-                  <Bell size={18} color="#34D399" />
+                  <Bell size={15} color={COLORS.winText} />
                 ) : (
-                  <BellOff size={18} color={COLORS.textMuted} />
+                  <BellOff size={15} color={COLORS.textMuted} />
                 )}
               </View>
-              <View className="flex-1">
-                <Text className="text-sm font-semibold text-slate-100">
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 13.5, fontWeight: '600', color: COLORS.text }}>
                   {pushToken ? 'Push actif' : 'Push non activé'}
                 </Text>
-                <Text className="text-xs text-slate-400 mt-0.5">
+                <Text numberOfLines={1} style={{ fontSize: 11.5, color: COLORS.textMuted, marginTop: 1 }}>
                   {pushToken
                     ? 'Notifications temps réel configurées'
                     : 'Activez les notifications push sur cet appareil'}
@@ -674,20 +738,29 @@ export default function NotificationsScreen() {
             </View>
 
             {pushToken ? (
-              <Badge variant="neutral" color="#10B981" label="Prêt" />
+              <Badge variant="success" label="Prêt" />
             ) : (
               <Pressable
                 onPress={() => {
                   void handleActivatePush();
                 }}
                 disabled={isSyncingPush}
-                style={({ pressed }) => [pressed ? { opacity: 0.85 } : undefined]}
-                className="bg-blue-600/20 border border-blue-500/40 px-3 py-1.5 rounded-lg flex-row items-center"
+                style={({ pressed }) => ({
+                  backgroundColor: COLORS.primarySoft,
+                  borderWidth: 1,
+                  borderColor: 'rgba(56, 189, 248, 0.38)',
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: RADIUS.sm,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  opacity: pressed || isSyncingPush ? 0.75 : 1,
+                })}
               >
                 {isSyncingPush ? (
-                  <ActivityIndicator size="small" color="#60A5FA" />
+                  <ActivityIndicator size="small" color={COLORS.primary} />
                 ) : (
-                  <Text className="text-xs font-semibold text-blue-300">
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.primary }}>
                     Activer
                   </Text>
                 )}
@@ -696,64 +769,13 @@ export default function NotificationsScreen() {
           </View>
         </Card>
 
-        {/* 3-Segment Tab Selector */}
-        <View className="flex-row bg-slate-900 border border-slate-800 rounded-2xl p-1 mb-5">
-          <Pressable
-            onPress={() => setActiveTab('rules')}
-            className={`flex-1 py-2.5 px-2 rounded-xl items-center ${
-              activeTab === 'rules' ? 'bg-blue-600' : ''
-            }`}
-          >
-            <Text
-              numberOfLines={1}
-              className={`text-xs font-semibold ${
-                activeTab === 'rules' ? 'text-white' : 'text-slate-400'
-              }`}
-            >
-              Mes règles ({rules.length})
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => setActiveTab('presets')}
-            className={`flex-1 py-2.5 px-2 rounded-xl items-center ${
-              activeTab === 'presets' ? 'bg-blue-600' : ''
-            }`}
-          >
-            <Text
-              numberOfLines={1}
-              className={`text-xs font-semibold ${
-                activeTab === 'presets' ? 'text-white' : 'text-slate-400'
-              }`}
-            >
-              Modèles
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => setActiveTab('history')}
-            className={`flex-1 py-2.5 px-2 rounded-xl items-center ${
-              activeTab === 'history' ? 'bg-blue-600' : ''
-            }`}
-          >
-            <Text
-              numberOfLines={1}
-              className={`text-xs font-semibold ${
-                activeTab === 'history' ? 'text-white' : 'text-slate-400'
-              }`}
-            >
-              Historique ({sentEvents.length})
-            </Text>
-          </Pressable>
-        </View>
-
         {/* TAB 1: MES RÈGLES */}
         {activeTab === 'rules' && (
           <View>
             {isLoading && rules.length === 0 ? (
-              <Card className="items-center py-8">
+              <Card style={{ alignItems: 'center', paddingVertical: 28 }}>
                 <ActivityIndicator size="small" color={COLORS.primary} />
-                <Text className="text-xs text-slate-400 mt-3">
+                <Text style={{ fontSize: 12.5, color: COLORS.textMuted, marginTop: 10 }}>
                   Chargement de vos règles...
                 </Text>
               </Card>
@@ -765,7 +787,7 @@ export default function NotificationsScreen() {
                 onAction={openCreateModal}
               />
             ) : (
-              <View className="gap-3.5">
+              <View style={{ gap: 10 }}>
                 {rules.map((rule) => {
                   const portal = getPortal(rule.sport);
                   const accentColor = portal?.accentColor ?? COLORS.primary;
@@ -775,29 +797,46 @@ export default function NotificationsScreen() {
                   );
 
                   return (
-                    <Card key={rule.id} accentColor={accentColor}>
+                    <Card key={rule.id} compact accentColor={accentColor}>
                       {/* Card Header */}
-                      <View className="flex-row items-center justify-between mb-2.5">
-                        <View className="flex-row items-center flex-1 mr-3">
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          marginBottom: 6,
+                        }}
+                      >
+                        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 10 }}>
                           <View
-                            style={{ backgroundColor: `${accentColor}20` }}
-                            className="w-8 h-8 rounded-lg items-center justify-center mr-2.5"
+                            style={{
+                              width: 28,
+                              height: 28,
+                              borderRadius: RADIUS.sm,
+                              backgroundColor: `${accentColor}1F`,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              marginRight: 9,
+                            }}
                           >
                             <PortalIcon
                               icon={portal?.icon ?? rule.sport}
                               color={accentColor}
-                              size={17}
+                              size={15}
                             />
                           </View>
-                          <View className="flex-1">
+                          <View style={{ flex: 1 }}>
                             <Text
-                              className={`text-sm font-bold ${
-                                rule.enabled ? 'text-slate-50' : 'text-slate-400'
-                              }`}
+                              numberOfLines={1}
+                              style={{
+                                fontSize: 14,
+                                fontWeight: '700',
+                                color: rule.enabled ? COLORS.text : COLORS.textMuted,
+                              }}
                             >
                               {rule.name}
                             </Text>
-                            <Text className="text-xs text-slate-400">
+                            <Text style={{ fontSize: 11.5, color: COLORS.textMuted }}>
                               {portal?.name ?? rule.sport}
                             </Text>
                           </View>
@@ -808,20 +847,25 @@ export default function NotificationsScreen() {
                           onValueChange={(value) => {
                             void toggleRule(rule.id, value);
                           }}
-                          trackColor={{ false: '#334155', true: accentColor }}
-                          thumbColor="#F8FAFC"
+                          trackColor={{ false: COLORS.surfaceElevated, true: accentColor }}
+                          thumbColor={COLORS.text}
                         />
                       </View>
 
-                      {/* Criteria Summary */}
-                      <View className="bg-slate-950/60 border border-slate-800/80 rounded-xl px-3 py-2 mb-3">
-                        <Text className="text-xs text-slate-300 leading-relaxed">
-                          {criteriaSummary}
-                        </Text>
-                      </View>
+                      {/* Compact Criteria Summary Line (no nested dark-in-dark box) */}
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          color: COLORS.textSecondary,
+                          lineHeight: 17,
+                          marginBottom: 8,
+                        }}
+                      >
+                        {criteriaSummary}
+                      </Text>
 
                       {/* Event Badges */}
-                      <View className="flex-row flex-wrap gap-1.5 mb-3.5">
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginBottom: 10 }}>
                         {rule.events.map((eventKey) => {
                           const label =
                             portal?.notificationSchema.availableEvents.find(
@@ -838,76 +882,111 @@ export default function NotificationsScreen() {
                         })}
                       </View>
 
-                      {/* Card Footer Actions */}
-                      <View className="flex-row items-center justify-between pt-3 border-t border-slate-800/80 gap-2">
+                      {/* Clean Action Footer */}
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          paddingTop: 9,
+                          borderTopWidth: 1,
+                          borderTopColor: COLORS.borderSubtle,
+                          gap: 8,
+                        }}
+                      >
                         <Pressable
                           onPress={() => {
                             void toggleRuleSpoilerFree(rule.id, !rule.spoilerFree);
                           }}
-                          style={({ pressed }) => [
-                            pressed ? { opacity: 0.8 } : undefined,
-                          ]}
-                          className={`flex-row items-center px-2.5 py-1.5 rounded-lg border ${
-                            rule.spoilerFree
-                              ? 'bg-amber-500/15 border-amber-500/40'
-                              : 'bg-slate-800/70 border-slate-700'
-                          }`}
+                          style={({ pressed }) => ({
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            paddingHorizontal: 9,
+                            paddingVertical: 5,
+                            borderRadius: RADIUS.sm,
+                            borderWidth: 1,
+                            backgroundColor: rule.spoilerFree
+                              ? COLORS.warnSoft
+                              : pressed
+                                ? COLORS.surfaceHover
+                                : COLORS.surfaceElevated,
+                            borderColor: rule.spoilerFree
+                              ? 'rgba(245, 158, 11, 0.42)'
+                              : COLORS.border,
+                          })}
                         >
                           {rule.spoilerFree ? (
                             <EyeOff
-                              size={13}
-                              color="#FBBF24"
+                              size={12}
+                              color={COLORS.warnText}
                               style={{ marginRight: 5 }}
                             />
                           ) : (
                             <Eye
-                              size={13}
+                              size={12}
                               color={COLORS.textMuted}
                               style={{ marginRight: 5 }}
                             />
                           )}
                           <Text
-                            className={`text-xs font-medium ${
-                              rule.spoilerFree
-                                ? 'text-amber-300'
-                                : 'text-slate-300'
-                            }`}
+                            style={{
+                              fontSize: 11.5,
+                              fontWeight: '600',
+                              color: rule.spoilerFree
+                                ? COLORS.warnText
+                                : COLORS.textSecondary,
+                            }}
                           >
                             Sans Spoiler
                           </Text>
                         </Pressable>
 
-                        <View className="flex-row items-center gap-2">
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                           <Pressable
                             onPress={() => openEditModal(rule)}
-                            style={({ pressed }) => [
-                              pressed ? { opacity: 0.8 } : undefined,
-                            ]}
-                            className="flex-row items-center px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700"
+                            style={({ pressed }) => ({
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              paddingHorizontal: 9,
+                              paddingVertical: 5,
+                              borderRadius: RADIUS.sm,
+                              backgroundColor: pressed
+                                ? COLORS.surfaceHover
+                                : COLORS.surfaceElevated,
+                              borderWidth: 1,
+                              borderColor: COLORS.border,
+                            })}
                           >
                             <Edit3
-                              size={13}
-                              color="#93C5FD"
-                              style={{ marginRight: 5 }}
+                              size={12}
+                              color={COLORS.primary}
+                              style={{ marginRight: 4 }}
                             />
-                            <Text className="text-xs font-medium text-blue-300">
+                            <Text style={{ fontSize: 11.5, fontWeight: '600', color: COLORS.primary }}>
                               Modifier
                             </Text>
                           </Pressable>
 
                           <Pressable
                             onPress={() => handleConfirmDeleteRule(rule)}
-                            style={({ pressed }) => [
-                              pressed ? { opacity: 0.8 } : undefined,
-                            ]}
-                            className="flex-row items-center px-2.5 py-1.5 rounded-lg bg-red-500/10 border border-red-500/30"
+                            style={({ pressed }) => ({
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              paddingHorizontal: 9,
+                              paddingVertical: 5,
+                              borderRadius: RADIUS.sm,
+                              backgroundColor: COLORS.lossSoft,
+                              borderWidth: 1,
+                              borderColor: COLORS.liveBorder,
+                              opacity: pressed ? 0.8 : 1,
+                            })}
                           >
                             <Trash2
-                              size={13}
-                              color="#F87171"
+                              size={12}
+                              color={COLORS.lossText}
                               style={{ marginRight: 4 }}
                             />
-                            <Text className="text-xs font-medium text-red-300">
+                            <Text style={{ fontSize: 11.5, fontWeight: '600', color: COLORS.liveText }}>
                               Supprimer
                             </Text>
                           </Pressable>
@@ -922,9 +1001,9 @@ export default function NotificationsScreen() {
             {rules.length === 0 && (
               <Pressable
                 onPress={() => setActiveTab('presets')}
-                className="mt-3 items-center py-2"
+                style={{ marginTop: 12, alignItems: 'center', paddingVertical: 8 }}
               >
-                <Text className="text-xs font-semibold text-blue-400">
+                <Text style={{ fontSize: 12.5, fontWeight: '700', color: COLORS.primary }}>
                   Parcourir les modèles pré-remplis →
                 </Text>
               </Pressable>
@@ -941,24 +1020,15 @@ export default function NotificationsScreen() {
                 description="Activez au moins un portail sportif dans les Réglages pour consulter les modèles d’alertes."
               />
             ) : (
-              <View className="gap-5">
+              <View style={{ gap: 18 }}>
                 {activePortals.map((portal) => (
                   <View key={portal.id}>
-                    <View className="flex-row items-center mb-2.5">
-                      <PortalIcon
-                        icon={portal.icon}
-                        color={portal.accentColor}
-                        size={18}
-                      />
-                      <Text
-                        className="text-sm font-bold uppercase tracking-wider ml-2"
-                        style={{ color: portal.accentColor }}
-                      >
-                        {portal.name}
-                      </Text>
-                    </View>
+                    <SectionHeader
+                      title={portal.name}
+                      accentColor={portal.accentColor}
+                    />
 
-                    <View className="gap-3">
+                    <View style={{ gap: 10 }}>
                       {portal.notificationSchema.presets.map((preset) => {
                         const alreadyAdded = hasPreset(portal.id, preset);
                         const presetKey = `${portal.id}:${preset.id}`;
@@ -971,19 +1041,31 @@ export default function NotificationsScreen() {
                         return (
                           <Card
                             key={preset.id}
+                            compact
                             accentColor={portal.accentColor}
                           >
-                            <View className="flex-row items-start justify-between mb-1.5 gap-2">
-                              <Text className="text-sm font-semibold text-slate-100 flex-1">
+                            <View
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'flex-start',
+                                justifyContent: 'space-between',
+                                marginBottom: 4,
+                                gap: 8,
+                              }}
+                            >
+                              <Text
+                                style={{
+                                  fontSize: 14,
+                                  fontWeight: '700',
+                                  color: COLORS.text,
+                                  flex: 1,
+                                }}
+                              >
                                 {preset.name}
                               </Text>
 
                               {alreadyAdded ? (
-                                <Badge
-                                  variant="neutral"
-                                  color="#10B981"
-                                  label="Déjà ajoutée"
-                                />
+                                <Badge variant="success" label="Ajoutée" />
                               ) : (
                                 <Pressable
                                   onPress={() => {
@@ -994,24 +1076,35 @@ export default function NotificationsScreen() {
                                     );
                                   }}
                                   disabled={isAdding}
-                                  style={({ pressed }) => [
-                                    pressed ? { opacity: 0.85 } : undefined,
-                                  ]}
-                                  className="flex-row items-center bg-blue-600 px-3 py-1.5 rounded-lg"
+                                  style={({ pressed }) => ({
+                                    flexDirection: 'row',
+                                    alignItems: 'center',
+                                    backgroundColor: COLORS.primary,
+                                    paddingHorizontal: 10,
+                                    paddingVertical: 5,
+                                    borderRadius: RADIUS.sm,
+                                    opacity: pressed || isAdding ? 0.8 : 1,
+                                  })}
                                 >
                                   {isAdding ? (
                                     <ActivityIndicator
                                       size="small"
-                                      color="#FFFFFF"
+                                      color={COLORS.onBright}
                                     />
                                   ) : (
                                     <>
                                       <Plus
-                                        size={13}
-                                        color="#FFFFFF"
+                                        size={12}
+                                        color={COLORS.onBright}
                                         style={{ marginRight: 4 }}
                                       />
-                                      <Text className="text-xs font-semibold text-white">
+                                      <Text
+                                        style={{
+                                          fontSize: 11.5,
+                                          fontWeight: '700',
+                                          color: COLORS.onBright,
+                                        }}
+                                      >
                                         Ajouter
                                       </Text>
                                     </>
@@ -1020,17 +1113,28 @@ export default function NotificationsScreen() {
                               )}
                             </View>
 
-                            <Text className="text-xs text-slate-400 mb-2.5 leading-relaxed">
+                            <Text
+                              style={{
+                                fontSize: 12,
+                                color: COLORS.textMuted,
+                                lineHeight: 17,
+                                marginBottom: 6,
+                              }}
+                            >
                               {preset.description}
                             </Text>
 
-                            <View className="bg-slate-950/60 border border-slate-800/80 rounded-xl px-3 py-2 mb-3">
-                              <Text className="text-xs text-slate-300">
-                                {criteriaSummary}
-                              </Text>
-                            </View>
+                            <Text
+                              style={{
+                                fontSize: 11.5,
+                                color: COLORS.textSecondary,
+                                marginBottom: 8,
+                              }}
+                            >
+                              {criteriaSummary}
+                            </Text>
 
-                            <View className="flex-row flex-wrap gap-1.5">
+                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
                               {preset.events.map((eventKey) => {
                                 const eventLabel =
                                   portal.notificationSchema.availableEvents.find(
@@ -1060,36 +1164,46 @@ export default function NotificationsScreen() {
         {/* TAB 3: HISTORIQUE */}
         {activeTab === 'history' && (
           <View>
-            <View className="flex-row items-center justify-between mb-3">
-              <Text className="text-sm font-semibold text-slate-200">
-                Alertes récentes
-              </Text>
-              <Pressable
-                onPress={() => {
-                  void handleRefreshHistory();
-                }}
-                disabled={isRefreshingHistory}
-                style={({ pressed }) => [pressed ? { opacity: 0.8 } : undefined]}
-                className="flex-row items-center bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl"
-              >
-                {isRefreshingHistory ? (
-                  <ActivityIndicator
-                    size="small"
-                    color="#60A5FA"
-                    style={{ marginRight: 6 }}
-                  />
-                ) : (
-                  <RefreshCw
-                    size={13}
-                    color="#93C5FD"
-                    style={{ marginRight: 6 }}
-                  />
-                )}
-                <Text className="text-xs font-semibold text-blue-300">
-                  Actualiser
-                </Text>
-              </Pressable>
-            </View>
+            <SectionHeader
+              title="Alertes récentes"
+              accentColor={COLORS.primary}
+              rightSlot={
+                <Pressable
+                  onPress={() => {
+                    void handleRefreshHistory();
+                  }}
+                  disabled={isRefreshingHistory}
+                  style={({ pressed }) => ({
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    backgroundColor: pressed ? COLORS.surfaceHover : COLORS.surface,
+                    borderWidth: 1,
+                    borderColor: COLORS.border,
+                    paddingHorizontal: 10,
+                    paddingVertical: 5,
+                    borderRadius: RADIUS.sm,
+                    opacity: isRefreshingHistory ? 0.75 : 1,
+                  })}
+                >
+                  {isRefreshingHistory ? (
+                    <ActivityIndicator
+                      size="small"
+                      color={COLORS.primary}
+                      style={{ marginRight: 5 }}
+                    />
+                  ) : (
+                    <RefreshCw
+                      size={12}
+                      color={COLORS.primary}
+                      style={{ marginRight: 5 }}
+                    />
+                  )}
+                  <Text style={{ fontSize: 11.5, fontWeight: '700', color: COLORS.primary }}>
+                    Actualiser
+                  </Text>
+                </Pressable>
+              }
+            />
 
             {sentEvents.length === 0 ? (
               <EmptyState
@@ -1097,41 +1211,55 @@ export default function NotificationsScreen() {
                 description="Les notifications déclenchées par vos règles apparaîtront ici (connectez-vous pour synchroniser l’historique, ou testez en mode aperçu hors-ligne)."
               />
             ) : (
-              <View className="gap-3">
+              <View style={{ gap: 10 }}>
                 {sentEvents.map((item) => {
                   const portal = getPortal(item.sport);
                   const accentColor = portal?.accentColor ?? COLORS.primary;
                   const spoilerHidden = isSpoilerHidden(item.sport);
 
                   return (
-                    <Card key={item.id} accentColor={accentColor}>
-                      <View className="flex-row items-center justify-between mb-2">
+                    <Card key={item.id} compact accentColor={accentColor}>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          marginBottom: 6,
+                        }}
+                      >
                         <Badge
                           variant="neutral"
                           color={accentColor}
                           label={portal?.shortName ?? item.sport}
                         />
-                        <View className="flex-row items-center">
+                        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                           <Clock
-                            size={12}
+                            size={11}
                             color={COLORS.textMuted}
                             style={{ marginRight: 4 }}
                           />
-                          <Text className="text-xs text-slate-400">
+                          <Text style={{ fontSize: 11.5, color: COLORS.textMuted }}>
                             {formatEventTimestamp(item.sentAt)}
                           </Text>
                         </View>
                       </View>
 
-                      <Text className="text-sm font-semibold text-slate-50 mb-1.5">
+                      <Text
+                        style={{
+                          fontSize: 14,
+                          fontWeight: '700',
+                          color: COLORS.text,
+                          marginBottom: 4,
+                        }}
+                      >
                         {item.title}
                       </Text>
 
                       <SpoilerText
-                        text={item.body}
+                        value={item.body}
                         hidden={spoilerHidden}
                         placeholder="Détails masqués (Sans Spoiler) — toucher pour révéler"
-                        className="text-xs text-slate-300 leading-relaxed"
+                        style={{ fontSize: 12.5, color: COLORS.textSecondary, lineHeight: 18 }}
                       />
                     </Card>
                   );
@@ -1149,22 +1277,45 @@ export default function NotificationsScreen() {
         presentationStyle="pageSheet"
         onRequestClose={closeModal}
       >
-        <SafeAreaView className="flex-1 bg-slate-950" edges={['top', 'bottom', 'left', 'right']}>
+        <SafeAreaView
+          style={{ flex: 1, backgroundColor: COLORS.bg }}
+          edges={['top', 'bottom', 'left', 'right']}
+        >
           <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            className="flex-1"
+            style={{ flex: 1 }}
           >
             {/* Modal Header */}
-            <View className="flex-row items-center justify-between px-4 py-3.5 border-b border-slate-800 bg-slate-900">
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingHorizontal: 14,
+                paddingVertical: 11,
+                borderBottomWidth: 1,
+                borderBottomColor: COLORS.border,
+                backgroundColor: COLORS.surface,
+              }}
+            >
               <Pressable
                 onPress={closeModal}
                 hitSlop={8}
-                className="p-1.5 rounded-lg bg-slate-800"
+                style={({ pressed }) => ({
+                  width: 34,
+                  height: 34,
+                  borderRadius: RADIUS.sm,
+                  backgroundColor: pressed ? COLORS.surfaceHover : COLORS.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: COLORS.border,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                })}
               >
-                <X size={18} color={COLORS.text} />
+                <X size={17} color={COLORS.text} />
               </Pressable>
 
-              <Text className="text-base font-bold text-slate-50">
+              <Text style={{ fontSize: 15.5, fontWeight: '700', color: COLORS.text }}>
                 {editingRuleId ? 'Modifier la règle' : 'Nouvelle règle'}
               </Text>
 
@@ -1173,13 +1324,20 @@ export default function NotificationsScreen() {
                   void handleSaveRule();
                 }}
                 disabled={isSaving}
-                style={({ pressed }) => [pressed ? { opacity: 0.85 } : undefined]}
-                className="bg-blue-600 px-3.5 py-1.5 rounded-lg flex-row items-center"
+                style={({ pressed }) => ({
+                  backgroundColor: COLORS.primary,
+                  paddingHorizontal: 13,
+                  paddingVertical: 7,
+                  borderRadius: RADIUS.sm,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  opacity: pressed || isSaving ? 0.8 : 1,
+                })}
               >
                 {isSaving ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
+                  <ActivityIndicator size="small" color={COLORS.onBright} />
                 ) : (
-                  <Text className="text-xs font-semibold text-white">
+                  <Text style={{ fontSize: 12.5, fontWeight: '700', color: COLORS.onBright }}>
                     Enregistrer
                   </Text>
                 )}
@@ -1187,17 +1345,36 @@ export default function NotificationsScreen() {
             </View>
 
             <ScrollView
-              contentContainerStyle={{ padding: 16, paddingBottom: 48 }}
+              contentContainerStyle={{ padding: 14, paddingBottom: 44 }}
               keyboardShouldPersistTaps="handled"
             >
               {/* Validation Errors */}
               {formErrors.length > 0 && (
-                <View className="bg-red-500/15 border border-red-500/40 rounded-2xl p-3.5 mb-5">
-                  <Text className="text-xs font-bold text-red-300 mb-1">
+                <View
+                  style={{
+                    backgroundColor: COLORS.lossSoft,
+                    borderWidth: 1,
+                    borderColor: COLORS.liveBorder,
+                    borderRadius: RADIUS.tile,
+                    padding: 12,
+                    marginBottom: 16,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: '700',
+                      color: COLORS.liveText,
+                      marginBottom: 4,
+                    }}
+                  >
                     Veuillez corriger les éléments suivants :
                   </Text>
                   {formErrors.map((err, idx) => (
-                    <Text key={idx} className="text-xs text-red-200 mt-0.5">
+                    <Text
+                      key={idx}
+                      style={{ fontSize: 12, color: COLORS.text, marginTop: 2 }}
+                    >
                       • {err}
                     </Text>
                   ))}
@@ -1205,40 +1382,41 @@ export default function NotificationsScreen() {
               )}
 
               {/* 1. Sport Selector */}
-              <Text className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
-                Sport
-              </Text>
-              <View className="flex-row flex-wrap gap-2 mb-5">
+              <SectionHeader title="Sport" accentColor={COLORS.primary} />
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 18 }}>
                 {modalPortals.map((portal) => {
                   const selected = portal.id === draftSport;
                   return (
                     <Pressable
                       key={portal.id}
                       onPress={() => handleSelectSport(portal.id)}
-                      style={
-                        selected
-                          ? {
-                              backgroundColor: `${portal.accentColor}22`,
-                              borderColor: portal.accentColor,
-                            }
-                          : undefined
-                      }
-                      className={`flex-row items-center px-3.5 py-2 rounded-xl border ${
-                        selected
-                          ? ''
-                          : 'bg-slate-900 border-slate-800'
-                      }`}
+                      style={({ pressed }) => ({
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        paddingHorizontal: 12,
+                        paddingVertical: 8,
+                        borderRadius: RADIUS.md,
+                        borderWidth: 1,
+                        backgroundColor: selected
+                          ? `${portal.accentColor}22`
+                          : pressed
+                            ? COLORS.surfaceHover
+                            : COLORS.surface,
+                        borderColor: selected ? portal.accentColor : COLORS.border,
+                      })}
                     >
                       <PortalIcon
                         icon={portal.icon}
                         color={selected ? portal.accentColor : COLORS.textMuted}
-                        size={16}
+                        size={15}
                       />
                       <Text
-                        style={selected ? { color: portal.accentColor } : undefined}
-                        className={`text-xs font-semibold ml-2 ${
-                          selected ? '' : 'text-slate-300'
-                        }`}
+                        style={{
+                          fontSize: 12.5,
+                          fontWeight: '700',
+                          marginLeft: 7,
+                          color: selected ? portal.accentColor : COLORS.textSecondary,
+                        }}
                       >
                         {portal.name}
                       </Text>
@@ -1248,22 +1426,28 @@ export default function NotificationsScreen() {
               </View>
 
               {/* 2. Rule Name */}
-              <Text className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
-                Nom de la règle
-              </Text>
+              <SectionHeader title="Nom de la règle" accentColor={COLORS.primary} />
               <TextInput
                 value={draftName}
                 onChangeText={setDraftName}
                 placeholder="Ex : Français en Ligue des champions"
-                placeholderTextColor="#64748B"
-                className="bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-3 text-sm text-slate-50 mb-5"
+                placeholderTextColor={COLORS.placeholder}
+                style={{
+                  backgroundColor: COLORS.surface,
+                  borderWidth: 1,
+                  borderColor: COLORS.border,
+                  borderRadius: RADIUS.md,
+                  paddingHorizontal: 12,
+                  paddingVertical: 11,
+                  fontSize: 14,
+                  color: COLORS.text,
+                  marginBottom: 18,
+                }}
               />
 
               {/* 3. Events Multi-Select */}
-              <Text className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
-                Événements déclencheurs
-              </Text>
-              <View className="flex-row flex-wrap gap-2 mb-5">
+              <SectionHeader title="Événements déclencheurs" accentColor={COLORS.primary} />
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 18 }}>
                 {(currentPortal?.notificationSchema.availableEvents ?? []).map(
                   (ev) => {
                     const selected = draftEvents.includes(ev.key);
@@ -1272,19 +1456,20 @@ export default function NotificationsScreen() {
                       <Pressable
                         key={ev.key}
                         onPress={() => handleToggleEvent(ev.key)}
-                        style={
-                          selected
-                            ? {
-                                backgroundColor: `${accent}22`,
-                                borderColor: accent,
-                              }
-                            : undefined
-                        }
-                        className={`flex-row items-center px-3 py-2 rounded-full border ${
-                          selected
-                            ? ''
-                            : 'bg-slate-900 border-slate-800'
-                        }`}
+                        style={({ pressed }) => ({
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          paddingHorizontal: 11,
+                          paddingVertical: 7,
+                          borderRadius: RADIUS.pill,
+                          borderWidth: 1,
+                          backgroundColor: selected
+                            ? `${accent}22`
+                            : pressed
+                              ? COLORS.surfaceHover
+                              : COLORS.surface,
+                          borderColor: selected ? accent : COLORS.border,
+                        })}
                       >
                         {selected && (
                           <Check
@@ -1294,10 +1479,11 @@ export default function NotificationsScreen() {
                           />
                         )}
                         <Text
-                          style={selected ? { color: accent } : undefined}
-                          className={`text-xs font-semibold ${
-                            selected ? '' : 'text-slate-300'
-                          }`}
+                          style={{
+                            fontSize: 12,
+                            fontWeight: '600',
+                            color: selected ? accent : COLORS.textSecondary,
+                          }}
                         >
                           {ev.label}
                         </Text>
@@ -1308,24 +1494,36 @@ export default function NotificationsScreen() {
               </View>
 
               {/* 4. Combinator Selector */}
-              <Text className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
-                Logique des conditions
-              </Text>
-              <View className="flex-row gap-2 mb-5">
+              <SectionHeader title="Logique des conditions" accentColor={COLORS.primary} />
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 18 }}>
                 <Pressable
                   onPress={() => setDraftCombinator('all')}
-                  className={`flex-1 py-2.5 px-3 rounded-xl border items-center ${
-                    draftCombinator === 'all'
-                      ? 'bg-blue-600/20 border-blue-500'
-                      : 'bg-slate-900 border-slate-800'
-                  }`}
+                  style={({ pressed }) => ({
+                    flex: 1,
+                    paddingVertical: 10,
+                    paddingHorizontal: 10,
+                    borderRadius: RADIUS.md,
+                    borderWidth: 1,
+                    alignItems: 'center',
+                    backgroundColor:
+                      draftCombinator === 'all'
+                        ? COLORS.primarySoft
+                        : pressed
+                          ? COLORS.surfaceHover
+                          : COLORS.surface,
+                    borderColor:
+                      draftCombinator === 'all' ? COLORS.primary : COLORS.border,
+                  })}
                 >
                   <Text
-                    className={`text-xs font-semibold ${
-                      draftCombinator === 'all'
-                        ? 'text-blue-300'
-                        : 'text-slate-400'
-                    }`}
+                    style={{
+                      fontSize: 12,
+                      fontWeight: '700',
+                      color:
+                        draftCombinator === 'all'
+                          ? COLORS.primary
+                          : COLORS.textMuted,
+                    }}
                   >
                     Toutes les conditions (ET)
                   </Text>
@@ -1333,18 +1531,32 @@ export default function NotificationsScreen() {
 
                 <Pressable
                   onPress={() => setDraftCombinator('any')}
-                  className={`flex-1 py-2.5 px-3 rounded-xl border items-center ${
-                    draftCombinator === 'any'
-                      ? 'bg-blue-600/20 border-blue-500'
-                      : 'bg-slate-900 border-slate-800'
-                  }`}
+                  style={({ pressed }) => ({
+                    flex: 1,
+                    paddingVertical: 10,
+                    paddingHorizontal: 10,
+                    borderRadius: RADIUS.md,
+                    borderWidth: 1,
+                    alignItems: 'center',
+                    backgroundColor:
+                      draftCombinator === 'any'
+                        ? COLORS.primarySoft
+                        : pressed
+                          ? COLORS.surfaceHover
+                          : COLORS.surface,
+                    borderColor:
+                      draftCombinator === 'any' ? COLORS.primary : COLORS.border,
+                  })}
                 >
                   <Text
-                    className={`text-xs font-semibold ${
-                      draftCombinator === 'any'
-                        ? 'text-blue-300'
-                        : 'text-slate-400'
-                    }`}
+                    style={{
+                      fontSize: 12,
+                      fontWeight: '700',
+                      color:
+                        draftCombinator === 'any'
+                          ? COLORS.primary
+                          : COLORS.textMuted,
+                    }}
                   >
                     Au moins une (OU)
                   </Text>
@@ -1352,23 +1564,32 @@ export default function NotificationsScreen() {
               </View>
 
               {/* 5. Dynamic Condition Builder */}
-              <View className="flex-row items-center justify-between mb-2.5">
-                <Text className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Critères de filtrage
-                </Text>
-                <Pressable
-                  onPress={handleAddCondition}
-                  style={({ pressed }) => [pressed ? { opacity: 0.85 } : undefined]}
-                  className="flex-row items-center bg-slate-900 border border-slate-700 px-3 py-1.5 rounded-lg"
-                >
-                  <Plus size={13} color="#60A5FA" style={{ marginRight: 4 }} />
-                  <Text className="text-xs font-semibold text-blue-300">
-                    Ajouter une condition
-                  </Text>
-                </Pressable>
-              </View>
+              <SectionHeader
+                title="Critères de filtrage"
+                accentColor={COLORS.primary}
+                rightSlot={
+                  <Pressable
+                    onPress={handleAddCondition}
+                    style={({ pressed }) => ({
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      backgroundColor: pressed ? COLORS.surfaceHover : COLORS.surfaceElevated,
+                      borderWidth: 1,
+                      borderColor: COLORS.border,
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: RADIUS.sm,
+                    })}
+                  >
+                    <Plus size={12} color={COLORS.primary} style={{ marginRight: 4 }} />
+                    <Text style={{ fontSize: 11.5, fontWeight: '700', color: COLORS.primary }}>
+                      Ajouter
+                    </Text>
+                  </Pressable>
+                }
+              />
 
-              <View className="gap-3 mb-5">
+              <View style={{ gap: 10, marginBottom: 18 }}>
                 {draftConditions.map((cond, index) => {
                   const fields = currentPortal?.notificationSchema.fields ?? [];
                   const fieldSchema =
@@ -1376,26 +1597,39 @@ export default function NotificationsScreen() {
                   const operators = fieldSchema?.operators ?? ['eq'];
 
                   return (
-                    <Card key={cond.key} className="p-3.5">
-                      <View className="flex-row items-center justify-between mb-2.5">
-                        <Text className="text-xs font-bold text-slate-300">
+                    <Card key={cond.key} compact>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          marginBottom: 10,
+                        }}
+                      >
+                        <Text style={{ fontSize: 12.5, fontWeight: '700', color: COLORS.textSecondary }}>
                           Condition {index + 1}
                         </Text>
                         {draftConditions.length > 1 && (
                           <Pressable
                             onPress={() => handleRemoveCondition(cond.key)}
-                            className="p-1 rounded-lg bg-red-500/10 border border-red-500/30"
+                            style={{
+                              padding: 5,
+                              borderRadius: RADIUS.sm,
+                              backgroundColor: COLORS.lossSoft,
+                              borderWidth: 1,
+                              borderColor: COLORS.liveBorder,
+                            }}
                           >
-                            <Trash2 size={13} color="#F87171" />
+                            <Trash2 size={13} color={COLORS.lossText} />
                           </Pressable>
                         )}
                       </View>
 
                       {/* Field Selector */}
-                      <Text className="text-[11px] font-medium text-slate-400 mb-1.5">
+                      <Text style={{ fontSize: 11, fontWeight: '600', color: COLORS.textMuted, marginBottom: 6 }}>
                         Champ
                       </Text>
-                      <View className="flex-row flex-wrap gap-1.5 mb-3">
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
                         {fields.map((f) => {
                           const selected = f.key === fieldSchema?.key;
                           return (
@@ -1404,16 +1638,23 @@ export default function NotificationsScreen() {
                               onPress={() =>
                                 handleChangeConditionField(cond.key, f.key)
                               }
-                              className={`px-2.5 py-1.5 rounded-lg border ${
-                                selected
-                                  ? 'bg-blue-600/20 border-blue-500'
-                                  : 'bg-slate-950 border-slate-800'
-                              }`}
+                              style={{
+                                paddingHorizontal: 10,
+                                paddingVertical: 6,
+                                borderRadius: RADIUS.sm,
+                                borderWidth: 1,
+                                backgroundColor: selected
+                                  ? COLORS.primarySoft
+                                  : COLORS.surfaceElevated,
+                                borderColor: selected ? COLORS.primary : COLORS.border,
+                              }}
                             >
                               <Text
-                                className={`text-xs font-medium ${
-                                  selected ? 'text-blue-300' : 'text-slate-300'
-                                }`}
+                                style={{
+                                  fontSize: 12,
+                                  fontWeight: '600',
+                                  color: selected ? COLORS.primary : COLORS.textSecondary,
+                                }}
                               >
                                 {f.label}
                               </Text>
@@ -1423,10 +1664,10 @@ export default function NotificationsScreen() {
                       </View>
 
                       {/* Operator Selector */}
-                      <Text className="text-[11px] font-medium text-slate-400 mb-1.5">
+                      <Text style={{ fontSize: 11, fontWeight: '600', color: COLORS.textMuted, marginBottom: 6 }}>
                         Opérateur
                       </Text>
-                      <View className="flex-row flex-wrap gap-1.5 mb-3">
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
                         {operators.map((op) => {
                           const selected = op === cond.op;
                           return (
@@ -1439,16 +1680,23 @@ export default function NotificationsScreen() {
                                   fieldSchema
                                 )
                               }
-                              className={`px-3 py-1.5 rounded-lg border ${
-                                selected
-                                  ? 'bg-purple-500/20 border-purple-400'
-                                  : 'bg-slate-950 border-slate-800'
-                              }`}
+                              style={{
+                                paddingHorizontal: 11,
+                                paddingVertical: 6,
+                                borderRadius: RADIUS.sm,
+                                borderWidth: 1,
+                                backgroundColor: selected
+                                  ? 'rgba(167, 139, 250, 0.18)'
+                                  : COLORS.surfaceElevated,
+                                borderColor: selected ? COLORS.chess : COLORS.border,
+                              }}
                             >
                               <Text
-                                className={`text-xs font-semibold ${
-                                  selected ? 'text-purple-200' : 'text-slate-300'
-                                }`}
+                                style={{
+                                  fontSize: 12,
+                                  fontWeight: '700',
+                                  color: selected ? COLORS.chess : COLORS.textSecondary,
+                                }}
                               >
                                 {OPERATOR_LABELS[op] ?? op}
                               </Text>
@@ -1458,7 +1706,7 @@ export default function NotificationsScreen() {
                       </View>
 
                       {/* Value Input */}
-                      <Text className="text-[11px] font-medium text-slate-400 mb-1.5">
+                      <Text style={{ fontSize: 11, fontWeight: '600', color: COLORS.textMuted, marginBottom: 6 }}>
                         Valeur
                         {fieldSchema?.unit ? ` (${fieldSchema.unit})` : ''}
                       </Text>
@@ -1466,7 +1714,7 @@ export default function NotificationsScreen() {
                       {fieldSchema?.type === 'enum' &&
                       fieldSchema.options &&
                       fieldSchema.options.length > 0 ? (
-                        <View className="flex-row flex-wrap gap-1.5">
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                           {fieldSchema.options.map((opt) => {
                             const isSelected =
                               cond.op === 'in'
@@ -1489,25 +1737,34 @@ export default function NotificationsScreen() {
                                     );
                                   }
                                 }}
-                                className={`flex-row items-center px-3 py-1.5 rounded-full border ${
-                                  isSelected
-                                    ? 'bg-emerald-500/20 border-emerald-400'
-                                    : 'bg-slate-950 border-slate-800'
-                                }`}
+                                style={{
+                                  flexDirection: 'row',
+                                  alignItems: 'center',
+                                  paddingHorizontal: 11,
+                                  paddingVertical: 6,
+                                  borderRadius: RADIUS.pill,
+                                  borderWidth: 1,
+                                  backgroundColor: isSelected
+                                    ? COLORS.winSoft
+                                    : COLORS.surfaceElevated,
+                                  borderColor: isSelected ? COLORS.win : COLORS.border,
+                                }}
                               >
                                 {isSelected && (
                                   <Check
-                                    size={12}
-                                    color="#34D399"
+                                    size={11}
+                                    color={COLORS.winText}
                                     style={{ marginRight: 4 }}
                                   />
                                 )}
                                 <Text
-                                  className={`text-xs font-medium ${
-                                    isSelected
-                                      ? 'text-emerald-200'
-                                      : 'text-slate-300'
-                                  }`}
+                                  style={{
+                                    fontSize: 12,
+                                    fontWeight: '600',
+                                    color: isSelected
+                                      ? COLORS.winText
+                                      : COLORS.textSecondary,
+                                  }}
                                 >
                                   {opt.label}
                                 </Text>
@@ -1516,7 +1773,17 @@ export default function NotificationsScreen() {
                           })}
                         </View>
                       ) : fieldSchema?.type === 'number' ? (
-                        <View className="flex-row items-center bg-slate-950 border border-slate-800 rounded-xl px-3">
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            backgroundColor: COLORS.surfaceInset,
+                            borderWidth: 1,
+                            borderColor: COLORS.border,
+                            borderRadius: RADIUS.md,
+                            paddingHorizontal: 12,
+                          }}
+                        >
                           <TextInput
                             value={cond.singleValue}
                             onChangeText={(txt) =>
@@ -1524,11 +1791,23 @@ export default function NotificationsScreen() {
                             }
                             keyboardType="numeric"
                             placeholder={fieldSchema.placeholder ?? '0'}
-                            placeholderTextColor="#64748B"
-                            className="flex-1 py-2.5 text-sm text-slate-50"
+                            placeholderTextColor={COLORS.placeholder}
+                            style={{
+                              flex: 1,
+                              paddingVertical: 10,
+                              fontSize: 14,
+                              color: COLORS.text,
+                            }}
                           />
                           {fieldSchema.unit && (
-                            <Text className="text-xs font-semibold text-slate-400 ml-2">
+                            <Text
+                              style={{
+                                fontSize: 12,
+                                fontWeight: '600',
+                                color: COLORS.textMuted,
+                                marginLeft: 8,
+                              }}
+                            >
                               {fieldSchema.unit}
                             </Text>
                           )}
@@ -1545,11 +1824,20 @@ export default function NotificationsScreen() {
                                 ? `${fieldSchema?.placeholder ?? 'Valeur 1'}, Autre`
                                 : fieldSchema?.placeholder ?? 'Saisir une valeur'
                             }
-                            placeholderTextColor="#64748B"
-                            className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-50"
+                            placeholderTextColor={COLORS.placeholder}
+                            style={{
+                              backgroundColor: COLORS.surfaceInset,
+                              borderWidth: 1,
+                              borderColor: COLORS.border,
+                              borderRadius: RADIUS.md,
+                              paddingHorizontal: 12,
+                              paddingVertical: 10,
+                              fontSize: 14,
+                              color: COLORS.text,
+                            }}
                           />
                           {cond.op === 'in' && (
-                            <Text className="text-[11px] text-slate-400 mt-1">
+                            <Text style={{ fontSize: 11, color: COLORS.textMuted, marginTop: 4 }}>
                               Valeurs séparées par des virgules
                             </Text>
                           )}
@@ -1561,19 +1849,25 @@ export default function NotificationsScreen() {
               </View>
 
               {/* 6. Spoiler-Free Rule Switch */}
-              <Card className="mb-4">
-                <View className="flex-row items-center justify-between">
-                  <View className="flex-row items-center flex-1 mr-3">
+              <Card compact style={{ marginBottom: 14 }}>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 10 }}>
                     <EyeOff
-                      size={18}
-                      color="#FBBF24"
+                      size={17}
+                      color={COLORS.warnText}
                       style={{ marginRight: 10 }}
                     />
-                    <View className="flex-1">
-                      <Text className="text-sm font-semibold text-slate-100">
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 13.5, fontWeight: '600', color: COLORS.text }}>
                         Mode Sans Spoiler pour cette règle
                       </Text>
-                      <Text className="text-xs text-slate-400 mt-0.5">
+                      <Text style={{ fontSize: 11.5, color: COLORS.textMuted, marginTop: 1.5 }}>
                         Masque le score ou le vainqueur dans la notification reçue
                       </Text>
                     </View>
@@ -1581,8 +1875,8 @@ export default function NotificationsScreen() {
                   <Switch
                     value={draftSpoilerFree}
                     onValueChange={setDraftSpoilerFree}
-                    trackColor={{ false: '#334155', true: '#F59E0B' }}
-                    thumbColor="#F8FAFC"
+                    trackColor={{ false: COLORS.surfaceElevated, true: COLORS.warn }}
+                    thumbColor={COLORS.text}
                   />
                 </View>
               </Card>

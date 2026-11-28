@@ -172,8 +172,14 @@ export function ChessBoardSvg({
   return (
     <View
       {...panResponder.panHandlers}
-      style={{ width: size, height: size }}
-      className="overflow-hidden rounded-lg border border-slate-700"
+      style={{
+        width: size,
+        height: size,
+        overflow: 'hidden',
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: '#263248',
+      }}
     >
       <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
         {squares}

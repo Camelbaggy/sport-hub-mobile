@@ -5,6 +5,7 @@ import { Bell, BellRing, Star } from 'lucide-react-native';
 import type { NotificationRuleCondition } from '@/portals';
 import { useFavorites } from '@/store/favorites';
 import { useNotifications } from '@/store/notifications';
+import { COLORS, RADIUS } from '@/ui';
 
 export interface FollowCyclingButtonProps {
   entityType: 'rider' | 'race';
@@ -138,22 +139,32 @@ export function FollowCyclingButton({
     }
   };
 
-  const buttonPaddingClass = compact ? 'px-2.5 py-1.5' : 'px-3.5 py-2';
-  const textClass = compact ? 'text-xs' : 'text-sm';
-  const iconSize = compact ? 14 : 16;
+  const padH = compact ? 10 : 14;
+  const padV = compact ? 6 : 8;
+  const fontSize = compact ? 12 : 13;
+  const iconSize = compact ? 14 : 15;
 
   return (
-    <View className="flex-row items-center gap-2">
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       {/* Favorite Toggle Button */}
       <Pressable
         onPress={() => void handleToggleFavorite()}
         disabled={isTogglingFav}
-        style={({ pressed }) => (pressed ? { opacity: 0.8 } : undefined)}
-        className={`flex-row items-center rounded-full border ${buttonPaddingClass} ${
-          favorited
-            ? 'bg-amber-500/15 border-amber-500/40'
-            : 'bg-slate-900 border-slate-700'
-        }`}
+        style={({ pressed }) => ({
+          flexDirection: 'row',
+          alignItems: 'center',
+          borderRadius: RADIUS.pill,
+          borderWidth: 1,
+          paddingHorizontal: padH,
+          paddingVertical: padV,
+          backgroundColor: favorited
+            ? COLORS.warnSoft
+            : pressed
+              ? COLORS.surfaceElevated
+              : COLORS.surface,
+          borderColor: favorited ? 'rgba(245, 158, 11, 0.45)' : COLORS.border,
+          opacity: isTogglingFav ? 0.6 : 1,
+        })}
         accessibilityRole="button"
         accessibilityLabel={
           favorited ? `Ne plus suivre ${entityName}` : `Suivre ${entityName}`
@@ -161,13 +172,16 @@ export function FollowCyclingButton({
       >
         <Star
           size={iconSize}
-          color={favorited ? '#F59E0B' : '#94A3B8'}
-          fill={favorited ? '#F59E0B' : 'transparent'}
+          color={favorited ? COLORS.cycling : COLORS.textMuted}
+          fill={favorited ? COLORS.cycling : 'transparent'}
         />
         <Text
-          className={`ml-1.5 font-semibold ${textClass} ${
-            favorited ? 'text-amber-300' : 'text-slate-200'
-          }`}
+          style={{
+            marginLeft: 5,
+            fontSize,
+            fontWeight: '700',
+            color: favorited ? COLORS.warnText : COLORS.text,
+          }}
         >
           {favorited ? 'Suivi' : 'Suivre'}
         </Text>
@@ -178,12 +192,21 @@ export function FollowCyclingButton({
         <Pressable
           onPress={() => void handleToggleAlert()}
           disabled={isTogglingAlert || !effectiveRuleValue}
-          style={({ pressed }) => (pressed ? { opacity: 0.8 } : undefined)}
-          className={`flex-row items-center rounded-full border ${buttonPaddingClass} ${
-            alertActive
-              ? 'bg-emerald-500/15 border-emerald-500/40'
-              : 'bg-slate-900 border-slate-700'
-          }`}
+          style={({ pressed }) => ({
+            flexDirection: 'row',
+            alignItems: 'center',
+            borderRadius: RADIUS.pill,
+            borderWidth: 1,
+            paddingHorizontal: padH,
+            paddingVertical: padV,
+            backgroundColor: alertActive
+              ? COLORS.winSoft
+              : pressed
+                ? COLORS.surfaceElevated
+                : COLORS.surface,
+            borderColor: alertActive ? 'rgba(16, 185, 129, 0.45)' : COLORS.border,
+            opacity: isTogglingAlert || !effectiveRuleValue ? 0.6 : 1,
+          })}
           accessibilityRole="button"
           accessibilityLabel={
             alertActive
@@ -192,14 +215,17 @@ export function FollowCyclingButton({
           }
         >
           {alertActive ? (
-            <BellRing size={iconSize} color="#10B981" />
+            <BellRing size={iconSize} color={COLORS.win} />
           ) : (
-            <Bell size={iconSize} color="#94A3B8" />
+            <Bell size={iconSize} color={COLORS.textMuted} />
           )}
           <Text
-            className={`ml-1.5 font-semibold ${textClass} ${
-              alertActive ? 'text-emerald-400' : 'text-slate-200'
-            }`}
+            style={{
+              marginLeft: 5,
+              fontSize,
+              fontWeight: '700',
+              color: alertActive ? COLORS.winText : COLORS.text,
+            }}
           >
             {alertActive ? 'Alerte active' : 'Alerte'}
           </Text>

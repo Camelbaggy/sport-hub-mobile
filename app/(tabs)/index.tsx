@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -10,7 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { type Href, useRouter } from 'expo-router';
-import { ChevronRight, Eye, EyeOff, Search, Star } from 'lucide-react-native';
+import { Eye, EyeOff, Search, Star } from 'lucide-react-native';
 
 import {
   fetchAllPortalSummaries,
@@ -21,7 +22,17 @@ import {
   type TodayEventStatus,
 } from '@/portals';
 import { useAuth, useFavorites, usePreferences } from '@/store';
-import { Badge, Card, EmptyState, PortalIcon, SpoilerText } from '@/ui';
+import {
+  Badge,
+  Card,
+  COLORS,
+  EmptyState,
+  PortalIcon,
+  RADIUS,
+  ScorePill,
+  SectionHeader,
+  TABULAR_NUMS,
+} from '@/ui';
 
 const STATUS_ORDER: Record<TodayEventStatus, number> = {
   live: 0,
@@ -35,7 +46,7 @@ function getStatusBadgeProps(status: TodayEventStatus): {
 } {
   switch (status) {
     case 'live':
-      return { variant: 'live', label: 'En direct' };
+      return { variant: 'live', label: 'Direct' };
     case 'upcoming':
       return { variant: 'upcoming', label: 'À venir' };
     case 'finished':
@@ -80,6 +91,11 @@ export default function HomeScreen() {
     return map;
   }, [summaries]);
 
+  const totalLiveCount = useMemo(() => {
+    if (!summaries) return 0;
+    return summaries.reduce((acc, s) => acc + s.liveCount, 0);
+  }, [summaries]);
+
   const sortedEvents = useMemo(() => {
     if (!summaries) return [];
     const all: TodayEventItem[] = summaries.flatMap((s) => s.events);
@@ -97,87 +113,303 @@ export default function HomeScreen() {
   }, [profile?.display_name, user?.email, isGuestMode]);
 
   return (
-    <SafeAreaView className="flex-1 bg-slate-950" edges={['top', 'left', 'right']}>
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: COLORS.bg }}
+      edges={['top', 'left', 'right']}
+    >
+      {/* Compact Sticky-Feel Top Header Bar */}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          paddingHorizontal: 14,
+          paddingVertical: 10,
+          backgroundColor: COLORS.bg,
+          borderBottomWidth: 1,
+          borderBottomColor: COLORS.border,
+        }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
+          <Image
+            source={require('../../assets/images/logo.png')}
+            style={{ width: 28, height: 28, borderRadius: 7, marginRight: 9 }}
+            accessibilityLabel="Logo Iriscore"
+          />
+          <View style={{ flex: 1 }}>
+            <Text
+              numberOfLines={1}
+              style={{
+                fontSize: 17,
+                fontWeight: '700',
+                letterSpacing: -0.3,
+                color: COLORS.text,
+              }}
+            >
+              Iriscore
+            </Text>
+            <Text
+              numberOfLines={1}
+              style={{
+                fontSize: 11.5,
+                color: COLORS.textMuted,
+                marginTop: 0.5,
+              }}
+            >
+              {greetingLabel}
+            </Text>
+          </View>
+        </View>
+
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {totalLiveCount > 0 && (
+            <Badge variant="live" label={`${totalLiveCount} live`} />
+          )}
+
+          <Pressable
+            onPress={() => {
+              void toggleSpoilerFree();
+            }}
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              paddingHorizontal: 10,
+              paddingVertical: 6,
+              borderRadius: RADIUS.pill,
+              borderWidth: 1,
+              backgroundColor: spoilerFree
+                ? COLORS.warnSoft
+                : pressed
+                  ? COLORS.surfaceHover
+                  : COLORS.surfaceElevated,
+              borderColor: spoilerFree
+                ? 'rgba(245, 158, 11, 0.45)'
+                : COLORS.border,
+            })}
+            accessibilityRole="button"
+            accessibilityLabel="Basculer le mode Sans Spoiler"
+          >
+            {spoilerFree ? (
+              <EyeOff size={13} color={COLORS.warnText} style={{ marginRight: 5 }} />
+            ) : (
+              <Eye size={13} color={COLORS.textMuted} style={{ marginRight: 5 }} />
+            )}
+            <Text
+              style={{
+                fontSize: 11.5,
+                fontWeight: '700',
+                color: spoilerFree ? COLORS.warnText : COLORS.textSecondary,
+              }}
+            >
+              Sans Spoiler
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+
       <ScrollView
-        contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
+        contentContainerStyle={{ padding: 14, paddingBottom: 28 }}
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
             onRefresh={() => {
               void refetch();
             }}
-            tintColor="#3B82F6"
+            tintColor={COLORS.primary}
+            colors={[COLORS.primary]}
           />
         }
       >
-        {/* Top Header */}
-        <View className="flex-row items-center justify-between mb-5">
-          <View className="flex-1 mr-3">
-            <Text className="text-2xl font-bold text-slate-50 tracking-tight">
-              Iriscore
-            </Text>
-            <Text className="text-sm text-slate-400 mt-0.5" numberOfLines={1}>
-              {greetingLabel}
-            </Text>
-          </View>
-
-          <Pressable
-            onPress={() => {
-              void toggleSpoilerFree();
-            }}
-            style={({ pressed }) => [pressed ? { opacity: 0.8 } : undefined]}
-            className={`flex-row items-center px-3.5 py-2 rounded-full border ${
-              spoilerFree
-                ? 'bg-amber-500/15 border-amber-500/40'
-                : 'bg-slate-900 border-slate-800'
-            }`}
-          >
-            {spoilerFree ? (
-              <EyeOff size={15} color="#FBBF24" style={{ marginRight: 6 }} />
-            ) : (
-              <Eye size={15} color="#94A3B8" style={{ marginRight: 6 }} />
-            )}
-            <Text
-              className={`text-xs font-semibold ${
-                spoilerFree ? 'text-amber-300' : 'text-slate-300'
-              }`}
-            >
-              Sans Spoiler
-            </Text>
-          </Pressable>
-        </View>
-
-        {/* Quick Search Bar */}
+        {/* Compact Quick Search Trigger */}
         <Pressable
           onPress={() => router.push('/(tabs)/search')}
-          style={({ pressed }) => [pressed ? { opacity: 0.85 } : undefined]}
-          className="flex-row items-center bg-slate-900 border border-slate-800 rounded-2xl px-4 py-3.5 mb-6"
+          style={({ pressed }) => ({
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: pressed ? COLORS.surfaceHover : COLORS.surface,
+            borderWidth: 1,
+            borderColor: COLORS.border,
+            borderRadius: RADIUS.tile,
+            paddingHorizontal: 12,
+            minHeight: 42,
+            marginBottom: 16,
+          })}
         >
-          <Search size={18} color="#64748B" style={{ marginRight: 10 }} />
-          <Text className="text-sm text-slate-400 flex-1">
+          <Search size={16} color={COLORS.placeholder} style={{ marginRight: 9 }} />
+          <Text
+            numberOfLines={1}
+            style={{
+              fontSize: 13.5,
+              color: COLORS.placeholder,
+              flex: 1,
+            }}
+          >
             Rechercher un club, un coureur, un joueur...
           </Text>
         </Pressable>
 
-        {/* Mes Favoris Horizontal Strip */}
+        {/* Portails Section — Compact 3-Column Horizontal Switcher */}
+        <View style={{ marginBottom: 18 }}>
+          <SectionHeader title="Portails" accentColor={COLORS.primary} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {activePortals.map((portal) => {
+              const summary = summaryByPortal.get(portal.id);
+              const hidden = isSpoilerHidden(portal.id);
+              const headline = summary
+                ? hidden
+                  ? summary.spoilerSafeHeadline
+                  : summary.headline
+                : portal.description;
+              const hasLive = Boolean(summary && summary.liveCount > 0);
+              const hasToday = Boolean(summary && summary.todayCount > 0);
+
+              return (
+                <Pressable
+                  key={portal.id}
+                  onPress={() => router.push(portal.route as Href)}
+                  style={({ pressed }) => ({
+                    flex: 1,
+                    backgroundColor: pressed ? COLORS.surfaceHover : COLORS.surface,
+                    borderWidth: 1,
+                    borderColor: COLORS.border,
+                    borderLeftWidth: 3.5,
+                    borderLeftColor: portal.accentColor,
+                    borderRadius: RADIUS.tile,
+                    paddingHorizontal: 10,
+                    paddingVertical: 10,
+                    minHeight: 84,
+                    justifyContent: 'space-between',
+                  })}
+                >
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      marginBottom: 6,
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: RADIUS.sm,
+                        backgroundColor: `${portal.accentColor}1F`,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <PortalIcon
+                        icon={portal.icon}
+                        color={portal.accentColor}
+                        size={15}
+                      />
+                    </View>
+
+                    {hasLive ? (
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          backgroundColor: COLORS.liveSoft,
+                          borderWidth: 1,
+                          borderColor: COLORS.liveBorder,
+                          borderRadius: RADIUS.pill,
+                          paddingHorizontal: 6,
+                          paddingVertical: 2,
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: 5,
+                            height: 5,
+                            borderRadius: 2.5,
+                            backgroundColor: COLORS.live,
+                            marginRight: 4,
+                          }}
+                        />
+                        <Text
+                          style={[
+                            TABULAR_NUMS,
+                            {
+                              fontSize: 10,
+                              fontWeight: '700',
+                              color: COLORS.liveText,
+                            },
+                          ]}
+                        >
+                          {summary?.liveCount}
+                        </Text>
+                      </View>
+                    ) : hasToday ? (
+                      <Text
+                        style={[
+                          TABULAR_NUMS,
+                          {
+                            fontSize: 10.5,
+                            fontWeight: '700',
+                            color: portal.accentColor,
+                          },
+                        ]}
+                      >
+                        {summary?.todayCount} auj.
+                      </Text>
+                    ) : null}
+                  </View>
+
+                  <View>
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        fontSize: 13.5,
+                        fontWeight: '700',
+                        color: COLORS.text,
+                      }}
+                    >
+                      {portal.shortName}
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        fontSize: 11,
+                        color: COLORS.textMuted,
+                        marginTop: 2,
+                      }}
+                    >
+                      {headline}
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Mes Favoris Horizontal Chip Strip */}
         {favorites.length > 0 && (
-          <View className="mb-6">
-            <View className="flex-row items-center justify-between mb-3">
-              <Text className="text-base font-semibold text-slate-100">
-                Mes Favoris
-              </Text>
-              <Text className="text-xs font-medium text-slate-400">
-                {favorites.length} suivi{favorites.length > 1 ? 's' : ''}
-              </Text>
-            </View>
+          <View style={{ marginBottom: 18 }}>
+            <SectionHeader
+              title="Mes Favoris"
+              accentColor={COLORS.warn}
+              rightSlot={
+                <Text
+                  style={[
+                    TABULAR_NUMS,
+                    { fontSize: 11.5, fontWeight: '600', color: COLORS.textMuted },
+                  ]}
+                >
+                  {favorites.length} suivi{favorites.length > 1 ? 's' : ''}
+                </Text>
+              }
+            />
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 8 }}
+              contentContainerStyle={{ gap: 6 }}
             >
               {favorites.map((fav) => {
                 const portal = getPortal(fav.sport);
-                const accent = portal?.accentColor ?? '#3B82F6';
+                const accent = portal?.accentColor ?? COLORS.primary;
                 return (
                   <Pressable
                     key={fav.id}
@@ -186,16 +418,32 @@ export default function HomeScreen() {
                         router.push(portal.route as Href);
                       }
                     }}
-                    style={({ pressed }) => [pressed ? { opacity: 0.8 } : undefined]}
-                    className="flex-row items-center bg-slate-900 border border-slate-800 rounded-full px-3.5 py-2"
+                    style={({ pressed }) => ({
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      backgroundColor: pressed ? COLORS.surfaceHover : COLORS.surface,
+                      borderWidth: 1,
+                      borderColor: COLORS.border,
+                      borderRadius: RADIUS.pill,
+                      paddingHorizontal: 11,
+                      paddingVertical: 6,
+                      minHeight: 34,
+                    })}
                   >
                     <Star
-                      size={13}
+                      size={12}
                       color={accent}
                       fill={accent}
                       style={{ marginRight: 6 }}
                     />
-                    <Text className="text-xs font-semibold text-slate-100">
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        fontSize: 12.5,
+                        fontWeight: '600',
+                        color: COLORS.text,
+                      }}
+                    >
                       {fav.entityName}
                     </Text>
                   </Pressable>
@@ -205,91 +453,35 @@ export default function HomeScreen() {
           </View>
         )}
 
-        {/* Portails Section */}
-        <View className="mb-6">
-          <Text className="text-base font-semibold text-slate-100 mb-3">
-            Portails
-          </Text>
-          <View className="gap-3">
-            {activePortals.map((portal) => {
-              const summary = summaryByPortal.get(portal.id);
-              const hidden = isSpoilerHidden(portal.id);
-              const headline = summary
-                ? hidden
-                  ? summary.spoilerSafeHeadline
-                  : summary.headline
-                : portal.description;
-
-              return (
-                <Card
-                  key={portal.id}
-                  accentColor={portal.accentColor}
-                  onPress={() => router.push(portal.route as Href)}
-                >
-                  <View className="flex-row items-center justify-between">
-                    <View className="flex-row items-center flex-1 mr-3">
-                      <View
-                        style={{ backgroundColor: `${portal.accentColor}20` }}
-                        className="w-11 h-11 rounded-xl items-center justify-center mr-3"
-                      >
-                        <PortalIcon
-                          icon={portal.icon}
-                          color={portal.accentColor}
-                          size={22}
-                        />
-                      </View>
-                      <View className="flex-1">
-                        <Text className="text-base font-bold text-slate-50">
-                          {portal.name}
-                        </Text>
-                        <Text
-                          className="text-xs text-slate-400 mt-0.5"
-                          numberOfLines={1}
-                        >
-                          {headline}
-                        </Text>
-                      </View>
-                    </View>
-
-                    <View className="flex-row items-center gap-2">
-                      {summary && summary.liveCount > 0 ? (
-                        <Badge
-                          variant="live"
-                          label={`${summary.liveCount} direct`}
-                        />
-                      ) : summary && summary.todayCount > 0 ? (
-                        <Badge
-                          variant="neutral"
-                          color={portal.accentColor}
-                          label={`${summary.todayCount} auj.`}
-                        />
-                      ) : null}
-                      <ChevronRight size={18} color="#64748B" />
-                    </View>
-                  </View>
-                </Card>
-              );
-            })}
-          </View>
-        </View>
-
-        {/* En direct & Aujourd'hui Section */}
+        {/* En direct & Aujourd'hui (Ma Journée) — Grouped Dashboard Card */}
         <View>
-          <View className="flex-row items-center justify-between mb-3">
-            <Text className="text-base font-semibold text-slate-100">
-              En direct & Aujourd’hui
-            </Text>
-            {sortedEvents.length > 0 && (
-              <Text className="text-xs font-medium text-slate-400">
-                {sortedEvents.length} événement{sortedEvents.length > 1 ? 's' : ''}
-              </Text>
-            )}
-          </View>
+          <SectionHeader
+            title="En direct & Aujourd’hui"
+            accentColor={totalLiveCount > 0 ? COLORS.live : COLORS.primary}
+            rightSlot={
+              sortedEvents.length > 0 ? (
+                <Text
+                  style={[
+                    TABULAR_NUMS,
+                    { fontSize: 11.5, fontWeight: '600', color: COLORS.textMuted },
+                  ]}
+                >
+                  {sortedEvents.length} événement{sortedEvents.length > 1 ? 's' : ''}
+                </Text>
+              ) : undefined
+            }
+          />
 
           {isLoading && !summaries ? (
-            <Card className="items-center py-8">
-              <ActivityIndicator size="small" color="#3B82F6" />
-              <Text className="text-xs text-slate-400 mt-3">
+            <Card style={{ alignItems: 'center', paddingVertical: 28 }}>
+              <ActivityIndicator size="small" color={COLORS.primary} />
+              <Text
+                style={{
+                  fontSize: 12.5,
+                  color: COLORS.textMuted,
+                  marginTop: 10,
+                }}
+              >
                 Chargement de votre journée sport...
               </Text>
             </Card>
@@ -299,71 +491,152 @@ export default function HomeScreen() {
               description="Tirez vers le bas pour actualiser ou ouvrez l’un des portails sportifs."
             />
           ) : (
-            <View className="gap-3">
-              {sortedEvents.map((event) => {
+            <Card noPadding style={{ overflow: 'hidden' }}>
+              {sortedEvents.map((event, index) => {
                 const portal = getPortal(event.sport);
-                const accentColor = portal?.accentColor ?? '#3B82F6';
+                const accentColor = portal?.accentColor ?? COLORS.primary;
                 const hidden = isSpoilerHidden(event.sport);
+                const isLive = event.status === 'live';
                 const badgeProps = getStatusBadgeProps(event.status);
+                const stripeColor = isLive ? COLORS.live : accentColor;
+                const isLast = index === sortedEvents.length - 1;
 
                 return (
-                  <Card
+                  <Pressable
                     key={event.id}
-                    accentColor={event.highlight ? accentColor : undefined}
                     onPress={() => {
                       const target = event.deepLink || portal?.route;
                       if (target) {
                         router.push(target as Href);
                       }
                     }}
+                    style={({ pressed }) => ({
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      minHeight: 56,
+                      paddingHorizontal: 12,
+                      paddingVertical: 10,
+                      borderLeftWidth: 3.5,
+                      borderLeftColor: stripeColor,
+                      borderBottomWidth: isLast ? 0 : 1,
+                      borderBottomColor: COLORS.borderSubtle,
+                      backgroundColor: pressed
+                        ? COLORS.surfaceHover
+                        : event.highlight
+                          ? 'rgba(56, 189, 248, 0.04)'
+                          : 'transparent',
+                    })}
                   >
-                    <View className="flex-row items-center justify-between mb-2">
-                      <View className="flex-row items-center flex-1 mr-2">
+                    <View style={{ flex: 1, marginRight: 10 }}>
+                      {/* Sport & Status Micro-Meta Row */}
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          marginBottom: 2,
+                        }}
+                      >
                         <PortalIcon
                           icon={portal?.icon ?? event.sport}
                           color={accentColor}
-                          size={16}
+                          size={12}
                         />
                         <Text
-                          className="text-xs font-semibold uppercase tracking-wider ml-1.5"
-                          style={{ color: accentColor }}
+                          numberOfLines={1}
+                          style={{
+                            fontSize: 10.5,
+                            fontWeight: '700',
+                            textTransform: 'uppercase',
+                            letterSpacing: 0.5,
+                            color: accentColor,
+                            marginLeft: 5,
+                          }}
                         >
                           {portal?.shortName ?? event.sport}
                         </Text>
                         {event.highlight && (
                           <Star
-                            size={12}
+                            size={10}
                             color={accentColor}
                             fill={accentColor}
-                            style={{ marginLeft: 6 }}
+                            style={{ marginLeft: 5 }}
                           />
                         )}
+                        {isLive && (
+                          <View
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              marginLeft: 7,
+                            }}
+                          >
+                            <View
+                              style={{
+                                width: 5,
+                                height: 5,
+                                borderRadius: 2.5,
+                                backgroundColor: COLORS.live,
+                                marginRight: 4,
+                              }}
+                            />
+                            <Text
+                              style={{
+                                fontSize: 10,
+                                fontWeight: '700',
+                                color: COLORS.liveText,
+                                textTransform: 'uppercase',
+                                letterSpacing: 0.4,
+                              }}
+                            >
+                              Live
+                            </Text>
+                          </View>
+                        )}
                       </View>
+
+                      {/* Crisp 14px Bold Title */}
+                      <Text
+                        numberOfLines={1}
+                        style={{
+                          fontSize: 14,
+                          fontWeight: '700',
+                          color: COLORS.text,
+                        }}
+                      >
+                        {hidden ? event.spoilerSafeLabel : event.title}
+                      </Text>
+
+                      {/* 12px Muted Subtitle */}
+                      <Text
+                        numberOfLines={1}
+                        style={{
+                          fontSize: 12,
+                          color: COLORS.textMuted,
+                          marginTop: 1,
+                        }}
+                      >
+                        {event.subtitle}
+                      </Text>
+                    </View>
+
+                    {/* Right-Aligned ScorePill or Status Badge */}
+                    {event.scoreOrResult ? (
+                      <ScorePill
+                        value={event.scoreOrResult}
+                        live={isLive}
+                        spoilerHidden={hidden}
+                      />
+                    ) : (
                       <Badge
                         variant={badgeProps.variant}
                         label={badgeProps.label}
                       />
-                    </View>
-
-                    <Text className="text-sm font-semibold text-slate-50 mb-1">
-                      {hidden ? event.spoilerSafeLabel : event.title}
-                    </Text>
-
-                    <Text className="text-xs text-slate-400 mb-2">
-                      {event.subtitle}
-                    </Text>
-
-                    {event.scoreOrResult && (
-                      <SpoilerText
-                        text={event.scoreOrResult}
-                        hidden={hidden}
-                        className="text-xs font-semibold"
-                      />
                     )}
-                  </Card>
+                  </Pressable>
                 );
               })}
-            </View>
+            </Card>
           )}
         </View>
       </ScrollView>

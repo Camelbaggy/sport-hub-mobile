@@ -12,10 +12,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import {
-  ArrowLeft,
   Calendar,
   ChevronRight,
-  EyeOff,
   Radio,
   Search,
   Sparkles,
@@ -52,41 +50,56 @@ import type {
 } from '@/portals/chess/types';
 import { normalizeText } from '@/portals/http';
 import { usePreferences } from '@/store';
-import { Card, EmptyState, PortalIcon, SpoilerText } from '@/ui';
+import {
+  Badge,
+  Card,
+  COLORS,
+  EmptyState,
+  FilterChips,
+  type FilterChipOption,
+  RADIUS,
+  ScorePill,
+  ScreenHeader,
+  SectionHeader,
+  SpoilerText,
+  TabsBar,
+  type TabBarItem,
+  TABULAR_NUMS,
+} from '@/ui';
 
-const ACCENT = '#8B5CF6';
+const ACCENT = COLORS.primary;
 const ARCHIVES_PAGE_SIZE = 24;
 
 type ChessTabKey = 'circuit' | 'fide' | 'france';
 type CategoryFilter = 'all' | 'en_cours' | ChessCategory;
 type YearFilter = 'all' | number;
 
-const MAIN_TABS: readonly { key: ChessTabKey; label: string }[] = [
+const MAIN_TABS: TabBarItem<ChessTabKey>[] = [
   { key: 'circuit', label: 'Circuit OTB' },
   { key: 'fide', label: 'Classement FIDE' },
   { key: 'france', label: 'Français' },
 ];
 
-const CATEGORY_FILTERS: readonly { key: CategoryFilter; label: string }[] = [
+const CATEGORY_FILTERS: FilterChipOption<CategoryFilter>[] = [
   { key: 'all', label: 'Tous' },
-  { key: 'en_cours', label: 'En cours' },
-  { key: 'fide', label: 'Cycles FIDE' },
-  { key: 'super', label: 'Super-tournois' },
-  { key: 'europe', label: 'Europe' },
-  { key: 'france', label: 'France' },
+  { key: 'en_cours', label: 'En cours', accentColor: COLORS.win },
+  { key: 'fide', label: 'Cycles FIDE', accentColor: COLORS.fide },
+  { key: 'super', label: 'Super-tournois', accentColor: COLORS.primary },
+  { key: 'europe', label: 'Europe', accentColor: '#34D399' },
+  { key: 'france', label: 'France', accentColor: COLORS.french },
 ];
 
-const FIDE_GROUPS: readonly { key: FideRankingGroup; label: string }[] = [
+const FIDE_GROUPS: FilterChipOption<FideRankingGroup>[] = [
   { key: 'monde', label: 'Monde' },
-  { key: 'france', label: 'France' },
-  { key: 'femmes', label: 'Femmes' },
-  { key: 'juniors', label: 'Juniors' },
+  { key: 'france', label: 'France', accentColor: COLORS.french },
+  { key: 'femmes', label: 'Femmes', accentColor: COLORS.fide },
+  { key: 'juniors', label: 'Juniors', accentColor: COLORS.elo },
 ];
 
-const FIDE_TIME_CONTROLS: readonly { key: FideTimeControl; label: string }[] = [
-  { key: 'standard', label: 'Classique' },
-  { key: 'rapid', label: 'Rapide' },
-  { key: 'blitz', label: 'Blitz' },
+const FIDE_TIME_CONTROLS: FilterChipOption<FideTimeControl>[] = [
+  { key: 'standard', label: 'Classique', accentColor: COLORS.elo },
+  { key: 'rapid', label: 'Rapide', accentColor: COLORS.primary },
+  { key: 'blitz', label: 'Blitz', accentColor: COLORS.chess },
 ];
 
 const FRENCH_MONTHS_SHORT = [
@@ -183,7 +196,7 @@ function formatFrenchDate(iso?: string | null): string | null {
 
 function formatResultLabel(result: ChessGameResult): string {
   if (result === '1/2-1/2') return '½-½';
-  if (result === '*') return 'En cours';
+  if (result === '*') return 'LIVE';
   return result;
 }
 
@@ -210,17 +223,33 @@ interface SearchInputBarProps {
 
 function SearchInputBar({ value, onChangeText, placeholder }: SearchInputBarProps) {
   return (
-    <View className="flex-row items-center rounded-xl border border-slate-800 bg-slate-900 px-3 py-2.5">
-      <Search size={16} color="#94A3B8" style={{ marginRight: 8 }} />
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderRadius: RADIUS.tile,
+        borderWidth: 1,
+        borderColor: COLORS.border,
+        backgroundColor: COLORS.surface,
+        paddingHorizontal: 12,
+        paddingVertical: 9,
+      }}
+    >
+      <Search size={15} color={COLORS.textMuted} style={{ marginRight: 8 }} />
       <TextInput
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor="#64748B"
+        placeholderTextColor={COLORS.placeholder}
         autoCapitalize="none"
         autoCorrect={false}
         returnKeyType="search"
-        className="flex-1 text-sm text-slate-100"
+        style={{
+          flex: 1,
+          fontSize: 13.5,
+          color: COLORS.text,
+          padding: 0,
+        }}
       />
       {value.length > 0 && (
         <Pressable
@@ -228,38 +257,40 @@ function SearchInputBar({ value, onChangeText, placeholder }: SearchInputBarProp
           accessibilityRole="button"
           accessibilityLabel="Effacer la recherche"
           hitSlop={8}
-          className="ml-2 rounded-full bg-slate-800 p-1"
+          style={{
+            marginLeft: 8,
+            borderRadius: RADIUS.pill,
+            backgroundColor: COLORS.surfaceElevated,
+            padding: 4,
+          }}
         >
-          <X size={13} color="#CBD5E1" />
+          <X size={13} color={COLORS.textSecondary} />
         </Pressable>
       )}
     </View>
   );
 }
 
-interface SectionHeaderProps {
-  title: string;
-  count: number;
-  accentDotColor?: string;
-}
-
-function SectionHeader({ title, count, accentDotColor }: SectionHeaderProps) {
+function CountPill({ count }: { count: number }) {
   return (
-    <View className="mb-2.5 flex-row items-center justify-between">
-      <View className="flex-row items-center gap-2">
-        {accentDotColor ? (
-          <View
-            style={{ backgroundColor: accentDotColor }}
-            className="h-2 w-2 rounded-full"
-          />
-        ) : null}
-        <Text className="text-sm font-bold uppercase tracking-wider text-slate-200">
-          {title}
-        </Text>
-      </View>
-      <View className="rounded-full border border-slate-800 bg-slate-900 px-2.5 py-0.5">
-        <Text className="text-xs font-semibold text-slate-400">{count}</Text>
-      </View>
+    <View
+      style={{
+        borderRadius: RADIUS.pill,
+        borderWidth: 1,
+        borderColor: COLORS.border,
+        backgroundColor: COLORS.surface,
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+      }}
+    >
+      <Text
+        style={[
+          TABULAR_NUMS,
+          { fontSize: 11, fontWeight: '700', color: COLORS.textMuted },
+        ]}
+      >
+        {count}
+      </Text>
     </View>
   );
 }
@@ -278,23 +309,30 @@ function LiveBroadcastBanner({
   }
 
   return (
-    <View className="rounded-2xl border border-red-500/35 bg-red-950/25 p-3.5">
-      <View className="mb-2.5 flex-row items-center justify-between">
-        <View className="flex-row items-center gap-2">
-          <View className="flex-row items-center rounded-full border border-red-500/45 bg-red-500/20 px-2 py-0.5">
-            <View className="mr-1.5 h-1.5 w-1.5 rounded-full bg-red-500" />
-            <Text className="text-[10px] font-bold uppercase tracking-wider text-red-400">
-              En direct
-            </Text>
-          </View>
-          <Text className="text-xs font-semibold text-slate-200">
-            Broadcasts Lichess ({broadcasts.length})
+    <Card accentColor={COLORS.live} compact>
+      <View
+        style={{
+          marginBottom: 8,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Badge label="EN DIRECT" variant="live" />
+          <Text
+            style={[
+              TABULAR_NUMS,
+              { fontSize: 12, fontWeight: '700', color: COLORS.textSecondary },
+            ]}
+          >
+            Lichess ({broadcasts.length})
           </Text>
         </View>
-        <Radio size={14} color="#F87171" />
+        <Radio size={14} color={COLORS.liveText} />
       </View>
 
-      <View className="gap-2">
+      <View style={{ gap: 6 }}>
         {broadcasts.map((item) => {
           const roundName = item.round?.name?.trim();
           const location = item.tour.info?.location?.trim();
@@ -303,112 +341,180 @@ function LiveBroadcastBanner({
             <Pressable
               key={`${item.tour.id}-${item.round?.id ?? 'live'}`}
               onPress={() => onPressBroadcast(item)}
-              style={({ pressed }) => [pressed ? { opacity: 0.8 } : undefined]}
-              className="flex-row items-center justify-between rounded-xl border border-red-500/25 bg-slate-900/90 px-3 py-2.5"
+              style={({ pressed }) => ({
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                borderRadius: RADIUS.md,
+                borderWidth: 1,
+                borderColor: COLORS.border,
+                backgroundColor: pressed
+                  ? COLORS.surfaceHover
+                  : COLORS.surfaceInset,
+                paddingHorizontal: 11,
+                paddingVertical: 9,
+              })}
             >
-              <View className="mr-2 flex-1 min-w-0">
+              <View style={{ marginRight: 8, flex: 1, minWidth: 0 }}>
                 <Text
-                  className="text-sm font-bold text-slate-50"
+                  style={{ fontSize: 13.5, fontWeight: '700', color: COLORS.text }}
                   numberOfLines={1}
                 >
                   {item.tour.name}
                 </Text>
                 {(roundName || location) && (
                   <Text
-                    className="mt-0.5 text-xs text-slate-400"
+                    style={{
+                      marginTop: 2,
+                      fontSize: 11.5,
+                      color: COLORS.textMuted,
+                    }}
                     numberOfLines={1}
                   >
                     {[roundName, location].filter(Boolean).join(' · ')}
                   </Text>
                 )}
               </View>
-              <ChevronRight size={16} color="#F87171" />
+              <ChevronRight size={15} color={COLORS.liveText} />
             </Pressable>
           );
         })}
       </View>
-    </View>
+    </Card>
   );
 }
 
 interface FidePlayerRowProps {
   entry: FidePlayerEntry;
+  index: number;
+  isLast: boolean;
   compact?: boolean;
   onPress: () => void;
 }
 
-function FidePlayerRow({ entry, compact = false, onPress }: FidePlayerRowProps) {
+function FidePlayerRow({
+  entry,
+  index,
+  isLast,
+  compact = false,
+  onPress,
+}: FidePlayerRowProps) {
   const flag = flagCodeToEmoji(entry.drapeau || entry.fed);
   const displayName = formatDisplayName(entry.nom);
   const rankColor =
     entry.rang === 1
-      ? 'text-amber-300'
+      ? COLORS.gold
       : entry.rang === 2
-        ? 'text-slate-200'
+        ? COLORS.silver
         : entry.rang === 3
-          ? 'text-orange-300'
-          : 'text-slate-400';
+          ? COLORS.bronze
+          : COLORS.textMuted;
 
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [pressed ? { opacity: 0.8 } : undefined]}
-      className={`flex-row items-center rounded-xl border px-3 ${
-        compact ? 'py-2.5' : 'py-3'
-      } ${
-        entry.francais
-          ? 'border-blue-400/40 bg-blue-500/10'
-          : 'border-slate-800/90 bg-slate-900'
-      }`}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 12,
+        paddingVertical: compact ? 9 : 10,
+        backgroundColor: pressed
+          ? COLORS.surfaceHover
+          : entry.francais
+            ? '#162033'
+            : index % 2 === 1
+              ? COLORS.zebra
+              : 'transparent',
+        borderBottomWidth: isLast ? 0 : 1,
+        borderBottomColor: COLORS.borderSubtle,
+        borderLeftWidth: entry.francais ? 3 : 0,
+        borderLeftColor: entry.francais ? COLORS.french : 'transparent',
+      })}
     >
       <Text
-        className={`w-10 text-xs font-bold tabular-nums ${rankColor}`}
+        style={[
+          TABULAR_NUMS,
+          {
+            width: 34,
+            fontSize: 12,
+            fontWeight: '800',
+            color: rankColor,
+          },
+        ]}
         numberOfLines={1}
       >
         #{entry.rang}
       </Text>
 
-      <View className="flex-1 min-w-0 pr-2">
-        <View className="flex-row items-center gap-1.5">
-          {flag ? <Text className="text-sm">{flag}</Text> : null}
+      <View style={{ flex: 1, minWidth: 0, paddingRight: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {flag ? <Text style={{ fontSize: 13 }}>{flag}</Text> : null}
           <TitleBadge title={entry.titre} compact />
           <Text
-            className={`flex-1 text-sm font-semibold ${
-              entry.francais ? 'text-blue-100' : 'text-slate-100'
-            }`}
+            style={{
+              flex: 1,
+              fontSize: 13.5,
+              fontWeight: entry.francais ? '700' : '600',
+              color: entry.francais ? '#BFDBFE' : COLORS.text,
+            }}
             numberOfLines={1}
           >
             {displayName}
           </Text>
         </View>
 
-        <View className="mt-0.5 flex-row items-center gap-2">
+        <View
+          style={{
+            marginTop: 2,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
           {entry.fed ? (
-            <Text className="text-[11px] font-medium text-slate-400">
+            <Text
+              style={{
+                fontSize: 11,
+                fontWeight: '600',
+                color: COLORS.textMuted,
+              }}
+            >
               {entry.fed}
             </Text>
           ) : null}
           {entry.naissance > 0 ? (
-            <Text className="text-[11px] text-slate-500">
+            <Text
+              style={[TABULAR_NUMS, { fontSize: 11, color: COLORS.placeholder }]}
+            >
               Né {entry.naissance}
             </Text>
           ) : null}
         </View>
       </View>
 
-      <View className="flex-row items-center gap-2">
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <View
           style={{
-            backgroundColor: 'rgba(139, 92, 246, 0.16)',
-            borderColor: 'rgba(139, 92, 246, 0.35)',
+            borderRadius: RADIUS.sm,
+            borderWidth: 1,
+            borderColor: 'rgba(251, 191, 36, 0.35)',
+            backgroundColor: 'rgba(251, 191, 36, 0.12)',
+            paddingHorizontal: 8,
+            paddingVertical: 3.5,
+            minWidth: 50,
+            alignItems: 'center',
           }}
-          className="rounded-lg border px-2.5 py-1"
         >
-          <Text className="text-xs font-bold tabular-nums text-violet-300">
+          <Text
+            style={[
+              TABULAR_NUMS,
+              { fontSize: 12.5, fontWeight: '800', color: COLORS.elo },
+            ]}
+          >
             {entry.elo}
           </Text>
         </View>
-        <ChevronRight size={15} color="#64748B" />
+        <ChevronRight size={14} color={COLORS.placeholder} />
       </View>
     </Pressable>
   );
@@ -427,30 +533,43 @@ function FrenchGamePlayerLine({
   const displayName = formatDisplayName(player.nom);
 
   return (
-    <View className="flex-row items-center gap-1.5">
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       <View
-        className={`h-2.5 w-2.5 rounded-sm border ${
-          side === 'white'
-            ? 'border-slate-400 bg-slate-100'
-            : 'border-slate-500 bg-slate-800'
-        }`}
+        style={{
+          width: 9,
+          height: 9,
+          borderRadius: 2,
+          borderWidth: 1,
+          backgroundColor: side === 'white' ? COLORS.text : COLORS.bg,
+          borderColor: side === 'white' ? COLORS.textMuted : '#475569',
+        }}
       />
-      {flag ? <Text className="text-xs">{flag}</Text> : null}
+      {flag ? <Text style={{ fontSize: 12 }}>{flag}</Text> : null}
       <TitleBadge title={player.titre} compact />
       <Text
-        className={`flex-1 text-sm ${
-          player.francais
-            ? 'font-bold text-blue-200'
+        style={{
+          flex: 1,
+          fontSize: 14,
+          fontWeight: player.francais || isWinner ? '700' : '500',
+          color: player.francais
+            ? '#BFDBFE'
             : isWinner
-              ? 'font-bold text-slate-50'
-              : 'font-medium text-slate-200'
-        }`}
+              ? COLORS.text
+              : COLORS.textSecondary,
+        }}
         numberOfLines={1}
       >
         {displayName}
       </Text>
       {player.elo != null ? (
-        <Text className="text-xs font-mono text-slate-400">{player.elo}</Text>
+        <Text
+          style={[
+            TABULAR_NUMS,
+            { fontSize: 11.5, color: COLORS.textMuted, fontWeight: '600' },
+          ]}
+        >
+          {player.elo}
+        </Text>
       ) : null}
     </View>
   );
@@ -470,31 +589,58 @@ function FrenchRecentGameCard({
   const { game, tournamentName, tournamentCategory } = item;
   const dateLabel = formatFrenchDate(game.date);
   const resultLabel = formatResultLabel(game.resultat);
-  const shouldMaskResult = spoilerHidden && game.resultat !== '*';
+  const isLive = game.resultat === '*';
+  const shouldMaskResult = spoilerHidden && !isLive;
 
   const whiteWon = !shouldMaskResult && game.resultat === '1-0';
   const blackWon = !shouldMaskResult && game.resultat === '0-1';
   const openingLabel = [game.eco, game.ouverture].filter(Boolean).join(' · ');
 
   return (
-    <Card onPress={onPress} accentColor="#60A5FA" className="border-blue-400/35">
+    <Card onPress={onPress} accentColor={COLORS.french} highlightFrench compact>
       {/* Tournament + Round + Date */}
-      <View className="mb-2.5 flex-row items-start justify-between gap-2">
-        <View className="flex-1 min-w-0">
+      <View
+        style={{
+          marginBottom: 8,
+          flexDirection: 'row',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          gap: 8,
+        }}
+      >
+        <View style={{ flex: 1, minWidth: 0 }}>
           <Text
-            className="text-xs font-bold text-slate-200"
+            style={{ fontSize: 12.5, fontWeight: '700', color: COLORS.text }}
             numberOfLines={1}
           >
             {tournamentName}
           </Text>
-          <View className="mt-0.5 flex-row flex-wrap items-center gap-x-2 gap-y-0.5">
+          <View
+            style={{
+              marginTop: 2,
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              columnGap: 8,
+              rowGap: 2,
+            }}
+          >
             {game.ronde ? (
-              <Text className="text-[11px] text-slate-400">{game.ronde}</Text>
+              <Text style={{ fontSize: 11, color: COLORS.textMuted }}>
+                {game.ronde}
+              </Text>
             ) : null}
             {dateLabel ? (
-              <View className="flex-row items-center gap-1">
-                <Calendar size={10} color="#64748B" />
-                <Text className="text-[11px] text-slate-500">{dateLabel}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Calendar size={10} color={COLORS.placeholder} />
+                <Text
+                  style={[
+                    TABULAR_NUMS,
+                    { fontSize: 11, color: COLORS.textMuted },
+                  ]}
+                >
+                  {dateLabel}
+                </Text>
               </View>
             ) : null}
           </View>
@@ -503,8 +649,15 @@ function FrenchRecentGameCard({
       </View>
 
       {/* Players & Result */}
-      <View className="flex-row items-center justify-between gap-3">
-        <View className="flex-1 gap-1.5">
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10,
+        }}
+      >
+        <View style={{ flex: 1, gap: 5, minWidth: 0 }}>
           <FrenchGamePlayerLine
             player={game.blancs}
             side="white"
@@ -517,38 +670,47 @@ function FrenchRecentGameCard({
           />
         </View>
 
-        <View className="shrink-0 items-end justify-center">
+        <View
+          style={{
+            flexShrink: 0,
+            alignItems: 'flex-end',
+            justifyContent: 'center',
+          }}
+        >
           {shouldMaskResult ? (
             <SpoilerText
-              text={resultLabel}
+              value={resultLabel}
               hidden={true}
               placeholder="Masqué"
               className="px-2 py-1 text-xs"
             />
           ) : (
-            <View className="rounded-lg border border-slate-700/80 bg-slate-800/90 px-2.5 py-1.5">
-              <Text
-                className={`text-xs font-bold ${
-                  game.resultat === '*' ? 'text-red-400' : 'text-slate-100'
-                }`}
-              >
-                {resultLabel}
-              </Text>
-            </View>
+            <ScorePill value={resultLabel} live={isLive} minWidth={50} />
           )}
         </View>
       </View>
 
       {/* Deterministic summary snippet */}
       {!spoilerHidden && game.resume ? (
-        <View className="mt-2.5 flex-row items-start gap-1.5 border-t border-slate-800/80 pt-2">
-          <Sparkles
-            size={12}
-            color={ACCENT}
-            style={{ marginTop: 2 }}
-          />
+        <View
+          style={{
+            marginTop: 9,
+            paddingTop: 8,
+            borderTopWidth: 1,
+            borderTopColor: COLORS.borderSubtle,
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+            gap: 6,
+          }}
+        >
+          <Sparkles size={12} color={COLORS.primary} style={{ marginTop: 3 }} />
           <Text
-            className="flex-1 text-xs leading-relaxed text-slate-300"
+            style={{
+              flex: 1,
+              fontSize: 12.5,
+              lineHeight: 18,
+              color: '#CBD5E1',
+            }}
             numberOfLines={3}
           >
             {game.resume}
@@ -558,25 +720,93 @@ function FrenchRecentGameCard({
 
       {/* Footer: Opening + Precision chips */}
       {(openingLabel || game.precision) && (
-        <View className="mt-2.5 flex-row flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-2">
+        <View
+          style={{
+            marginTop: 9,
+            paddingTop: 7,
+            borderTopWidth: 1,
+            borderTopColor: COLORS.borderSubtle,
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+          }}
+        >
           <Text
-            className="flex-1 text-[11px] text-slate-400"
+            style={{ flex: 1, fontSize: 11, color: COLORS.textMuted }}
             numberOfLines={1}
           >
             {openingLabel || `${game.nb_coups} coups`}
           </Text>
 
           {game.precision && (
-            <View className="flex-row items-center gap-1.5">
-              <View className="flex-row items-center gap-1 rounded-md border border-slate-700 bg-slate-800/90 px-1.5 py-0.5">
-                <View className="h-2 w-2 rounded-sm border border-slate-400 bg-slate-100" />
-                <Text className="text-[10px] font-semibold tabular-nums text-slate-200">
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  borderRadius: 6,
+                  borderWidth: 1,
+                  borderColor: COLORS.border,
+                  backgroundColor: COLORS.surfaceElevated,
+                  paddingHorizontal: 6,
+                  paddingVertical: 2,
+                }}
+              >
+                <View
+                  style={{
+                    width: 7,
+                    height: 7,
+                    borderRadius: 1.5,
+                    borderWidth: 1,
+                    borderColor: COLORS.textMuted,
+                    backgroundColor: COLORS.text,
+                  }}
+                />
+                <Text
+                  style={[
+                    TABULAR_NUMS,
+                    { fontSize: 10.5, fontWeight: '700', color: COLORS.text },
+                  ]}
+                >
                   {formatPrecision(game.precision.blancs)}
                 </Text>
               </View>
-              <View className="flex-row items-center gap-1 rounded-md border border-slate-700 bg-slate-800/90 px-1.5 py-0.5">
-                <View className="h-2 w-2 rounded-sm border border-slate-500 bg-slate-900" />
-                <Text className="text-[10px] font-semibold tabular-nums text-slate-300">
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  borderRadius: 6,
+                  borderWidth: 1,
+                  borderColor: COLORS.border,
+                  backgroundColor: COLORS.surfaceElevated,
+                  paddingHorizontal: 6,
+                  paddingVertical: 2,
+                }}
+              >
+                <View
+                  style={{
+                    width: 7,
+                    height: 7,
+                    borderRadius: 1.5,
+                    borderWidth: 1,
+                    borderColor: '#475569',
+                    backgroundColor: COLORS.bg,
+                  }}
+                />
+                <Text
+                  style={[
+                    TABULAR_NUMS,
+                    {
+                      fontSize: 10.5,
+                      fontWeight: '700',
+                      color: COLORS.textSecondary,
+                    },
+                  ]}
+                >
                   {formatPrecision(game.precision.noirs)}
                 </Text>
               </View>
@@ -870,248 +1100,127 @@ export default function ChessHubScreen() {
     [router],
   );
 
+  const yearChipOptions = useMemo<FilterChipOption<string>[]>(
+    () => [
+      { key: 'all', label: 'Toutes' },
+      ...availableYears.map((y) => ({ key: String(y), label: String(y) })),
+    ],
+    [availableYears],
+  );
+
+  const fideCadenceOptions = useMemo<FilterChipOption<FideTimeControl>[]>(
+    () =>
+      fideGroup === 'juniors'
+        ? [FIDE_TIME_CONTROLS[0]]
+        : FIDE_TIME_CONTROLS,
+    [fideGroup],
+  );
+
   return (
     <SafeAreaView
-      className="flex-1 bg-slate-950"
+      style={{ flex: 1, backgroundColor: COLORS.bg }}
       edges={['top', 'left', 'right']}
     >
-      {/* Top Header */}
-      <View className="flex-row items-center justify-between border-b border-slate-800 px-4 py-3">
-        <View className="mr-2 flex-1 flex-row items-center">
-          <Pressable
-            onPress={() => router.back()}
-            accessibilityRole="button"
-            accessibilityLabel="Retour"
-            style={({ pressed }) => [pressed ? { opacity: 0.8 } : undefined]}
-            className="mr-3 h-10 w-10 items-center justify-center rounded-xl border border-slate-800 bg-slate-900"
-          >
-            <ArrowLeft size={20} color="#F8FAFC" />
-          </Pressable>
+      {/* Compact Header */}
+      <ScreenHeader
+        title="Échecs"
+        subtitle={headerSubtitle}
+        onBack={() => router.back()}
+        accentColor={COLORS.chess}
+        bordered={false}
+        rightSlot={
+          spoilerHidden ? (
+            <Badge label="Anti-spoiler" variant="spoiler" />
+          ) : undefined
+        }
+      />
 
-          <View
-            style={{ backgroundColor: `${ACCENT}20` }}
-            className="mr-3 h-10 w-10 items-center justify-center rounded-xl"
-          >
-            <PortalIcon icon="chess" color={ACCENT} size={22} />
-          </View>
-
-          <View className="flex-1 min-w-0">
-            <Text
-              className="text-lg font-bold text-slate-50"
-              numberOfLines={1}
-            >
-              Échecs
-            </Text>
-            <Text
-              className="mt-0.5 text-xs text-slate-400"
-              numberOfLines={1}
-            >
-              {headerSubtitle}
-            </Text>
-          </View>
-        </View>
-
-        {spoilerHidden && (
-          <View
-            style={{
-              backgroundColor: 'rgba(139, 92, 246, 0.16)',
-              borderColor: 'rgba(139, 92, 246, 0.4)',
-            }}
-            className="flex-row items-center rounded-full border px-2.5 py-1"
-          >
-            <EyeOff size={12} color={ACCENT} style={{ marginRight: 5 }} />
-            <Text className="text-[11px] font-semibold text-violet-300">
-              Anti-spoiler
-            </Text>
-          </View>
-        )}
-      </View>
-
-      {/* 3 Main Tabs */}
-      <View className="border-b border-slate-800/80 bg-slate-950 px-4 py-2.5">
-        <View className="flex-row gap-2">
-          {MAIN_TABS.map((tab) => {
-            const isActive = activeTab === tab.key;
-            return (
-              <Pressable
-                key={tab.key}
-                onPress={() => setActiveTab(tab.key)}
-                style={({ pressed }) => [
-                  pressed ? { opacity: 0.85 } : undefined,
-                  isActive
-                    ? {
-                        backgroundColor: 'rgba(139, 92, 246, 0.2)',
-                        borderColor: 'rgba(139, 92, 246, 0.5)',
-                      }
-                    : undefined,
-                ]}
-                className={`flex-1 items-center justify-center rounded-xl border px-2 py-2 ${
-                  isActive ? '' : 'border-slate-800 bg-slate-900'
-                }`}
-              >
-                <Text
-                  className={`text-xs font-semibold ${
-                    isActive ? 'text-violet-300' : 'text-slate-400'
-                  }`}
-                  numberOfLines={1}
-                >
-                  {tab.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
+      {/* Underline TabsBar */}
+      <TabsBar
+        tabs={MAIN_TABS}
+        activeKey={activeTab}
+        onChange={setActiveTab}
+        accentColor={ACCENT}
+      />
 
       {/* Main Scrollable Content */}
       <ScrollView
-        contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+        contentContainerStyle={{ paddingVertical: 14, paddingBottom: 40 }}
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
             refreshing={isRefreshing}
             onRefresh={handleRefresh}
             tintColor={ACCENT}
+            colors={[ACCENT]}
           />
         }
       >
         {/* TAB 1: CIRCUIT OTB */}
         {activeTab === 'circuit' && (
-          <View className="gap-4">
+          <View style={{ gap: 12 }}>
             {/* Live Lichess Broadcasts Banner */}
-            <LiveBroadcastBanner
-              broadcasts={liveBroadcasts}
-              onPressBroadcast={(item) =>
-                navigateTo(
-                  buildTournamentDeepLink(item.tour.id, {
-                    roundId: item.round?.id,
-                    live: true,
-                  }),
-                )
-              }
-            />
+            {liveBroadcasts.length > 0 && (
+              <View style={{ paddingHorizontal: 14 }}>
+                <LiveBroadcastBanner
+                  broadcasts={liveBroadcasts}
+                  onPressBroadcast={(item) =>
+                    navigateTo(
+                      buildTournamentDeepLink(item.tour.id, {
+                        roundId: item.round?.id,
+                        live: true,
+                      }),
+                    )
+                  }
+                />
+              </View>
+            )}
 
             {/* Search Input */}
-            <SearchInputBar
-              value={circuitSearch}
-              onChangeText={setCircuitSearch}
-              placeholder="Rechercher un tournoi ou un lieu..."
+            <View style={{ paddingHorizontal: 14 }}>
+              <SearchInputBar
+                value={circuitSearch}
+                onChangeText={setCircuitSearch}
+                placeholder="Rechercher un tournoi ou un lieu..."
+              />
+            </View>
+
+            {/* Category Filter Chips */}
+            <FilterChips
+              options={CATEGORY_FILTERS}
+              activeKey={selectedCategory}
+              onChange={setSelectedCategory}
+              accentColor={ACCENT}
             />
 
-            {/* Category Filter Pills */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 8 }}
-            >
-              {CATEGORY_FILTERS.map((cat) => {
-                const isActive = selectedCategory === cat.key;
-                return (
-                  <Pressable
-                    key={cat.key}
-                    onPress={() => setSelectedCategory(cat.key)}
-                    style={({ pressed }) => [
-                      pressed ? { opacity: 0.85 } : undefined,
-                      isActive
-                        ? {
-                            backgroundColor: 'rgba(139, 92, 246, 0.2)',
-                            borderColor: 'rgba(139, 92, 246, 0.55)',
-                          }
-                        : undefined,
-                    ]}
-                    className={`rounded-full border px-3.5 py-1.5 ${
-                      isActive ? '' : 'border-slate-800 bg-slate-900'
-                    }`}
-                  >
-                    <Text
-                      className={`text-xs font-semibold ${
-                        isActive ? 'text-violet-300' : 'text-slate-300'
-                      }`}
-                    >
-                      {cat.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-
-            {/* Year Filter Pills */}
+            {/* Year Filter Chips */}
             {availableYears.length > 0 && (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: 8 }}
-              >
-                <Pressable
-                  onPress={() => setSelectedYear('all')}
-                  style={({ pressed }) => [
-                    pressed ? { opacity: 0.85 } : undefined,
-                    selectedYear === 'all'
-                      ? {
-                          backgroundColor: 'rgba(139, 92, 246, 0.18)',
-                          borderColor: 'rgba(139, 92, 246, 0.5)',
-                        }
-                      : undefined,
-                  ]}
-                  className={`rounded-full border px-3 py-1 ${
-                    selectedYear === 'all'
-                      ? ''
-                      : 'border-slate-800 bg-slate-900/80'
-                  }`}
-                >
-                  <Text
-                    className={`text-xs font-semibold ${
-                      selectedYear === 'all'
-                        ? 'text-violet-300'
-                        : 'text-slate-400'
-                    }`}
-                  >
-                    Toutes
-                  </Text>
-                </Pressable>
-
-                {availableYears.map((year) => {
-                  const isActive = selectedYear === year;
-                  return (
-                    <Pressable
-                      key={year}
-                      onPress={() => setSelectedYear(year)}
-                      style={({ pressed }) => [
-                        pressed ? { opacity: 0.85 } : undefined,
-                        isActive
-                          ? {
-                              backgroundColor: 'rgba(139, 92, 246, 0.18)',
-                              borderColor: 'rgba(139, 92, 246, 0.5)',
-                            }
-                          : undefined,
-                      ]}
-                      className={`rounded-full border px-3 py-1 ${
-                        isActive ? '' : 'border-slate-800 bg-slate-900/80'
-                      }`}
-                    >
-                      <Text
-                        className={`text-xs font-semibold tabular-nums ${
-                          isActive ? 'text-violet-300' : 'text-slate-400'
-                        }`}
-                      >
-                        {year}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
+              <FilterChips
+                options={yearChipOptions}
+                activeKey={selectedYear === 'all' ? 'all' : String(selectedYear)}
+                onChange={(key) =>
+                  setSelectedYear(key === 'all' ? 'all' : Number(key))
+                }
+                accentColor={ACCENT}
+              />
             )}
 
             {/* Loading / Error / Content */}
-            {mergedQuery.isLoading ? (
-              <View className="items-center py-12">
-                <ActivityIndicator size="large" color={ACCENT} />
-                <Text className="mt-3 text-xs text-slate-400">
-                  Chargement des tournois OTB...
-                </Text>
-              </View>
-            ) : totalFilteredTournaments === 0 ? (
-              <View className="items-center">
+            <View style={{ paddingHorizontal: 14, marginTop: 2 }}>
+              {mergedQuery.isLoading ? (
+                <View style={{ alignItems: 'center', paddingVertical: 48 }}>
+                  <ActivityIndicator size="large" color={ACCENT} />
+                  <Text
+                    style={{
+                      marginTop: 12,
+                      fontSize: 12.5,
+                      color: COLORS.textMuted,
+                    }}
+                  >
+                    Chargement des tournois OTB...
+                  </Text>
+                </View>
+              ) : totalFilteredTournaments === 0 ? (
                 <EmptyState
                   title="Aucun tournoi trouvé"
                   description={
@@ -1119,266 +1228,307 @@ export default function ChessHubScreen() {
                       ? 'Essayez de modifier vos filtres ou votre recherche.'
                       : 'Les données du circuit OTB sont indisponibles pour le moment.'
                   }
+                  actionLabel={
+                    hasActiveCircuitFilters
+                      ? 'Réinitialiser les filtres'
+                      : undefined
+                  }
+                  onAction={
+                    hasActiveCircuitFilters ? resetCircuitFilters : undefined
+                  }
                 />
-                {hasActiveCircuitFilters && (
-                  <Pressable
-                    onPress={resetCircuitFilters}
-                    style={({ pressed }) => [
-                      pressed ? { opacity: 0.8 } : undefined,
-                    ]}
-                    className="mt-2 rounded-xl border border-violet-500/40 bg-violet-500/15 px-4 py-2"
-                  >
-                    <Text className="text-xs font-semibold text-violet-300">
-                      Réinitialiser les filtres
-                    </Text>
-                  </Pressable>
-                )}
-              </View>
-            ) : (
-              <View className="gap-6">
-                {/* En cours */}
-                {ongoingTournaments.length > 0 && (
-                  <View>
-                    <SectionHeader
-                      title="En cours"
-                      count={ongoingTournaments.length}
-                      accentDotColor="#EF4444"
-                    />
-                    <View className="gap-3">
-                      {ongoingTournaments.map((t) => (
-                        <TournamentCard
-                          key={t.id}
-                          tournament={t}
-                          spoilerHidden={spoilerHidden}
-                          onPress={() =>
-                            navigateTo(buildTournamentDeepLink(t.id))
-                          }
-                        />
-                      ))}
+              ) : (
+                <View style={{ gap: 20 }}>
+                  {/* En cours */}
+                  {ongoingTournaments.length > 0 && (
+                    <View>
+                      <SectionHeader
+                        title="En cours"
+                        accentColor={COLORS.win}
+                        rightSlot={<CountPill count={ongoingTournaments.length} />}
+                      />
+                      <View style={{ gap: 10 }}>
+                        {ongoingTournaments.map((t) => (
+                          <TournamentCard
+                            key={t.id}
+                            tournament={t}
+                            spoilerHidden={spoilerHidden}
+                            onPress={() =>
+                              navigateTo(buildTournamentDeepLink(t.id))
+                            }
+                          />
+                        ))}
+                      </View>
                     </View>
-                  </View>
-                )}
+                  )}
 
-                {/* À venir */}
-                {upcomingTournaments.length > 0 && (
-                  <View>
-                    <SectionHeader
-                      title="À venir"
-                      count={upcomingTournaments.length}
-                      accentDotColor="#60A5FA"
-                    />
-                    <View className="gap-3">
-                      {upcomingTournaments.map((t) => (
-                        <TournamentCard
-                          key={t.id}
-                          tournament={t}
-                          spoilerHidden={spoilerHidden}
-                          onPress={() =>
-                            navigateTo(buildTournamentDeepLink(t.id))
-                          }
-                        />
-                      ))}
+                  {/* À venir */}
+                  {upcomingTournaments.length > 0 && (
+                    <View>
+                      <SectionHeader
+                        title="À venir"
+                        accentColor={COLORS.primary}
+                        rightSlot={<CountPill count={upcomingTournaments.length} />}
+                      />
+                      <View style={{ gap: 10 }}>
+                        {upcomingTournaments.map((t) => (
+                          <TournamentCard
+                            key={t.id}
+                            tournament={t}
+                            spoilerHidden={spoilerHidden}
+                            onPress={() =>
+                              navigateTo(buildTournamentDeepLink(t.id))
+                            }
+                          />
+                        ))}
+                      </View>
                     </View>
-                  </View>
-                )}
+                  )}
 
-                {/* Terminés & archives */}
-                {archiveTournaments.length > 0 && (
-                  <View>
-                    <SectionHeader
-                      title="Terminés & archives"
-                      count={archiveTournaments.length}
-                      accentDotColor="#94A3B8"
-                    />
-                    <View className="gap-3">
-                      {visibleArchives.map((t) => (
-                        <TournamentCard
-                          key={t.id}
-                          tournament={t}
-                          spoilerHidden={spoilerHidden}
+                  {/* Terminés & archives */}
+                  {archiveTournaments.length > 0 && (
+                    <View>
+                      <SectionHeader
+                        title="Terminés & archives"
+                        accentColor={COLORS.textMuted}
+                        rightSlot={<CountPill count={archiveTournaments.length} />}
+                      />
+                      <View style={{ gap: 10 }}>
+                        {visibleArchives.map((t) => (
+                          <TournamentCard
+                            key={t.id}
+                            tournament={t}
+                            spoilerHidden={spoilerHidden}
+                            onPress={() =>
+                              navigateTo(buildTournamentDeepLink(t.id))
+                            }
+                          />
+                        ))}
+                      </View>
+
+                      {remainingArchivesCount > 0 && (
+                        <Pressable
                           onPress={() =>
-                            navigateTo(buildTournamentDeepLink(t.id))
+                            setArchivesLimit((prev) => prev + ARCHIVES_PAGE_SIZE)
                           }
-                        />
-                      ))}
+                          style={({ pressed }) => ({
+                            marginTop: 14,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            borderRadius: RADIUS.tile,
+                            borderWidth: 1,
+                            borderColor: 'rgba(56, 189, 248, 0.40)',
+                            backgroundColor: pressed
+                              ? COLORS.surfaceHover
+                              : COLORS.primarySoft,
+                            paddingVertical: 11,
+                          })}
+                        >
+                          <Text
+                            style={[
+                              TABULAR_NUMS,
+                              {
+                                fontSize: 12.5,
+                                fontWeight: '700',
+                                color: COLORS.primary,
+                              },
+                            ]}
+                          >
+                            Afficher les {remainingArchivesCount} autres éditions
+                          </Text>
+                        </Pressable>
+                      )}
                     </View>
-
-                    {remainingArchivesCount > 0 && (
-                      <Pressable
-                        onPress={() =>
-                          setArchivesLimit((prev) => prev + ARCHIVES_PAGE_SIZE)
-                        }
-                        style={({ pressed }) => [
-                          pressed ? { opacity: 0.8 } : undefined,
-                          {
-                            backgroundColor: 'rgba(139, 92, 246, 0.14)',
-                            borderColor: 'rgba(139, 92, 246, 0.35)',
-                          },
-                        ]}
-                        className="mt-4 items-center justify-center rounded-xl border py-3"
-                      >
-                        <Text className="text-xs font-bold text-violet-300">
-                          Afficher les {remainingArchivesCount} autres éditions
-                        </Text>
-                      </Pressable>
-                    )}
-                  </View>
-                )}
-              </View>
-            )}
+                  )}
+                </View>
+              )}
+            </View>
           </View>
         )}
 
         {/* TAB 2: CLASSEMENT FIDE */}
         {activeTab === 'fide' && (
-          <View className="gap-4">
+          <View style={{ gap: 12 }}>
             {/* Period & Source Metadata */}
             {fideQuery.data && (
-              <View className="flex-row flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900/90 px-3.5 py-2.5">
-                <View className="flex-row items-center gap-2">
-                  <Trophy size={14} color={ACCENT} />
-                  <Text className="text-xs font-semibold text-slate-200">
-                    {fideQuery.data.periode || 'Classement officiel FIDE'}
-                  </Text>
-                </View>
-                {fideQuery.data.source ? (
-                  <Text className="text-[11px] text-slate-400">
-                    Source : {fideQuery.data.source}
-                  </Text>
-                ) : null}
+              <View style={{ paddingHorizontal: 14 }}>
+                <Card compact>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                    }}
+                  >
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 7,
+                      }}
+                    >
+                      <Trophy size={14} color={COLORS.elo} />
+                      <Text
+                        style={{
+                          fontSize: 12.5,
+                          fontWeight: '700',
+                          color: COLORS.text,
+                        }}
+                      >
+                        {fideQuery.data.periode || 'Classement officiel FIDE'}
+                      </Text>
+                    </View>
+                    {fideQuery.data.source ? (
+                      <Text style={{ fontSize: 11, color: COLORS.textMuted }}>
+                        Source : {fideQuery.data.source}
+                      </Text>
+                    ) : null}
+                  </View>
+                </Card>
               </View>
             )}
 
-            {/* Group Selector Pills */}
-            <View className="flex-row gap-2">
-              {FIDE_GROUPS.map((group) => {
-                const isActive = fideGroup === group.key;
-                return (
-                  <Pressable
-                    key={group.key}
-                    onPress={() => handleSelectFideGroup(group.key)}
-                    style={({ pressed }) => [
-                      pressed ? { opacity: 0.85 } : undefined,
-                      isActive
-                        ? {
-                            backgroundColor: 'rgba(139, 92, 246, 0.2)',
-                            borderColor: 'rgba(139, 92, 246, 0.55)',
-                          }
-                        : undefined,
-                    ]}
-                    className={`flex-1 items-center rounded-xl border py-2 ${
-                      isActive ? '' : 'border-slate-800 bg-slate-900'
-                    }`}
-                  >
-                    <Text
-                      className={`text-xs font-semibold ${
-                        isActive ? 'text-violet-300' : 'text-slate-300'
-                      }`}
-                    >
-                      {group.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            {/* Time Control Selector Pills */}
-            <View className="flex-row gap-2">
-              {FIDE_TIME_CONTROLS.map((tc) => {
-                const isDisabled =
-                  fideGroup === 'juniors' && tc.key !== 'standard';
-                const isActive = effectiveTimeControl === tc.key;
-                return (
-                  <Pressable
-                    key={tc.key}
-                    disabled={isDisabled}
-                    onPress={() => setFideTimeControl(tc.key)}
-                    style={({ pressed }) => [
-                      pressed && !isDisabled ? { opacity: 0.85 } : undefined,
-                      isActive
-                        ? {
-                            backgroundColor: 'rgba(139, 92, 246, 0.16)',
-                            borderColor: 'rgba(139, 92, 246, 0.45)',
-                          }
-                        : undefined,
-                    ]}
-                    className={`flex-1 items-center rounded-full border py-1.5 ${
-                      isDisabled
-                        ? 'border-slate-800/60 bg-slate-900/40 opacity-35'
-                        : isActive
-                          ? ''
-                          : 'border-slate-800 bg-slate-900'
-                    }`}
-                  >
-                    <Text
-                      className={`text-xs font-semibold ${
-                        isActive
-                          ? 'text-violet-300'
-                          : isDisabled
-                            ? 'text-slate-600'
-                            : 'text-slate-400'
-                      }`}
-                    >
-                      {tc.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            {/* Search Filter */}
-            <SearchInputBar
-              value={fideSearch}
-              onChangeText={setFideSearch}
-              placeholder="Rechercher un joueur ou une fédération (FRA, NOR...)"
+            {/* Group Selector Chips */}
+            <FilterChips
+              options={FIDE_GROUPS}
+              activeKey={fideGroup}
+              onChange={handleSelectFideGroup}
+              accentColor={ACCENT}
             />
 
-            {/* FIDE List */}
-            {fideQuery.isLoading ? (
-              <View className="items-center py-12">
-                <ActivityIndicator size="large" color={ACCENT} />
-                <Text className="mt-3 text-xs text-slate-400">
-                  Chargement du classement FIDE...
-                </Text>
-              </View>
-            ) : fideEntries.length === 0 ? (
-              <EmptyState
-                title="Aucun joueur trouvé"
-                description={
-                  fideSearch.trim().length > 0
-                    ? 'Aucun joueur ne correspond à cette recherche.'
-                    : 'Classement FIDE indisponible pour le moment.'
-                }
+            {/* Time Control Selector Chips */}
+            <FilterChips
+              options={fideCadenceOptions}
+              activeKey={effectiveTimeControl}
+              onChange={setFideTimeControl}
+              accentColor={COLORS.elo}
+            />
+
+            {/* Search Filter */}
+            <View style={{ paddingHorizontal: 14 }}>
+              <SearchInputBar
+                value={fideSearch}
+                onChangeText={setFideSearch}
+                placeholder="Rechercher un joueur ou une fédération (FRA, NOR...)"
               />
-            ) : (
-              <View className="gap-2">
-                {fideEntries.map((entry) => (
-                  <FidePlayerRow
-                    key={`${fideGroup}-${effectiveTimeControl}-${entry.id}-${entry.rang}`}
-                    entry={entry}
-                    onPress={() => navigateTo(buildPlayerDeepLink(entry.id))}
-                  />
-                ))}
-              </View>
-            )}
+            </View>
+
+            {/* Compact FIDE Table */}
+            <View style={{ paddingHorizontal: 14 }}>
+              {fideQuery.isLoading ? (
+                <View style={{ alignItems: 'center', paddingVertical: 48 }}>
+                  <ActivityIndicator size="large" color={ACCENT} />
+                  <Text
+                    style={{
+                      marginTop: 12,
+                      fontSize: 12.5,
+                      color: COLORS.textMuted,
+                    }}
+                  >
+                    Chargement du classement FIDE...
+                  </Text>
+                </View>
+              ) : fideEntries.length === 0 ? (
+                <EmptyState
+                  title="Aucun joueur trouvé"
+                  description={
+                    fideSearch.trim().length > 0
+                      ? 'Aucun joueur ne correspond à cette recherche.'
+                      : 'Classement FIDE indisponible pour le moment.'
+                  }
+                />
+              ) : (
+                <Card noPadding style={{ overflow: 'hidden' }}>
+                  {/* Table Header */}
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      paddingHorizontal: 12,
+                      paddingVertical: 8,
+                      backgroundColor: COLORS.surfaceElevated,
+                      borderBottomWidth: 1,
+                      borderBottomColor: COLORS.border,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        width: 34,
+                        fontSize: 10,
+                        fontWeight: '700',
+                        textTransform: 'uppercase',
+                        letterSpacing: 0.6,
+                        color: COLORS.textMuted,
+                      }}
+                    >
+                      Rg
+                    </Text>
+                    <Text
+                      style={{
+                        flex: 1,
+                        fontSize: 10,
+                        fontWeight: '700',
+                        textTransform: 'uppercase',
+                        letterSpacing: 0.6,
+                        color: COLORS.textMuted,
+                      }}
+                    >
+                      Joueur
+                    </Text>
+                    <Text
+                      style={{
+                        width: 70,
+                        fontSize: 10,
+                        fontWeight: '700',
+                        textTransform: 'uppercase',
+                        letterSpacing: 0.6,
+                        color: COLORS.textMuted,
+                        textAlign: 'right',
+                        paddingRight: 20,
+                      }}
+                    >
+                      Elo
+                    </Text>
+                  </View>
+
+                  {fideEntries.map((entry, idx) => (
+                    <FidePlayerRow
+                      key={`${fideGroup}-${effectiveTimeControl}-${entry.id}-${entry.rang}`}
+                      entry={entry}
+                      index={idx}
+                      isLast={idx === fideEntries.length - 1}
+                      onPress={() => navigateTo(buildPlayerDeepLink(entry.id))}
+                    />
+                  ))}
+                </Card>
+              )}
+            </View>
           </View>
         )}
 
         {/* TAB 3: FRANÇAIS */}
         {activeTab === 'france' && (
-          <View className="gap-6">
+          <View style={{ paddingHorizontal: 14, gap: 22 }}>
             {/* Recent French Games */}
             <View>
               <SectionHeader
                 title="Parties récentes des Français"
-                count={frenchRecentGames.length}
-                accentDotColor="#60A5FA"
+                accentColor={COLORS.french}
+                rightSlot={<CountPill count={frenchRecentGames.length} />}
               />
 
               {tournoisIndexQuery.isLoading ? (
-                <View className="items-center py-10">
+                <View style={{ alignItems: 'center', paddingVertical: 40 }}>
                   <ActivityIndicator size="large" color={ACCENT} />
-                  <Text className="mt-3 text-xs text-slate-400">
+                  <Text
+                    style={{
+                      marginTop: 12,
+                      fontSize: 12.5,
+                      color: COLORS.textMuted,
+                    }}
+                  >
                     Chargement des parties françaises...
                   </Text>
                 </View>
@@ -1388,7 +1538,7 @@ export default function ChessHubScreen() {
                   description="Les parties récentes des joueurs français apparaîtront ici."
                 />
               ) : (
-                <View className="gap-3">
+                <View style={{ gap: 10 }}>
                   {frenchRecentGames.map((item) => (
                     <FrenchRecentGameCard
                       key={item.game.partie_id}
@@ -1410,35 +1560,40 @@ export default function ChessHubScreen() {
 
             {/* Compact Top 10 France (FIDE Classique) */}
             <View>
-              <View className="mb-2.5 flex-row items-center justify-between">
-                <View className="flex-row items-center gap-2">
-                  <Text className="text-sm">🇫🇷</Text>
-                  <Text className="text-sm font-bold uppercase tracking-wider text-slate-200">
-                    Top 10 France (FIDE Classique)
-                  </Text>
-                </View>
-
-                <Pressable
-                  onPress={() => {
-                    setFideGroup('france');
-                    setFideTimeControl('standard');
-                    setActiveTab('fide');
-                  }}
-                  hitSlop={8}
-                  style={({ pressed }) => [
-                    pressed ? { opacity: 0.75 } : undefined,
-                  ]}
-                  className="flex-row items-center gap-0.5"
-                >
-                  <Text className="text-xs font-semibold text-violet-400">
-                    Tout voir
-                  </Text>
-                  <ChevronRight size={13} color={ACCENT} />
-                </Pressable>
-              </View>
+              <SectionHeader
+                title="🇫🇷 Top 10 France (FIDE Classique)"
+                accentColor={COLORS.french}
+                rightSlot={
+                  <Pressable
+                    onPress={() => {
+                      setFideGroup('france');
+                      setFideTimeControl('standard');
+                      setActiveTab('fide');
+                    }}
+                    hitSlop={8}
+                    style={({ pressed }) => ({
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 2,
+                      opacity: pressed ? 0.75 : 1,
+                    })}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '700',
+                        color: COLORS.primary,
+                      }}
+                    >
+                      Tout voir
+                    </Text>
+                    <ChevronRight size={13} color={COLORS.primary} />
+                  </Pressable>
+                }
+              />
 
               {fideQuery.isLoading ? (
-                <View className="items-center py-8">
+                <View style={{ alignItems: 'center', paddingVertical: 32 }}>
                   <ActivityIndicator size="small" color={ACCENT} />
                 </View>
               ) : top10France.length === 0 ? (
@@ -1447,16 +1602,18 @@ export default function ChessHubScreen() {
                   description="Le classement FIDE France n'a pas pu être chargé."
                 />
               ) : (
-                <View className="gap-2">
-                  {top10France.map((player) => (
+                <Card noPadding style={{ overflow: 'hidden' }}>
+                  {top10France.map((player, idx) => (
                     <FidePlayerRow
                       key={`top10-fr-${player.id}-${player.rang}`}
                       entry={player}
+                      index={idx}
+                      isLast={idx === top10France.length - 1}
                       compact
                       onPress={() => navigateTo(buildPlayerDeepLink(player.id))}
                     />
                   ))}
-                </View>
+                </Card>
               )}
             </View>
           </View>
