@@ -12,7 +12,7 @@ Ce document suit l'avancement des 6 phases définies dans [`PLAN.md`](./PLAN.md)
 | **Phase 2** | Moteur de Notifications Personnalisées & Pont avec les Pipelines Existants | ✅ Terminée |
 | **Phase 3** | Portail Football (100 % Natif) | ✅ Terminée |
 | **Phase 4** | Portail Cyclisme (100 % Natif) | ✅ Terminée |
-| **Phase 5** | Portail Échecs (100 % Natif) | ⏳ À faire |
+| **Phase 5** | Portail Échecs (100 % Natif) | ✅ Terminée |
 | **Phase 6** | Widgets Natifs & Suivi en Direct (Android Glance/Notifee + iOS WidgetKit/ActivityKit) | ⏳ À faire |
 
 ---
@@ -201,5 +201,47 @@ La Phase 4 a été réalisée en 3 vagues de sous-agents en parallèle sur des p
 
 ---
 
-## Prochaine étape : Phase 5
-- Portail Échecs 100 % natif (`src/portals/chess/` et `app/chess/`) consommant `Echecs` + API publique Lichess Broadcasts en direct : Hub Échecs (circuit OTB & archives filtrables), Fiche Tournoi, Visionneuse de Partie Native (échiquier vectoriel, PGN, barre d'évaluation Stockfish, tournants), Classement FIDE mensuel et Fiches Joueurs.
+## Détail de la Phase 5 — Terminée ✅
+
+### Organisation exécutée
+La Phase 5 a été réalisée en 3 vagues de sous-agents en parallèle sur des périmètres strictement disjoints :
+1. **Étape 0** :
+   - *Echecs JSON Schema Researcher* : inspection lecture seule des fichiers réels dans `Echecs/` (`tournois/index.json` + 34 tournois, `historique/index.json` + 245 archives `historique/t/`, `fide/classement.json`, `joueurs/index.json` + 4 731 fiches joueurs `<fide_id>.json`).
+   - *Echecs Frontend & Lichess Researcher* : inspection lecture seule de `index.html` et des scripts Python (`lichess.py`, `pgn.py`, `analyse.py`, `fide.py`, `joueurs.py`, `agents_flash.py`) pour les endpoints Lichess Broadcasts, la formule de probabilité de gain Stockfish, les seuils de tournants et les conventions d'affichage.
+2. **Étape 1** :
+   - Contrat TypeScript partagé défini par l'Orchestrator (`src/portals/chess/types.ts`).
+   - *Chess PGN & Board Engine Engineer* : moteur d'échiquier légal, parseur PGN multi-parties et calculs Stockfish (`src/portals/chess/pgn.ts`).
+   - *Chess Data & Lichess API Engineer* : client JSON `Echecs` + archives + flux Lichess Broadcasts en direct (`src/portals/chess/api.ts`) et mise à jour du module portail (`src/portals/chess/index.ts`).
+   - *Chess Native UI Components Engineer* : composants natifs dédiés (`src/portals/chess/components/` : `ChessBoardSvg.tsx`, `EvalBar.tsx`, `WinProbChart.tsx`, `TitleBadge.tsx`, `ChessCategoryBadge.tsx`, `TournamentCard.tsx`, `GameRowCard.tsx`, `FollowChessButton.tsx`).
+3. **Étape 2** :
+   - *Chess Hub & FIDE Rankings Engineer* : `app/chess/_layout.tsx` et Hub Échecs complet 3 onglets dans `app/chess/index.tsx`.
+   - *Chess Detail Screens Engineer* : écrans natifs `app/chess/tournament/[id].tsx`, `app/chess/game/[id].tsx` (visionneuse de partie) et `app/chess/player/[id].tsx`.
+   - *Chess Unit Test Engineer* : `src/__tests__/chessPgn.test.ts` et `src/__tests__/chessApi.test.ts` (40 tests couvrant le moteur d'échiquier, PGN, Stockfish, filtres Lichess, fusion live/archives et résilience réseau).
+
+### Travail accompli
+- **Moteur PGN, échiquier & calculs Stockfish (`src/portals/chess/pgn.ts`)** :
+  - Moteur légal 8×8 complet (`parseFen`, `buildBoardSnapshots`) supportant UCI et fallback SAN avec désambiguïsation, clouages, roques (`O-O`/`O-O-O`), prise en passant et promotions.
+  - Parseur PGN multi-parties (`parsePgnGame`, `parsePgnMulti`) gérant en-têtes échappés, exclusion des variantes `(...)`, commentaires `[%eval]` (cp et mat `#N`) et pendules `[%clk]`.
+  - Formule Lichess/Stockfish (`computeWinPercent`), formatage français des évaluations (`formatEval`) et pendules (`formatClock`), classification des erreurs (`gaffe` / `erreur` / `imprecision`) et suivi des pendules par coup (`getLastKnownClocks`).
+- **Couche données `Echecs` + Lichess en direct (`src/portals/chess/api.ts`, `index.ts`)** :
+  - Fusion dédupliquée `tournois/index.json` + `historique/index.json`, fallback automatique `tournois/<id>.json` → `historique/t/<id>.json`.
+  - Flux public Lichess Broadcasts (`fetchLiveBroadcastsTop` avec filtre `estLiveMajeur`, `fetchLichessBroadcastDetail`, `fetchLichessRoundPgn`, `fetchLiveTournamentMerged` fusionnant classements/rondes statiques et parties en direct).
+  - Helpers de catégories (`fide`, `super`, `europe`, `france`), titres FIDE, drapeaux ISO/FIDE/UK, photos Wikimedia Commons (`normalizeWikimediaPhotoUrl`) et deep links `sporthub://chess/...`.
+- **Composants natifs & Échiquier vectoriel (`src/portals/chess/components/`)** :
+  - `ChessBoardSvg` (SVG natif `react-native-svg` avec coordonnées, surbrillance dernier coup, retournement et balayage gauche/droite `PanResponder`), `EvalBar` verticale, `WinProbChart` interactive avec marqueurs de tournants et curseur de demi-coup, `TitleBadge`, `ChessCategoryBadge`, `TournamentCard`, `GameRowCard` et `FollowChessButton` (favori + alerte 1-clic dans `useNotifications`).
+- **Écrans natifs (`app/chess/`)** :
+  - **Hub Échecs** (`index.tsx`) : 3 onglets (**Circuit OTB** avec bandeau Lichess en direct, recherche, filtres catégorie & année et archives paginées ; **Classement FIDE** Monde/France/Femmes/Juniors × Classique/Rapide/Blitz ; **Français** parties récentes & Top 10 France), prise en charge des deep links (`?tab=`, `?category=`, `?year=`).
+  - **Fiche Tournoi** (`tournament/[id].tsx`) : rafraîchissement direct 30 s si en cours, bouton Suivre + partage deep link, onglets **Rondes & Parties** (filtre Français), **Classement** et **Français**.
+  - **Visionneuse de Partie Native** (`game/[id].tsx`) : auto-retournement sur les joueurs français, mode Sans Spoiler avec révélation locale, lecture auto 900 ms, polling direct 30 s, 3 sous-onglets (**Échiquier** avec barre Stockfish, pendules/Zeitnot, ouverture/ECO, tournants cliquables et résumé déterministe ; **Analyse** avec courbe cliquable, précision/ACPL/erreurs et gestion du temps ; **Coups** en 2 colonnes).
+  - **Fiche Joueur** (`player/[id].tsx`) : photo Wikidata circulaire avec repli initiales, bouton Suivre, 3 cartes Elo + rangs FIDE, KPIs carrière, résultats majeurs filtrables, bilan analysé Blancs/Noirs, parties récentes, palmarès Wikidata et extrait Wikipédia FR.
+
+### Vérifications validées en Phase 5
+- `npm run typecheck` (`tsc --noEmit`) : **0 erreur**
+- `npm test` (`jest`) : **8 suites / 115 tests passés**
+- `npx expo-doctor` : **18/18 vérifications réussies**
+
+---
+
+## Prochaine étape : Phase 6
+- Widgets Natifs & Suivi en Direct : Edge Function `supabase/functions/live-feed/index.ts` (< 10 Ko, cache 30 s), widgets Android (`react-native-android-widget` S/M/L + `Notifee` notifications enrichies persistantes) et extension iOS (`targets/widget-ios/` WidgetKit + ActivityKit).
+

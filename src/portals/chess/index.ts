@@ -1,4 +1,4 @@
-import { fetchJson, normalizeText } from '../http';
+import { normalizeText } from '../http';
 import type {
   PortalSummary,
   SearchableEntity,
@@ -8,59 +8,20 @@ import type {
   TodayEventStatus,
   UserFavorites,
 } from '../types';
+import {
+  buildPlayerDeepLink,
+  buildTournamentDeepLink,
+  CHESS_ENDPOINTS,
+  fetchJoueursIndex,
+  fetchTournoisIndex,
+  formatDisplayName,
+} from './api';
 
 const DATA_SOURCES = {
-  tournoisIndex: 'https://camelbaggy.github.io/Echecs/tournois/index.json',
-  joueursIndex: 'https://camelbaggy.github.io/Echecs/joueurs/index.json',
-  fideClassement: 'https://camelbaggy.github.io/Echecs/fide/classement.json',
+  tournoisIndex: CHESS_ENDPOINTS.tournoisIndex,
+  joueursIndex: CHESS_ENDPOINTS.joueursIndex,
+  fideClassement: CHESS_ENDPOINTS.fideClassement,
 } as const;
-
-interface ChessLeader {
-  nom?: string;
-  titre?: string;
-  drapeau?: string;
-  score?: number | null;
-}
-
-interface ChessTournamentItem {
-  id: string;
-  nom: string;
-  categorie?: string;
-  format?: string;
-  tier?: number | string;
-  statut?: string;
-  debut?: string;
-  fin?: string;
-  lieu?: string;
-  ronde_courante?: string;
-  nb_rondes?: number;
-  rondes_finies?: number;
-  leader?: ChessLeader | null;
-}
-
-interface ChessTournoisIndexPayload {
-  maj?: string;
-  tournois?: ChessTournamentItem[];
-}
-
-interface ChessPlayerItem {
-  id: string;
-  nom: string;
-  fed?: string;
-  drapeau?: string;
-  francais?: boolean;
-  titre?: string;
-  elo?: number;
-  rang_monde?: number | null;
-  rang_france?: number | null;
-  nb_majeurs?: number;
-  victoires?: number;
-}
-
-interface ChessJoueursIndexPayload {
-  maj?: string;
-  joueurs?: ChessPlayerItem[];
-}
 
 function mapTournamentStatus(statut?: string): TodayEventStatus {
   const s = (statut ?? '').toLowerCase();
@@ -76,12 +37,23 @@ function mapTournamentStatus(statut?: string): TodayEventStatus {
 function isFavoriteChess(favorites: UserFavorites, id: string, name?: string): boolean {
   const normId = normalizeText(id);
   const normName = name ? normalizeText(name) : '';
-  return favorites.some(
-    (fav) =>
-      fav.sport === 'chess' &&
-      (normalizeText(fav.entityId) === normId ||
-        (normName.length > 0 && normalizeText(fav.entityName) === normName)),
-  );
+  const normFormattedName = name ? normalizeText(formatDisplayName(name)) : '';
+  return favorites.some((fav) => {
+    if (fav.sport !== 'chess') {
+      return false;
+    }
+    const favId = normalizeText(fav.entityId);
+    const favName = normalizeText(fav.entityName);
+    const favFormattedName = normalizeText(formatDisplayName(fav.entityName));
+    return (
+      favId === normId ||
+      (normName.length > 0 &&
+        (favName === normName ||
+          favName === normFormattedName ||
+          favFormattedName === normName ||
+          favFormattedName === normFormattedName))
+    );
+  });
 }
 
 const notificationSchema: SportNotificationSchema = {
@@ -167,7 +139,7 @@ const notificationSchema: SportNotificationSchema = {
 };
 
 async function fetchTodaySummary(favorites: UserFavorites): Promise<PortalSummary> {
-  const data = await fetchJson<ChessTournoisIndexPayload>(DATA_SOURCES.tournoisIndex);
+  const data = await fetchTournoisIndex();
   if (!data) {
     return {
       portalId: 'chess',
@@ -191,12 +163,12 @@ async function fetchTodaySummary(favorites: UserFavorites): Promise<PortalSummar
     const status = mapTournamentStatus(t.statut);
     const roundInfo = t.ronde_courante ? ` • ${t.ronde_courante}` : '';
     const subtitleParts = [t.lieu, t.categorie?.toUpperCase()].filter(Boolean);
-    const leaderText =
-      t.leader?.nom !== undefined
-        ? t.leader.score !== null && t.leader.score !== undefined
-          ? `Leader : ${t.leader.nom} (${t.leader.score})`
-          : `Leader : ${t.leader.nom}`
-        : undefined;
+    const leaderDisplayName = t.leader?.nom ? formatDisplayName(t.leader.nom) : '';
+    const leaderText = leaderDisplayName
+      ? t.leader?.score !== null && t.leader?.score !== undefined
+        ? `Leader : ${leaderDisplayName} (${t.leader.score})`
+        : `Leader : ${leaderDisplayName}`
+      : undefined;
 
     return {
       id: `chess-${t.id}`,
@@ -212,7 +184,7 @@ async function fetchTodaySummary(favorites: UserFavorites): Promise<PortalSummar
             ? `${t.nom} — À venir`
             : `${t.nom} — Tournoi terminé`,
       timeLabel: t.debut,
-      deepLink: `/chess/tournament/${encodeURIComponent(t.id)}`,
+      deepLink: buildTournamentDeepLink(t.id),
       highlight:
         isFavoriteChess(favorites, t.id, t.nom) ||
         (t.leader?.nom ? isFavoriteChess(favorites, t.leader.nom, t.leader.nom) : false),
@@ -247,15 +219,18 @@ async function fetchTodaySummary(favorites: UserFavorites): Promise<PortalSummar
 async function searchEntities(query: string): Promise<SearchableEntity[]> {
   const normQuery = normalizeText(query);
   const [joueursData, tournoisData] = await Promise.all([
-    fetchJson<ChessJoueursIndexPayload>(DATA_SOURCES.joueursIndex),
-    fetchJson<ChessTournoisIndexPayload>(DATA_SOURCES.tournoisIndex),
+    fetchJoueursIndex(),
+    fetchTournoisIndex(),
   ]);
 
   const results: SearchableEntity[] = [];
 
   const joueurs = Array.isArray(joueursData?.joueurs) ? joueursData.joueurs : [];
   for (const player of joueurs) {
-    const haystack = normalizeText(`${player.nom} ${player.fed ?? ''} ${player.titre ?? ''}`);
+    const displayName = formatDisplayName(player.nom) || player.nom;
+    const haystack = normalizeText(
+      `${player.nom} ${displayName} ${player.fed ?? ''} ${player.titre ?? ''}`,
+    );
     if (!normQuery || haystack.includes(normQuery)) {
       const rankLabel = player.rang_france
         ? `#${player.rang_france} FR`
@@ -273,11 +248,11 @@ async function searchEntities(query: string): Promise<SearchableEntity[]> {
         id: player.id,
         sport: 'chess',
         entityType: 'player',
-        name: player.nom,
+        name: displayName,
         subtitle: subtitleParts.join(' • '),
         flag: player.drapeau,
         badge: player.elo ? String(player.elo) : player.titre,
-        deepLink: `/chess/player/${encodeURIComponent(player.id)}`,
+        deepLink: buildPlayerDeepLink(player.id),
         metadata: {
           fed: player.fed,
           francais: player.francais,
@@ -306,7 +281,7 @@ async function searchEntities(query: string): Promise<SearchableEntity[]> {
         name: tournament.nom,
         subtitle: [tournament.lieu, tournament.debut].filter(Boolean).join(' • '),
         badge: tournament.categorie?.toUpperCase(),
-        deepLink: `/chess/tournament/${encodeURIComponent(tournament.id)}`,
+        deepLink: buildTournamentDeepLink(tournament.id),
         metadata: {
           statut: tournament.statut,
           categorie: tournament.categorie,
