@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "Sport Hub",
+    "slug": "sport-hub-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "sporthub",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#0B1120",
+      "resizeMode": "contain"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.camelbaggy.sporthub"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0B1120"
+      },
+      "package": "com.camelbaggy.sporthub"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
