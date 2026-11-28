@@ -226,7 +226,7 @@ export function SportHubSmallWidget({ payload }: SportHubWidgetProps) {
         }}
       >
         <TextWidget
-          text="Sport Hub"
+          text="Iriscore"
           style={{
             color: PALETTE.textPrimary,
             fontSize: 13,
@@ -344,7 +344,7 @@ export function SportHubSmallWidget({ payload }: SportHubWidgetProps) {
       </FlexWidget>
 
       <TextWidget
-        text={footerText || 'Ouvrir Sport Hub'}
+        text={footerText || 'Ouvrir Iriscore'}
         maxLines={1}
         truncate="END"
         style={{
@@ -387,7 +387,7 @@ export function SportHubMediumWidget({ payload }: SportHubWidgetProps) {
         }}
       >
         <TextWidget
-          text="Sport Hub"
+          text="Iriscore"
           style={{
             color: PALETTE.textPrimary,
             fontSize: 13,
@@ -501,7 +501,7 @@ export function SportHubLargeWidget({ payload }: SportHubWidgetProps) {
           }}
         >
           <TextWidget
-            text="Sport Hub • En direct"
+            text="Iriscore • En direct"
             style={{
               color: PALETTE.textPrimary,
               fontSize: 14,

@@ -2,7 +2,7 @@
 module.exports = (config) => ({
   type: 'widget',
   name: 'SportHubWidget',
-  displayName: 'Sport Hub',
+  displayName: 'Iriscore',
   deploymentTarget: '16.2',
   frameworks: ['SwiftUI', 'WidgetKit', 'ActivityKit'],
   entitlements: {

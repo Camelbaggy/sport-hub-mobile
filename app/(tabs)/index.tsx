@@ -114,7 +114,7 @@ export default function HomeScreen() {
         <View className="flex-row items-center justify-between mb-5">
           <View className="flex-1 mr-3">
             <Text className="text-2xl font-bold text-slate-50 tracking-tight">
-              Sport Hub
+              Iriscore
             </Text>
             <Text className="text-sm text-slate-400 mt-0.5" numberOfLines={1}>
               {greetingLabel}

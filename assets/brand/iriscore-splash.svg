@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="125 255 775 515" width="775" height="515">
+  <defs>
+    <linearGradient id="iris" x1="307" y1="512" x2="717" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4F46E5"/><stop offset="0.5" stop-color="#A43FD0"/><stop offset="1" stop-color="#EC4899"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="512" cy="512" r="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0.55" stop-color="#EF4444" stop-opacity="0.9"/><stop offset="1" stop-color="#EF4444" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <path d="M125 512 Q512 0 899 512 Q512 1024 125 512 Z" fill="#FFFFFF"/>
+  <path d="M193 512 Q512 120 831 512 Q512 904 193 512 Z" fill="#1E1B4B"/>
+  <circle cx="512" cy="512" r="255" fill="#FFFFFF"/>
+  <circle cx="512" cy="512" r="205" fill="url(#iris)"/>
+  <circle cx="512" cy="512" r="74" fill="#0A0A12"/>
+  <circle cx="512" cy="512" r="46" fill="url(#glow)"/>
+  <circle cx="512" cy="512" r="29" fill="#EF4444"/>
+</svg>

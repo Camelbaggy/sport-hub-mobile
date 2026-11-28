@@ -211,7 +211,7 @@ export default function SettingsScreen() {
   const handleConfirmSignOut = () => {
     Alert.alert(
       'Se déconnecter',
-      'Voulez-vous vraiment vous déconnecter de votre compte Sport Hub ?',
+      'Voulez-vous vraiment vous déconnecter de votre compte Iriscore ?',
       [
         { text: 'Annuler', style: 'cancel' },
         {
@@ -242,7 +242,7 @@ export default function SettingsScreen() {
               <View className="flex-1">
                 <Text className="text-base font-semibold text-slate-50" numberOfLines={1}>
                   {user
-                    ? profile?.display_name?.trim() || 'Compte Sport Hub'
+                    ? profile?.display_name?.trim() || 'Compte Iriscore'
                     : 'Mode Aperçu local'}
                 </Text>
                 <Text className="text-xs text-slate-400 mt-0.5" numberOfLines={1}>

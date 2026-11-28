@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -10,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AlertCircle, CheckCircle2, Info, KeyRound, Mail, Sparkles, User } from 'lucide-react-native';
+import { AlertCircle, CheckCircle2, Info, KeyRound, Mail, User } from 'lucide-react-native';
 
 import { useAuth } from '@/store';
 import { Card } from '@/ui';
@@ -64,11 +65,13 @@ export default function LoginScreen() {
         >
           {/* Branded Header */}
           <View className="items-center mb-8">
-            <View className="w-16 h-16 rounded-2xl bg-blue-600/20 border border-blue-500/40 items-center justify-center mb-4">
-              <Sparkles size={30} color="#3B82F6" />
-            </View>
+            <Image
+              source={require('../../assets/images/logo.png')}
+              style={{ width: 72, height: 72, marginBottom: 16 }}
+              accessibilityLabel="Logo Iriscore"
+            />
             <Text className="text-3xl font-bold text-slate-50 tracking-tight">
-              Sport Hub
+              Iriscore
             </Text>
             <Text className="text-sm font-medium text-slate-400 mt-1.5 text-center">
               Football · Cyclisme · Échecs — 100 % Natif

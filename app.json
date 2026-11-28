@@ -1,16 +1,12 @@
 {
   "expo": {
-    "name": "Sport Hub",
+    "name": "Iriscore",
     "slug": "sport-hub-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
     "scheme": "sporthub",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
-    "splash": {
-      "backgroundColor": "#0B1120",
-      "resizeMode": "contain"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.camelbaggy.sporthub",
@@ -21,29 +17,38 @@
         "com.apple.security.application-groups": [
           "group.com.camelbaggy.sporthub"
         ]
-      }
+      },
+      "icon": "./assets/images/icon.png"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0B1120"
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "backgroundColor": "#1E1B4B"
       },
       "package": "com.camelbaggy.sporthub"
     },
     "web": {
       "bundler": "metro",
-      "output": "static"
+      "output": "static",
+      "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#6366F1"
+        }
+      ],
       [
         "react-native-android-widget",
         {
           "widgets": [
             {
               "name": "SportHubSmall",
-              "label": "Sport Hub (S)",
+              "label": "Iriscore (S)",
               "minWidth": "140dp",
               "minHeight": "110dp",
               "targetCellWidth": 2,
@@ -54,7 +59,7 @@
             },
             {
               "name": "SportHubMedium",
-              "label": "Sport Hub (M)",
+              "label": "Iriscore (M)",
               "minWidth": "250dp",
               "minHeight": "110dp",
               "targetCellWidth": 4,
@@ -65,7 +70,7 @@
             },
             {
               "name": "SportHubLarge",
-              "label": "Sport Hub (L)",
+              "label": "Iriscore (L)",
               "minWidth": "250dp",
               "minHeight": "250dp",
               "targetCellWidth": 4,
@@ -76,10 +81,20 @@
             }
           ]
         }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#1E1B4B"
+        }
       ]
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "icon": "./assets/images/icon.png"
   }
 }

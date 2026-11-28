@@ -1,4 +1,4 @@
-# Sport Hub — iOS WidgetKit & ActivityKit Extension
+# Iriscore (ex-Sport Hub) — iOS WidgetKit & ActivityKit Extension
 
 This directory contains the native SwiftUI **WidgetKit** (`SportHubWidget`) and **ActivityKit / Dynamic Island** (`SportHubLiveActivity`) extension, structured for [`@bacons/apple-targets`](https://github.com/EvanBacon/expo-apple-targets).
 

@@ -362,7 +362,7 @@ public struct SportHubWidget: Widget {
         StaticConfiguration(kind: kind, provider: SportHubTimelineProvider()) { entry in
             SportHubWidgetEntryView(entry: entry)
         }
-        .configurationDisplayName("Sport Hub")
+        .configurationDisplayName("Iriscore")
         .description("Scores et directs multi-sports (Football, Cyclisme, Échecs).")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
