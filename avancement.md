@@ -117,16 +117,16 @@ La Phase 2 a été réalisée en 3 vagues de sous-agents Hydrogen en parallèle 
   - Éditeur visuel 3 onglets (**Mes règles**, **Modèles** en 1 clic, **Historique** des alertes avec respect du mode Sans Spoiler) et modale constructeur dynamique par critères.
   - Enregistrement du token Expo Push + canal Android `sport-alerts`.
 - **Ponts webhooks pipelines existants** :
+  - `Camelbaggy/coupes-europe` (`notify.py`, `direct_clubs.py`, `notification_jour.py`) : émission optionnelle `kickoff`, `goal`, `goal_cancelled`, `fulltime` si `APP_WEBHOOK_URL` et `APP_WEBHOOK_SECRET` sont définis (zéro impact sur `ntfy`).
   - `Camelbaggy/courses-cyclistes/notify.py` : émission optionnelle `stage_result`, `french_top10`, `french_win` si `APP_WEBHOOK_URL` et `APP_WEBHOOK_SECRET` sont définis (zéro impact sur `ntfy`).
   - `Camelbaggy/Echecs/run_pipeline.py` : émission optionnelle sur diff `round_start`, `game_result`, `eval_swing` (`>= 300 cp`).
-  - `docs/webhooks-coupes-europe.md` : module prêt à intégrer dans `Camelbaggy/coupes-europe` (`direct_clubs.py` et `notification_jour.py`).
 
 ### Vérifications validées en Phase 2
 - `npm run typecheck` (`tsc --noEmit`) : **0 erreur**
 - `npm test` (`jest`) : **3 suites / 22 tests passés**
 - `npx expo-doctor` : **18/18 vérifications réussies**
 - `deno test --config supabase/functions/deno.json supabase/functions/` : **9/9 tests passés**
-- `python3 -m py_compile` (`courses-cyclistes/notify.py`, `Echecs/run_pipeline.py`) + tests inline : **OK**
+- `python3 -m py_compile` (`coupes-europe`, `courses-cyclistes`, `Echecs`) + `direct_clubs.py --test` + `notification_jour.py --test` : **OK**
 
 ---
 
