@@ -1,4 +1,4 @@
-import { fetchJson, normalizeText } from '../http';
+import { normalizeText } from '../http';
 import type {
   PortalSummary,
   SearchableEntity,
@@ -7,85 +7,29 @@ import type {
   TodayEventItem,
   UserFavorites,
 } from '../types';
+import {
+  CYCLING_BASES,
+  buildRaceDeepLink,
+  buildRiderDeepLink,
+  fetchRidersSeason,
+  fetchSeasonIndex,
+  formatRank,
+} from './api';
+import type { CyclingRaceSummary } from './types';
 
 const DATA_SOURCES = {
-  index: 'https://camelbaggy.github.io/courses-cyclistes/data/index.json',
-  riders2026: 'https://camelbaggy.github.io/courses-cyclistes/data/riders-2026.json',
-  ranking: 'https://camelbaggy.github.io/courses-cyclistes/data/ranking.json',
+  index: `${CYCLING_BASES.live}/index.json`,
+  riders2026: `${CYCLING_BASES.live}/riders-2026.json`,
+  ranking: `${CYCLING_BASES.live}/ranking.json`,
+  seasons: `${CYCLING_BASES.live}/seasons.json`,
+  archives: `${CYCLING_BASES.archives}/index.json`,
 } as const;
-
-interface CyclingRiderRef {
-  id?: string;
-  name?: string;
-  nationality?: string;
-  flag?: string;
-  is_french?: boolean;
-  team?: string | null;
-}
-
-interface CyclingBestFrench {
-  rider?: CyclingRiderRef;
-  rank?: number;
-  classification?: string;
-}
-
-interface CyclingRaceItem {
-  id: string;
-  name: string;
-  country?: string;
-  flag?: string;
-  uci_class?: string;
-  category?: string;
-  race_type?: string;
-  start_date?: string;
-  end_date?: string;
-  status?: string;
-  winner?: CyclingRiderRef | null;
-  leader?: CyclingRiderRef | null;
-  best_french?: CyclingBestFrench | null;
-}
-
-interface CyclingLatestItem {
-  race_id: string;
-  race_name: string;
-  stage_number?: number | null;
-  date?: string;
-  label?: string;
-  winner?: CyclingRiderRef | null;
-  best_french?: CyclingBestFrench | null;
-}
-
-interface CyclingUpcomingItem {
-  id?: string;
-  name: string;
-  country?: string;
-  flag?: string;
-  uci_class?: string;
-  category?: string;
-  start_date?: string;
-  end_date?: string;
-}
-
-interface CyclingIndexPayload {
-  generated_at?: string;
-  season?: number;
-  races?: CyclingRaceItem[];
-  upcoming?: CyclingUpcomingItem[];
-  latest?: CyclingLatestItem[];
-  french_wins?: Array<Record<string, unknown>>;
-}
-
-interface CyclingRidersPayload {
-  season?: number;
-  generated_at?: string;
-  riders?: Record<string, Record<string, unknown>>;
-}
 
 function getTodayIsoDate(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-function isRaceOngoing(race: CyclingRaceItem, todayIso: string): boolean {
+function isRaceOngoing(race: CyclingRaceSummary, todayIso: string): boolean {
   const s = (race.status ?? '').toLowerCase();
   if (s === 'ongoing' || s === 'live' || s === 'in_progress') {
     return true;
@@ -184,7 +128,7 @@ const notificationSchema: SportNotificationSchema = {
 };
 
 async function fetchTodaySummary(favorites: UserFavorites): Promise<PortalSummary> {
-  const indexData = await fetchJson<CyclingIndexPayload>(DATA_SOURCES.index);
+  const indexData = await fetchSeasonIndex();
   if (!indexData) {
     return {
       portalId: 'cycling',
@@ -220,7 +164,7 @@ async function fetchTodaySummary(favorites: UserFavorites): Promise<PortalSummar
       scoreOrResult: leaderName ? `Leader : ${leaderName}` : undefined,
       spoilerSafeLabel: `${race.name} — Course en cours`,
       timeLabel: race.start_date,
-      deepLink: `/cycling/race/${encodeURIComponent(race.id)}`,
+      deepLink: buildRaceDeepLink(race.id),
       highlight:
         isFavoriteEntity(favorites, race.id, race.name) ||
         (race.leader?.id ? isFavoriteEntity(favorites, race.leader.id, race.leader.name) : false),
@@ -241,7 +185,7 @@ async function fetchTodaySummary(favorites: UserFavorites): Promise<PortalSummar
       subtitle: categoryLabel || race.country || 'À venir',
       spoilerSafeLabel: `${race.name} — À venir (${race.start_date ?? ''})`.trim(),
       timeLabel: race.start_date,
-      deepLink: race.id ? `/cycling/race/${encodeURIComponent(race.id)}` : '/cycling',
+      deepLink: race.id ? buildRaceDeepLink(race.id) : '/cycling',
       highlight: isFavoriteEntity(favorites, slug, race.name),
     });
   }
@@ -255,7 +199,7 @@ async function fetchTodaySummary(favorites: UserFavorites): Promise<PortalSummar
     const winnerName = item.winner?.name;
     const bestFrText =
       item.best_french?.rider?.name && item.best_french.rank
-        ? ` • Meilleur FR : ${item.best_french.rider.name} (${item.best_french.rank}e)`
+        ? ` • Meilleur FR : ${item.best_french.rider.name} (${formatRank(item.best_french.rank)})`
         : '';
     const resultText = winnerName ? `Vainqueur : ${winnerName}${bestFrText}` : undefined;
 
@@ -268,7 +212,7 @@ async function fetchTodaySummary(favorites: UserFavorites): Promise<PortalSummar
       scoreOrResult: resultText,
       spoilerSafeLabel: `${item.race_name}${stageSuffix} — Résultat disponible`,
       timeLabel: item.date,
-      deepLink: `/cycling/race/${encodeURIComponent(item.race_id)}`,
+      deepLink: buildRaceDeepLink(item.race_id, { stage: item.stage_number ?? 'final' }),
       highlight:
         isFavoriteEntity(favorites, item.race_id, item.race_name) ||
         (item.winner?.id ? isFavoriteEntity(favorites, item.winner.id, item.winner.name) : false),
@@ -300,21 +244,19 @@ async function fetchTodaySummary(favorites: UserFavorites): Promise<PortalSummar
   };
 }
 
-function readStringField(record: Record<string, unknown>, key: string): string | undefined {
-  const value = record[key];
+function readOptionalString(value?: string | null): string | undefined {
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined;
 }
 
-function readNumberField(record: Record<string, unknown>, key: string): number | undefined {
-  const value = record[key];
+function readOptionalNumber(value?: number | null): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
 
 async function searchEntities(query: string): Promise<SearchableEntity[]> {
   const normQuery = normalizeText(query);
   const [indexData, ridersData] = await Promise.all([
-    fetchJson<CyclingIndexPayload>(DATA_SOURCES.index),
-    fetchJson<CyclingRidersPayload>(DATA_SOURCES.riders2026),
+    fetchSeasonIndex(),
+    fetchRidersSeason(2026, 'live'),
   ]);
 
   const results: SearchableEntity[] = [];
@@ -333,7 +275,7 @@ async function searchEntities(query: string): Promise<SearchableEntity[]> {
         subtitle: [race.country, race.start_date].filter(Boolean).join(' • '),
         flag: race.flag,
         badge: race.category ?? race.uci_class,
-        deepLink: `/cycling/race/${encodeURIComponent(race.id)}`,
+        deepLink: buildRaceDeepLink(race.id),
         metadata: {
           uci_class: race.uci_class,
           category: race.category,
@@ -352,11 +294,11 @@ async function searchEntities(query: string): Promise<SearchableEntity[]> {
       if (!rawRider || typeof rawRider !== 'object') {
         continue;
       }
-      const name = readStringField(rawRider, 'name') ?? riderId;
-      const nationality = readStringField(rawRider, 'nationality');
-      const team = readStringField(rawRider, 'team');
-      const flag = readStringField(rawRider, 'flag');
-      const uciRank = readNumberField(rawRider, 'uci_rank');
+      const name = readOptionalString(rawRider.name) ?? riderId;
+      const nationality = readOptionalString(rawRider.nationality);
+      const team = readOptionalString(rawRider.team);
+      const flag = readOptionalString(rawRider.flag);
+      const uciRank = readOptionalNumber(rawRider.uci_rank);
 
       const haystack = normalizeText(`${name} ${nationality ?? ''} ${team ?? ''}`);
       if (!normQuery || haystack.includes(normQuery)) {
@@ -368,7 +310,7 @@ async function searchEntities(query: string): Promise<SearchableEntity[]> {
           subtitle: [team, nationality].filter(Boolean).join(' • '),
           flag,
           badge: uciRank ? `UCI #${uciRank}` : undefined,
-          deepLink: `/cycling/rider/${encodeURIComponent(riderId)}`,
+          deepLink: buildRiderDeepLink(riderId),
           metadata: {
             nationality,
             team,
@@ -398,3 +340,6 @@ export const cyclingPortal: SportPortal = {
   searchEntities,
   notificationSchema,
 };
+
+export * from './types';
+export * from './api';

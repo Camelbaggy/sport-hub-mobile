@@ -11,7 +11,7 @@ Ce document suit l'avancement des 6 phases définies dans [`PLAN.md`](./PLAN.md)
 | **Phase 1** | Socle applicatif, Authentification, Accueil & Architecture Modulaire | ✅ Terminée |
 | **Phase 2** | Moteur de Notifications Personnalisées & Pont avec les Pipelines Existants | ✅ Terminée |
 | **Phase 3** | Portail Football (100 % Natif) | ✅ Terminée |
-| **Phase 4** | Portail Cyclisme (100 % Natif) | ⏳ À faire |
+| **Phase 4** | Portail Cyclisme (100 % Natif) | ✅ Terminée |
 | **Phase 5** | Portail Échecs (100 % Natif) | ⏳ À faire |
 | **Phase 6** | Widgets Natifs & Suivi en Direct (Android Glance/Notifee + iOS WidgetKit/ActivityKit) | ⏳ À faire |
 
@@ -166,5 +166,40 @@ La Phase 3 a été réalisée en 3 vagues de sous-agents en parallèle sur des p
 
 ---
 
-## Prochaine étape : Phase 4
-- Portail Cyclisme 100 % natif (`src/portals/cycling/` et `app/cycling/`) consommant `courses-cyclistes` et `courses-cyclistes-archives` : Hub Cyclisme (dernières étapes, calendrier filtrable, victoires françaises), Fiche Course & Étape, Classement UCI et Fiches Coureurs.
+## Détail de la Phase 4 — Terminée ✅
+
+### Organisation exécutée
+La Phase 4 a été réalisée en 3 vagues de sous-agents en parallèle sur des périmètres strictement disjoints :
+1. **Étape 0** :
+   - *Courses Cyclistes Schema Researcher* : inspection lecture seule des 225 fichiers réels dans `courses-cyclistes/data/` (`seasons.json`, `index.json`, `index-2027.json`, `ranking.json`, `riders-2026.json`, `races/*.json`) et des conventions d'affichage (`index.html`).
+   - *Courses Cyclistes Archives Researcher* : inspection lecture seule de `courses-cyclistes-archives/data/archives/` (`index.json`, saisons `2009`–`2025`, `carrieres/<lettre>.json`, compaction des clés `null` dans les archives).
+2. **Étape 1** :
+   - Contrat TypeScript partagé défini par l'Orchestrator (`src/portals/cycling/types.ts`).
+   - *Cycling Data & API Engineer* : client JSON multi-sources live + archives (`src/portals/cycling/api.ts`) et mise à jour du module portail (`src/portals/cycling/index.ts`).
+   - *Cycling UI Components Engineer* : composants natifs dédiés (`src/portals/cycling/components/` : `CategoryBadge.tsx`, `JerseyBadge.tsx`, `RaceCard.tsx`, `ResultsTable.tsx`, `FollowCyclingButton.tsx`).
+3. **Étape 2** :
+   - *Cycling Hub & Navigation Engineer* : `app/cycling/_layout.tsx` et Hub Cyclisme complet 4 onglets dans `app/cycling/index.tsx`.
+   - *Cycling Race & Rider Screens Engineer* : écrans natifs `app/cycling/race/[id].tsx` et `app/cycling/rider/[id].tsx`.
+   - *Cycling Unit Test Engineer* : `src/__tests__/cyclingApi.test.ts` (26 tests couvrant formatage, drapeaux, catégories, maillots, deep links, live/archives et résilience réseau).
+
+### Travail accompli
+- **Couche données live & archives (`src/portals/cycling/`)** :
+  - `types.ts` : types stricts calqués sur les schémas réels de `courses-cyclistes` et `courses-cyclistes-archives` (compatibles avec les clés `null` explicites du live et les clés omises des archives compactées).
+  - `api.ts` : fetchers multi-saisons (`fetchLiveSeasons`, `fetchArchiveIndex`, `fetchAllAvailableSeasons`, `fetchSeasonIndex`, `fetchRaceDetail` avec fallback live → archive, `fetchRanking`, `fetchRidersSeason`, `fetchRiderCareer`, `fetchRiderUnified`), palettes officielles de catégories (`WT`, `Pro`, `FDJ`, `.1`, `.2`, `Champ.`), maillots distinctifs (`gc`, `points`, `mountain`, `youth`), formatage temps/écarts/rangs/étapes/drapeaux (ISO-2 + UCI-3 + historiques) et deep links `sporthub://cycling/...`.
+  - `index.ts` : prise en charge de `status: 'in_progress'`, deep links vers l'étape sur `latest`, recherche universelle courses & coureurs.
+- **Composants natifs Cyclisme (`src/portals/cycling/components/`)** :
+  - `CategoryBadge`, `JerseyBadge` (jaune, vert, à pois rouges, blanc), `RaceCard` (statuts, progression étapes, mode Sans Spoiler), `ResultsTable` (modes `time` / `points` / `teams`, pagination « Voir tout », mise en avant FR & favoris, section repliable DNF/DNS/OTL/DSQ) et `FollowCyclingButton` (favori + alerte 1-clic sur `coureur`).
+- **Écrans natifs (`app/cycling/`)** :
+  - **Hub Cyclisme** (`index.tsx`) : sélecteur de saisons live & archives (`2027` → `2009`), 4 onglets (**Dernières**, **Calendrier** filtrable par catégorie/statut/recherche + classement FDJ United Series, **Victoires FR**, **Classement UCI** avec filtre « Français uniquement » et delta de rang), prise en charge des paramètres deep link (`?tab=`, `?season=`, `?category=`).
+  - **Fiche Course & Étape** (`race/[id].tsx`) : sélecteur d'étapes (`Général final`, `Prol.`, `É1..N`), maillots distinctifs cliquables, mode Sans Spoiler avec révélation locale, parcours ASO (distance, dénivelé, profil, cols, secteurs pavés), focus Français (`french_highlights`), résumé IA, sous-onglets de classements (`Étape`, `Général`, `Points`, `Montagne`, `Jeune`, `Équipes`) et partage deep link.
+  - **Fiche Coureur** (`rider/[id].tsx`) : rang & points UCI, bouton « Suivre » (favori + alerte 1-clic), KPIs de saison, résultats de la saison & meilleurs résultats UCI, et historique de carrière multi-saisons (`courses-cyclistes-archives/data/archives/carrieres/`) dépliable par année.
+
+### Vérifications validées en Phase 4
+- `npm run typecheck` (`tsc --noEmit`) : **0 erreur**
+- `npm test` (`jest`) : **6 suites / 75 tests passés**
+- `npx expo-doctor` : **18/18 vérifications réussies**
+
+---
+
+## Prochaine étape : Phase 5
+- Portail Échecs 100 % natif (`src/portals/chess/` et `app/chess/`) consommant `Echecs` + API publique Lichess Broadcasts en direct : Hub Échecs (circuit OTB & archives filtrables), Fiche Tournoi, Visionneuse de Partie Native (échiquier vectoriel, PGN, barre d'évaluation Stockfish, tournants), Classement FIDE mensuel et Fiches Joueurs.
