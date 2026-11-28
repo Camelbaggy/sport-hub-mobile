@@ -1,7 +1,7 @@
 import '../global.css';
 
 import React, { useEffect } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Platform, View } from 'react-native';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import * as Linking from 'expo-linking';
 import { Stack, useRouter, useSegments } from 'expo-router';
@@ -16,8 +16,100 @@ import {
   queryClient,
   queryPersister,
   useAuth,
+  useFavorites,
+  usePreferences,
 } from '@/store';
 import { COLORS } from '@/ui';
+import {
+  fetchLiveFeed,
+  refreshAllAndroidWidgets,
+  registerAndroidWidgetHandler,
+  saveWidgetDisplayPreferences,
+  setupLiveNotificationBackgroundHandler,
+  syncIosWidgetSnapshot,
+} from '@/widgets';
+
+if (Platform.OS === 'android') {
+  try {
+    registerAndroidWidgetHandler();
+  } catch {
+    // Ignore registration failures in environments without Android widget bridge.
+  }
+}
+
+function resolveDeepLinkRoute(url: string): string | null {
+  const trimmed = url.trim();
+  if (!trimmed) {
+    return null;
+  }
+  if (trimmed.startsWith('sporthub://')) {
+    const rawPath = trimmed.slice('sporthub://'.length).replace(/^\/+/, '');
+    return rawPath ? `/${rawPath}` : '/(tabs)';
+  }
+  if (trimmed.startsWith('/')) {
+    return trimmed;
+  }
+  return null;
+}
+
+function WidgetsSyncManager() {
+  const router = useRouter();
+  const { spoilerFree, spoilerFreeSports, enabledPortals } = usePreferences();
+  const { favorites } = useFavorites();
+
+  useEffect(() => {
+    const unsubscribe = setupLiveNotificationBackgroundHandler((url) => {
+      const route = resolveDeepLinkRoute(url);
+      if (route) {
+        try {
+          router.push(route as never);
+          return;
+        } catch {
+          // Fall back to Linking.openURL when router navigation fails.
+        }
+      }
+      void Linking.openURL(url).catch(() => {});
+    });
+
+    return unsubscribe;
+  }, [router]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const prefs = {
+      spoilerFree,
+      spoilerFreeSports,
+      enabledPortals,
+    };
+
+    try {
+      saveWidgetDisplayPreferences(prefs);
+    } catch {
+      // Fail-soft: never block UI on storage errors.
+    }
+
+    void (async () => {
+      try {
+        const payload = await fetchLiveFeed({ favorites, prefs });
+        if (cancelled) {
+          return;
+        }
+        await Promise.allSettled([
+          refreshAllAndroidWidgets(payload),
+          syncIosWidgetSnapshot(payload),
+        ]);
+      } catch {
+        // Fail-soft background refresh: never block UI or throw.
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [spoilerFree, spoilerFreeSports, enabledPortals, favorites]);
+
+  return null;
+}
 
 function AuthGuardAndDeepLinkHandler() {
   const { user, isGuestMode, isLoading, handleAuthCallbackUrl } = useAuth();
@@ -90,6 +182,7 @@ export default function RootLayout() {
           <PreferencesProvider>
             <FavoritesProvider>
               <NotificationsProvider>
+                <WidgetsSyncManager />
                 <AuthGuardAndDeepLinkHandler />
               </NotificationsProvider>
             </FavoritesProvider>

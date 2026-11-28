@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
+  Platform,
   Pressable,
   ScrollView,
   Switch,
@@ -12,9 +14,12 @@ import { useRouter } from 'expo-router';
 import {
   Database,
   EyeOff,
+  LayoutGrid,
   LogIn,
   LogOut,
   Moon,
+  Radio,
+  RefreshCw,
   Trash2,
   User,
 } from 'lucide-react-native';
@@ -27,6 +32,32 @@ import {
   usePreferences,
 } from '@/store';
 import { Badge, Card, PortalIcon } from '@/ui';
+import {
+  displayOrUpdateLiveNotification,
+  fetchLiveFeed,
+  getCachedLiveFeed,
+  refreshAllAndroidWidgets,
+  resolveLiveNotificationContent,
+  saveWidgetDisplayPreferences,
+  syncIosLiveActivity,
+  syncIosWidgetSnapshot,
+  type LiveFeedPayload,
+  type LiveTrackingEvent,
+} from '@/widgets';
+
+function formatRefreshTime(isoString?: string): string {
+  if (!isoString) {
+    return 'Jamais';
+  }
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) {
+    return 'Récent';
+  }
+  return date.toLocaleTimeString('fr-FR', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -47,6 +78,15 @@ export default function SettingsScreen() {
   const { favorites } = useFavorites();
 
   const [cacheClearedNotice, setCacheClearedNotice] = useState(false);
+  const [widgetSnapshot, setWidgetSnapshot] = useState<LiveFeedPayload | null>(
+    () => getCachedLiveFeed()
+  );
+  const [isRefreshingWidgets, setIsRefreshingWidgets] = useState(false);
+  const [widgetRefreshNotice, setWidgetRefreshNotice] = useState<string | null>(
+    null
+  );
+  const [isTestingLive, setIsTestingLive] = useState(false);
+  const [liveTestNotice, setLiveTestNotice] = useState<string | null>(null);
 
   const allPortals = getAllPortals();
 
@@ -54,6 +94,113 @@ export default function SettingsScreen() {
     queryClient.clear();
     setCacheClearedNotice(true);
     setTimeout(() => setCacheClearedNotice(false), 3000);
+  };
+
+  const handleRefreshWidgets = async () => {
+    if (isRefreshingWidgets) {
+      return;
+    }
+    setIsRefreshingWidgets(true);
+    setWidgetRefreshNotice(null);
+
+    const prefs = {
+      spoilerFree,
+      spoilerFreeSports,
+      enabledPortals,
+    };
+
+    try {
+      saveWidgetDisplayPreferences(prefs);
+      const payload = await fetchLiveFeed({ favorites, prefs });
+      setWidgetSnapshot(payload);
+      await Promise.allSettled([
+        refreshAllAndroidWidgets(payload),
+        syncIosWidgetSnapshot(payload),
+      ]);
+      setWidgetRefreshNotice(
+        `Widgets actualisés (${payload.counts.live} en direct, ${payload.counts.upcoming} à venir, ${payload.counts.finished} terminés).`
+      );
+    } catch {
+      setWidgetRefreshNotice(
+        'Impossible d’actualiser les widgets pour le moment.'
+      );
+    } finally {
+      setIsRefreshingWidgets(false);
+    }
+  };
+
+  const handleTestLiveTracking = async () => {
+    if (isTestingLive) {
+      return;
+    }
+    setIsTestingLive(true);
+    setLiveTestNotice(null);
+
+    const nowIso = new Date().toISOString();
+    const sampleEvent: LiveTrackingEvent = {
+      trackingId: 'sporthub-test-live-football',
+      eventKey: `test:foot:psg-arsenal:${Date.now()}`,
+      sport: 'football',
+      title: 'PSG 2 – 1 Arsenal',
+      body: 'LDC • 67’ • But de Dembélé',
+      spoilerSafeTitle: 'PSG – Arsenal',
+      spoilerSafeBody: 'LDC • 67’ • Résultat masqué (Sans Spoiler)',
+      deepLink: 'sporthub://football',
+      silentUpdate: false,
+      finished: false,
+      updatedAt: nowIso,
+      activityData: {
+        sport: 'football',
+        matchId: 'test-psg-arsenal',
+        competition: 'Ligue des Champions',
+        homeTeam: 'PSG',
+        awayTeam: 'Arsenal',
+        homeColor: '#004170',
+        awayColor: '#EF0107',
+        homeScore: 2,
+        awayScore: 1,
+        minute: "67'",
+        lastScorer: 'Dembélé',
+        status: 'live',
+        deepLink: 'sporthub://football',
+      },
+    };
+
+    const spoilerPrefs = { spoilerFree, spoilerFreeSports };
+    const isFootballSpoilerMasked =
+      spoilerFree || spoilerFreeSports.includes('football');
+    const resolved = resolveLiveNotificationContent(sampleEvent, spoilerPrefs);
+
+    try {
+      const [androidResult, iosSynced] = await Promise.all([
+        displayOrUpdateLiveNotification(sampleEvent, spoilerPrefs),
+        syncIosLiveActivity(sampleEvent, isFootballSpoilerMasked),
+      ]);
+
+      if (androidResult.displayed) {
+        setLiveTestNotice(
+          `Notification persistante affichée sur Android : « ${resolved.title} — ${resolved.body} ».`
+        );
+      } else if (iosSynced) {
+        setLiveTestNotice(
+          `Live Activity iOS mise à jour : « ${resolved.title} — ${resolved.body} ».`
+        );
+      } else {
+        const platformLabel =
+          Platform.OS === 'ios'
+            ? 'iOS (aperçu hors build natif)'
+            : Platform.OS === 'android'
+              ? 'Android (Notifee indisponible)'
+              : 'Web (aperçu)';
+        setLiveTestNotice(
+          `${platformLabel} : « ${resolved.title} — ${resolved.body} ».`
+        );
+      }
+    } catch {
+      setLiveTestNotice('Erreur lors du test de suivi en direct.');
+    } finally {
+      setIsTestingLive(false);
+    }
   };
 
   const handleAuthAction = async () => {
@@ -292,6 +439,124 @@ export default function SettingsScreen() {
               </View>
             );
           })}
+        </Card>
+
+        {/* Widgets & Suivi en direct */}
+        <Text className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">
+          Widgets & Suivi en direct
+        </Text>
+        <Card className="mb-6">
+          <View className="flex-row items-start mb-3">
+            <View className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 items-center justify-center mr-3 mt-0.5">
+              <LayoutGrid size={18} color="#818CF8" />
+            </View>
+            <View className="flex-1">
+              <Text className="text-sm font-semibold text-slate-100">
+                Widgets écran d’accueil (S 2×2, M 4×2, L 4×4)
+              </Text>
+              <Text className="text-xs text-slate-400 mt-1 leading-4">
+                Les widgets et notifications persistantes de suivi en direct
+                respectent automatiquement le Mode Sans Spoiler et vos portails
+                actifs.
+              </Text>
+            </View>
+          </View>
+
+          <View className="bg-slate-950/60 border border-slate-800 rounded-xl p-3 mb-4">
+            <View className="flex-row items-center justify-between mb-2">
+              <Text className="text-xs font-medium text-slate-300">
+                Dernier rafraîchissement
+              </Text>
+              <Text className="text-xs text-slate-400">
+                {formatRefreshTime(widgetSnapshot?.generatedAt)}
+              </Text>
+            </View>
+
+            {widgetSnapshot ? (
+              <View className="flex-row flex-wrap gap-2">
+                <Badge
+                  variant="live"
+                  label={`${widgetSnapshot.counts.live} direct`}
+                />
+                <Badge
+                  variant="upcoming"
+                  label={`${widgetSnapshot.counts.upcoming} à venir`}
+                />
+                <Badge
+                  variant="finished"
+                  label={`${widgetSnapshot.counts.finished} terminés`}
+                />
+              </View>
+            ) : (
+              <Text className="text-xs text-slate-500">
+                Aucun snapshot en cache pour le moment.
+              </Text>
+            )}
+          </View>
+
+          <Pressable
+            onPress={() => {
+              void handleRefreshWidgets();
+            }}
+            disabled={isRefreshingWidgets}
+            style={({ pressed }) => [
+              pressed || isRefreshingWidgets ? { opacity: 0.8 } : undefined,
+            ]}
+            className="flex-row items-center justify-center bg-blue-600/20 border border-blue-500/40 rounded-xl py-3 mb-2.5"
+          >
+            {isRefreshingWidgets ? (
+              <ActivityIndicator
+                size="small"
+                color="#93C5FD"
+                style={{ marginRight: 8 }}
+              />
+            ) : (
+              <RefreshCw size={16} color="#93C5FD" style={{ marginRight: 8 }} />
+            )}
+            <Text className="text-sm font-semibold text-blue-200">
+              {isRefreshingWidgets
+                ? 'Actualisation en cours...'
+                : 'Actualiser les widgets'}
+            </Text>
+          </Pressable>
+
+          {widgetRefreshNotice && (
+            <Text className="text-xs font-medium text-emerald-400 text-center mb-3">
+              {widgetRefreshNotice}
+            </Text>
+          )}
+
+          <Pressable
+            onPress={() => {
+              void handleTestLiveTracking();
+            }}
+            disabled={isTestingLive}
+            style={({ pressed }) => [
+              pressed || isTestingLive ? { opacity: 0.8 } : undefined,
+            ]}
+            className="flex-row items-center justify-center bg-slate-800 border border-slate-700 rounded-xl py-3"
+          >
+            {isTestingLive ? (
+              <ActivityIndicator
+                size="small"
+                color="#F8FAFC"
+                style={{ marginRight: 8 }}
+              />
+            ) : (
+              <Radio size={16} color="#34D399" style={{ marginRight: 8 }} />
+            )}
+            <Text className="text-sm font-semibold text-slate-100">
+              {isTestingLive
+                ? 'Envoi du test...'
+                : 'Tester le suivi en direct'}
+            </Text>
+          </Pressable>
+
+          {liveTestNotice && (
+            <Text className="text-xs font-medium text-sky-300 text-center mt-2.5 leading-4">
+              {liveTestNotice}
+            </Text>
+          )}
         </Card>
 
         {/* Données & Cache */}

@@ -12,6 +12,7 @@
     "doctor": "npx expo-doctor"
   },
   "dependencies": {
+    "@notifee/react-native": "^9.1.8",
     "@supabase/supabase-js": "^2.119.2",
     "@tanstack/query-sync-storage-persister": "^5.108.4",
     "@tanstack/react-query": "^5.108.4",
@@ -30,6 +31,7 @@
     "nativewind": "^4.1.23",
     "react": "18.3.1",
     "react-native": "0.76.9",
+    "react-native-android-widget": "^0.17.2",
     "react-native-gesture-handler": "~2.20.2",
     "react-native-mmkv": "^3.3.3",
     "react-native-reanimated": "~3.16.1",
@@ -47,6 +49,16 @@
     "jest-expo": "~52.0.6",
     "ts-jest": "^29.4.15",
     "typescript": "~5.8.3"
+  },
+  "expo": {
+    "doctor": {
+      "reactNativeDirectoryCheck": {
+        "exclude": [
+          "@notifee/react-native"
+        ],
+        "listUnknownPackages": false
+      }
+    }
   },
   "private": true
 }

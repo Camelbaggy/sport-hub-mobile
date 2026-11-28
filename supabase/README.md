@@ -133,3 +133,50 @@ curl -X POST "https://<project-ref>.supabase.co/functions/v1/ingest-event" \
   }'
 ```
 
+---
+
+## 6. Déploiement de l'Edge Function `live-feed` (Widgets & Flux Direct)
+
+L'Edge Function [`functions/live-feed/index.ts`](file:///home/antigravity/Camelbaggy/sport-hub-mobile/supabase/functions/live-feed/index.ts) (adossée au module pur [`functions/live-feed/aggregator.ts`](file:///home/antigravity/Camelbaggy/sport-hub-mobile/supabase/functions/live-feed/aggregator.ts)) agrège en parallèle les sources temps réel des 3 portails (**Football**, **Cyclisme**, **Échecs** + enrichissement Lichess fail-soft) pour alimenter les widgets Android/iOS et les notifications persistantes.
+
+### 6.1. Contrat de Réponse (`< 10 KB` / Cache 30s)
+
+- **Format** : JSON `LiveFeedPayload` (`version: 1`), aligné sur `src/widgets/types.ts`.
+- **Budget strict** : taille UTF-8 garantie **< 10 000 octets** (`compactPayloadToBudget`) et **8 items maximum**, triés par priorité (`live + favori` 100 > `live` 80 > `upcoming + favori` 60 > `finished + favori` 45 > `upcoming` 30 > `finished` 15).
+- **Cache 30s** : cache mémoire amont de **30 secondes** + en-tête HTTP `Cache-Control: private, max-age=30`.
+- **Mode Sans Spoiler** : lorsque activé globalement ou par sport, `value` vaut `null` et `subtitle` est expurgé de tout score, classement ou vainqueur.
+
+### 6.2. Déploiement
+
+```bash
+# Déployer l'Edge Function (standard)
+supabase functions deploy live-feed
+
+# Ou avec --no-verify-jwt si vous souhaitez aussi autoriser le mode aperçu anonyme sans JWT Supabase
+supabase functions deploy live-feed --no-verify-jwt
+```
+
+### 6.3. En-têtes & Paramètres de Requête (`GET /live-feed`)
+
+- **Mode authentifié** : envoyez `Authorization: Bearer <supabase_jwt>` — la fonction charge automatiquement `profiles` (`enabled_portals`, `spoiler_free`, `spoiler_free_sports`) et `favorites` de l'utilisateur.
+- **Mode anonyme / aperçu local** (ou surcharge explicite) :
+  - `sports` : liste séparée par des virgules (`football,cycling,chess`)
+  - `spoilerFree` : `1` / `true` pour masquer globalement les résultats
+  - `spoilerFreeSports` : liste séparée par des virgules (`football,cycling`)
+
+```bash
+# Appel authentifié
+curl "https://<project-ref>.supabase.co/functions/v1/live-feed" \
+  -H "Authorization: Bearer <supabase_jwt>"
+
+# Appel aperçu anonyme avec filtres
+curl "https://<project-ref>.supabase.co/functions/v1/live-feed?spoilerFree=1&sports=football,cycling,chess"
+```
+
+### 6.4. Tests Locaux (Deno)
+
+```bash
+deno test --config supabase/functions/deno.json supabase/functions/live-feed/
+```
+
+

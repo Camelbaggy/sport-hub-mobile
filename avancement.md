@@ -13,7 +13,7 @@ Ce document suit l'avancement des 6 phases définies dans [`PLAN.md`](./PLAN.md)
 | **Phase 3** | Portail Football (100 % Natif) | ✅ Terminée |
 | **Phase 4** | Portail Cyclisme (100 % Natif) | ✅ Terminée |
 | **Phase 5** | Portail Échecs (100 % Natif) | ✅ Terminée |
-| **Phase 6** | Widgets Natifs & Suivi en Direct (Android Glance/Notifee + iOS WidgetKit/ActivityKit) | ⏳ À faire |
+| **Phase 6** | Widgets Natifs & Suivi en Direct (Android Glance/Notifee + iOS WidgetKit/ActivityKit) | ✅ Terminée |
 
 ---
 
@@ -242,6 +242,46 @@ La Phase 5 a été réalisée en 3 vagues de sous-agents en parallèle sur des p
 
 ---
 
-## Prochaine étape : Phase 6
-- Widgets Natifs & Suivi en Direct : Edge Function `supabase/functions/live-feed/index.ts` (< 10 Ko, cache 30 s), widgets Android (`react-native-android-widget` S/M/L + `Notifee` notifications enrichies persistantes) et extension iOS (`targets/widget-ios/` WidgetKit + ActivityKit).
+## Détail de la Phase 6 — Terminée ✅
+
+### Organisation exécutée
+La Phase 6 a été réalisée en 3 vagues de sous-agents en parallèle sur des périmètres strictement disjoints :
+1. **Étape 0** :
+   - *Phase 6 Infra Scaffolder* : `npm ci`, installation de Deno `2.9.8`, `react-native-android-widget@0.17.2` (compatible Expo SDK 52) et `@notifee/react-native@9.1.8`, configuration `app.json` (3 widgets Android S/M/L + `NSSupportsLiveActivities` & App Group iOS `group.com.camelbaggy.sporthub`).
+2. **Étape 1** :
+   - Contrat TypeScript partagé défini par l'Orchestrator (`src/widgets/types.ts` + barrel `src/widgets/index.ts`).
+   - *Live-Feed Edge Function Engineer* : `supabase/functions/live-feed/` (`aggregator.ts`, `index.ts`, `index.test.ts`) et documentation dans `supabase/README.md`.
+   - *Android Widgets & Notifee Engineer* : client agrégé & cache MMKV (`src/widgets/client.ts`), widgets Android S/M/L (`src/widgets/android/SportHubWidgets.tsx`), gestionnaire de tâches & rafraîchissement (`src/widgets/android/widgetTaskHandler.tsx`) et notifications persistantes silencieuses Notifee (`src/widgets/android/liveNotification.ts`).
+   - *iOS WidgetKit & ActivityKit Engineer* : extension SwiftUI complète dans `targets/widget-ios/` (`expo-target.config.js`, `Models.swift`, `SportHubWidget.swift`, `SportHubLiveActivity.swift`, `WidgetBundle.swift`, `README.md`) et pont TypeScript `src/widgets/ios/bridge.ts`.
+3. **Étape 2** :
+   - *App Widgets & Settings Engineer* : branchement du gestionnaire de widgets, des deep links Notifee et de la synchronisation automatique des préférences/favoris dans `app/_layout.tsx`, plus section « Widgets & Suivi en direct » dans `app/(tabs)/settings.tsx`.
+   - *Widgets Unit Test Engineer* : `src/__tests__/widgets.test.ts` (19 tests couvrant la sélection S/M/L, le mode Sans Spoiler, le cache MMKV, le client `live-feed`, la déduplication Notifee et le pont iOS App Group / ActivityKit).
+
+### Travail accompli
+- **Edge Function `supabase/functions/live-feed/`** :
+  - Agrégation parallèle fail-soft des 3 portails (GitHub Pages `donnees-football`, `coupes-europe`, `courses-cyclistes`, `Echecs` + Lichess Broadcasts en direct) avec cache mémoire **30 s** (`Cache-Control: private, max-age=30`).
+  - Priorisation intelligente (`live + favori` > `live` > `à venir + favori` > `terminé + favori` > `à venir` > `terminé`) avec matching insensible aux accents/casse.
+  - Respect strict du mode **Sans Spoiler** global ou par sport (`value: null` et sous-titre sans fuite de score/vainqueur) et compaction stricte **< 10 Ko UTF-8** (`LIVE_FEED_MAX_BYTES = 10_000`).
+  - Support authentification Supabase JWT (`profiles` + `favorites`) et mode aperçu anonyme via paramètres d'URL.
+- **Widgets Android Natifs & Notifications Enrichies (`src/widgets/android/`, `src/widgets/client.ts`)** :
+  - 3 tailles natives `react-native-android-widget` (`SportHubSmall` 2×2, `SportHubMedium` 4×2, `SportHubLarge` 4×4) au thème sombre avec pastille *LIVE*, respect du mode Sans Spoiler, rafraîchissement périodique et deep links directs `OPEN_URI` (`sporthub://...`).
+  - Notifications enrichies persistantes via `@notifee/react-native` (`sport-live-ongoing` + `sport-live-silent`), déduplication persistante MMKV par `eventKey` (aucune double vibration), mise à jour silencieuse (`onlyAlertOnce`) et bouton d'action rapide « Ouvrir ».
+- **Extension iOS WidgetKit & ActivityKit (`targets/widget-ios/`, `src/widgets/ios/bridge.ts`)** :
+  - Widgets SwiftUI Small/Medium/Large + Live Activities (Dynamic Island & écran verrouillé) pour Football (couleurs, score, minute, buteur), Échecs (barre Stockfish, pendules) et Cyclisme (étape, leader, meilleur Français), synchronisés via App Group `group.com.camelbaggy.sporthub` et prêts pour EAS iOS / APNs `liveactivity`.
+- **Intégration App (`app/_layout.tsx`, `app/(tabs)/settings.tsx`)** :
+  - Synchronisation automatique des widgets à chaque changement de préférences (Sans Spoiler, portails actifs) ou de favoris, routage des deep links Notifee, et section dédiée dans **Réglages** (statut du cache, rafraîchissement manuel des widgets et test du suivi en direct).
+
+### Vérifications validées en Phase 6
+- `npm run typecheck` (`tsc --noEmit`) : **0 erreur**
+- `npm test` (`jest`) : **9 suites / 134 tests passés**
+- `npx expo-doctor` : **18/18 vérifications réussies**
+- `deno test --no-lock --config supabase/functions/deno.json supabase/functions/` : **16/16 tests passés** (9 `ingest-event` + 7 `live-feed`)
+
+---
+
+## Bilan du projet
+Les **6 phases** définies dans [`PLAN.md`](./PLAN.md) sont terminées et validées. Prochaines étapes de déploiement terrain :
+1. Déployer les Edge Functions Supabase (`supabase functions deploy ingest-event` et `supabase functions deploy live-feed`).
+2. Générer l'APK Android signé via EAS Build (`eas build --platform android --profile preview`) et tester sur appareil réel (widgets S/M/L, notifications enrichies Notifee, règles push et mode hors-ligne).
+
 
