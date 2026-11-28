@@ -64,3 +64,72 @@ Pour que l'authentification par lien magique (Magic Link) ou OAuth redirige corr
    sporthub://auth/callback
    ```
 4. Assurez-vous que votre configuration Expo (`app.json` / `app.config.js`) prend en charge le schéma `sporthub`.
+
+---
+
+## 5. Déploiement de l'Edge Function `ingest-event` (Notifications Push)
+
+L'Edge Function [`functions/ingest-event/index.ts`](file:///home/antigravity/Camelbaggy/sport-hub-mobile/supabase/functions/ingest-event/index.ts) reçoit les événements sportifs depuis les workflows GitHub Actions, évalue les règles utilisateurs (`notification_rules` / DSL `match_criteria`), vérifie le mode Ne Pas Déranger (`DND`), applique le mode Sans Spoiler, garantit la déduplication stricte (`sent_events`) et envoie les notifications via Expo Push (lots de 100 max, désactivation automatique des tokens `DeviceNotRegistered`).
+
+### 5.1. Configuration des Secrets Supabase
+
+Définissez le secret webhook partagé avec vos workflows GitHub Actions (les variables `SUPABASE_URL` et `SUPABASE_SERVICE_ROLE_KEY` sont injectées automatiquement par Supabase dans les Edge Functions) :
+
+```bash
+# Générer un secret aléatoire fort (exemple)
+openssl rand -hex 32
+
+# Enregistrer le secret dans Supabase
+supabase secrets set APP_WEBHOOK_SECRET="votre-secret-webhook-genere"
+```
+
+Pensez également à ajouter dans les secrets de vos dépôts GitHub Actions :
+- `APP_WEBHOOK_URL` : `https://<project-ref>.supabase.co/functions/v1/ingest-event`
+- `APP_WEBHOOK_SECRET` : la même valeur que celle définie ci-dessus.
+
+### 5.2. Déploiement
+
+```bash
+# Lier le projet si ce n'est pas déjà fait
+supabase link --project-ref <project-ref>
+
+# Déployer l'Edge Function (sans vérification JWT Supabase car l'auth utilise APP_WEBHOOK_SECRET)
+supabase functions deploy ingest-event --no-verify-jwt
+```
+
+### 5.3. Vérification & Tests Locaux (Deno)
+
+```bash
+# Exécuter la suite de tests unitaires et d'intégration avec vérification TypeScript stricte
+deno test --config supabase/functions/deno.json supabase/functions/
+```
+
+### 5.4. Appel Webhook (Test Manuel `curl`)
+
+L'endpoint accepte le secret via `x-webhook-secret` ou `Authorization: Bearer <secret>` et attend un objet `WebhookEventPayload` ou `{ "events": WebhookEventPayload[] }` :
+
+```bash
+curl -X POST "https://<project-ref>.supabase.co/functions/v1/ingest-event" \
+  -H "Content-Type: application/json" \
+  -H "x-webhook-secret: votre-secret-webhook-genere" \
+  -d '{
+    "event_key": "ucl-2026-psg-arsenal-goal-1",
+    "sport": "football",
+    "event_type": "goal",
+    "title": "But du PSG !",
+    "body": "1-0 face à Arsenal",
+    "spoiler_safe_title": "Alerte Ligue des champions",
+    "spoiler_safe_body": "Événement en direct sur PSG - Arsenal",
+    "deep_link": "sporthub://football/match/ucl-psg-arsenal",
+    "is_live": true,
+    "attributes": {
+      "competition": "ucl",
+      "equipe": ["PSG", "Arsenal"],
+      "teams": [
+        { "name": "PSG", "country": "FRA" },
+        { "name": "Arsenal", "country": "ENG" }
+      ]
+    }
+  }'
+```
+

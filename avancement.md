@@ -9,7 +9,7 @@ Ce document suit l'avancement des 6 phases définies dans [`PLAN.md`](./PLAN.md)
 | Phase | Périmètre | Statut |
 |---|---|---|
 | **Phase 1** | Socle applicatif, Authentification, Accueil & Architecture Modulaire | ✅ Terminée |
-| **Phase 2** | Moteur de Notifications Personnalisées & Pont avec les Pipelines Existants | ⏳ À faire |
+| **Phase 2** | Moteur de Notifications Personnalisées & Pont avec les Pipelines Existants | ✅ Terminée |
 | **Phase 3** | Portail Football (100 % Natif) | ⏳ À faire |
 | **Phase 4** | Portail Cyclisme (100 % Natif) | ⏳ À faire |
 | **Phase 5** | Portail Échecs (100 % Natif) | ⏳ À faire |
@@ -90,7 +90,45 @@ La Phase 1 a été réalisée en 3 vagues de sous-agents Hydrogen en parallèle 
 
 ---
 
-## Prochaine étape : Phase 2
-- Évaluateur générique du DSL de règles + déduplication + envoi Expo Push (`supabase/functions/ingest-event/index.ts`) avec tests Deno.
-- Éditeur visuel de règles personnalisées dans `app/(tabs)/notifications.tsx` (modèles pré-remplis + constructeur personnalisé).
-- Pont webhook léger et non-bloquant (activé uniquement si `APP_WEBHOOK_URL` et `APP_WEBHOOK_SECRET` sont définis) dans `coupes-europe`, `courses-cyclistes` et `Echecs`.
+## Détail de la Phase 2 — Terminée ✅
+
+### Organisation exécutée
+La Phase 2 a été réalisée en 3 vagues de sous-agents Hydrogen en parallèle sur des périmètres strictement disjoints :
+1. **Étape 0** :
+   - *Pipeline Webhook Researcher* (`flash_lite`) : inspection lecture seule de `courses-cyclistes/notify.py`, `Echecs/run_pipeline.py` et des structures JSON réelles.
+   - *Notifications Infra Scaffolder* (`flash`) : installation de `expo-notifications` (`~0.29.14`) et `expo-device` (`~7.0.3`), configuration `app.json` et installation de Deno `2.9.8`.
+2. **Étape 1** :
+   - *Supabase Edge Function Engineer* (`flash`) : `supabase/functions/ingest-event/` (`dsl.ts`, `expoPush.ts`, `index.ts`, `index.test.ts`, `deno.json`) et mise à jour de `supabase/README.md`.
+   - *Notifications Client & Store Engineer* (`flash`) : `src/notifications/` (`types.ts`, `dsl.ts`, `push.ts`, `index.ts`) et `src/store/notifications.tsx` (`NotificationsProvider` + `useNotifications`, Realtime + fallback MMKV).
+   - *Cycling & Chess Webhook Integrator* (`flash`) : ponts webhook légers et non-bloquants dans `courses-cyclistes/notify.py` et `Echecs/run_pipeline.py`, plus guide prêt à l'emploi `docs/webhooks-coupes-europe.md` pour `Camelbaggy/coupes-europe` (dépôt non monté dans l'environnement).
+3. **Étape 2** :
+   - *Notifications UI & Editor Engineer* (`flash`) : branchement de `NotificationsProvider` dans `app/_layout.tsx` et éditeur visuel complet de règles dans `app/(tabs)/notifications.tsx`.
+   - *Notifications Unit Test Engineer* (`flash_lite`) : `src/__tests__/notifications.test.ts` couvrant le moteur DSL et tous les presets des 3 portails.
+
+### Travail accompli
+- **Edge Function `supabase/functions/ingest-event/`** :
+  - Authentification webhook temps constant (`X-Webhook-Secret` ou `Authorization: Bearer`).
+  - Évaluateur DSL complet (`all`/`any` récursif, `eq`, `neq`, `in`, `includes`, `lte`, `gte`, `lt`, `gt`, chemins pointés sur tableaux d'objets `teams.country`, normalisation accents/casse).
+  - Gestion DND (plage normale, passage minuit, exception live `dnd_allow_live_exceptions`) et mode Sans Spoiler (règle / profil global / par sport).
+  - Anti-doublon strict sur `sent_events(event_key, user_id)` (`23505` ignoré sans double envoi).
+  - Livraison Expo Push par lots de 100 max avec désactivation automatique des tokens `DeviceNotRegistered`.
+- **Couche cliente & Éditeur visuel (`src/notifications/`, `src/store/notifications.tsx`, `app/(tabs)/notifications.tsx`)** :
+  - CRUD complet des règles synchronisées en Realtime avec Supabase (et persistance locale MMKV en mode aperçu hors-ligne).
+  - Éditeur visuel 3 onglets (**Mes règles**, **Modèles** en 1 clic, **Historique** des alertes avec respect du mode Sans Spoiler) et modale constructeur dynamique par critères.
+  - Enregistrement du token Expo Push + canal Android `sport-alerts`.
+- **Ponts webhooks pipelines existants** :
+  - `Camelbaggy/courses-cyclistes/notify.py` : émission optionnelle `stage_result`, `french_top10`, `french_win` si `APP_WEBHOOK_URL` et `APP_WEBHOOK_SECRET` sont définis (zéro impact sur `ntfy`).
+  - `Camelbaggy/Echecs/run_pipeline.py` : émission optionnelle sur diff `round_start`, `game_result`, `eval_swing` (`>= 300 cp`).
+  - `docs/webhooks-coupes-europe.md` : module prêt à intégrer dans `Camelbaggy/coupes-europe` (`direct_clubs.py` et `notification_jour.py`).
+
+### Vérifications validées en Phase 2
+- `npm run typecheck` (`tsc --noEmit`) : **0 erreur**
+- `npm test` (`jest`) : **3 suites / 22 tests passés**
+- `npx expo-doctor` : **18/18 vérifications réussies**
+- `deno test --config supabase/functions/deno.json supabase/functions/` : **9/9 tests passés**
+- `python3 -m py_compile` (`courses-cyclistes/notify.py`, `Echecs/run_pipeline.py`) + tests inline : **OK**
+
+---
+
+## Prochaine étape : Phase 3
+- Portail Football 100 % natif (`src/portals/football/` et `app/football/`) consommant `coupes-europe` et `donnees-football` : Hub Football (Coupes d'Europe, Championnats, Internationales), Fiche Match détaillée, Classements et Fiches Clubs / Sélections / Joueurs.

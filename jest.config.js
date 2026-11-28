@@ -3,7 +3,7 @@ module.exports = {
   preset: 'ts-jest',
   testEnvironment: 'node',
   roots: ['<rootDir>'],
-  testPathIgnorePatterns: ['/node_modules/', '/.expo/', '/android/', '/ios/', '/dist/'],
+  testPathIgnorePatterns: ['/node_modules/', '/.expo/', '/android/', '/ios/', '/dist/', '/supabase/'],
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json'],
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',

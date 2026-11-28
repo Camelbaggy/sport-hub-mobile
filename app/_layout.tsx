@@ -11,6 +11,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
   AuthProvider,
   FavoritesProvider,
+  NotificationsProvider,
   PreferencesProvider,
   queryClient,
   queryPersister,
@@ -88,7 +89,9 @@ export default function RootLayout() {
         <AuthProvider>
           <PreferencesProvider>
             <FavoritesProvider>
-              <AuthGuardAndDeepLinkHandler />
+              <NotificationsProvider>
+                <AuthGuardAndDeepLinkHandler />
+              </NotificationsProvider>
             </FavoritesProvider>
           </PreferencesProvider>
         </AuthProvider>

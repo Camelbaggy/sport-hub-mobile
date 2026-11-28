@@ -46,6 +46,30 @@ export interface NotificationRuleRow {
   updated_at: string;
 }
 
+export interface PushTokenRow {
+  id: string;
+  user_id: string;
+  token: string;
+  platform: 'android' | 'ios' | 'web';
+  device_name: string | null;
+  active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SentEventRow {
+  id: string;
+  event_key: string;
+  user_id: string;
+  rule_id: string | null;
+  sport: string;
+  title: string;
+  body: string;
+  deep_link: string | null;
+  payload: Record<string, unknown>;
+  sent_at: string;
+}
+
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim() ?? '';
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim() ?? '';
 

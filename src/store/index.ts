@@ -16,6 +16,8 @@ export {
   type FavoriteRow,
   type NotificationRuleRow,
   type ProfileRow,
+  type PushTokenRow,
+  type SentEventRow,
 } from './supabase';
 
 export {
@@ -40,3 +42,9 @@ export {
   type FavoriteItem,
   type FavoritesContextValue,
 } from './favorites';
+
+export {
+  NotificationsProvider,
+  useNotifications,
+  type NotificationsContextValue,
+} from './notifications';
