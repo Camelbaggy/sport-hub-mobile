@@ -90,7 +90,8 @@
           "resizeMode": "contain",
           "backgroundColor": "#1E1B4B"
         }
-      ]
+      ],
+      "./plugins/withNotifeeMavenRepo"
     ],
     "experiments": {
       "typedRoutes": true
