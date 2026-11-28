@@ -1,4 +1,4 @@
-import { fetchJson, normalizeText } from '../http';
+import { normalizeText } from '../http';
 import type {
   PortalSummary,
   SearchableEntity,
@@ -8,126 +8,32 @@ import type {
   TodayEventStatus,
   UserFavorites,
 } from '../types';
+import {
+  FOOTBALL_BASES,
+  LEAGUE_CATALOG,
+  buildMatchDeepLink,
+  fetchEtatChampionnats,
+  fetchEuropeClubsIndex,
+  fetchInternationalesIndex,
+  fetchSoireesIndex,
+  flagCodeToEmoji,
+  getLeagueMeta,
+} from './api';
+import type { DayStateEntry, EtatChampionnatsPayload, LeagueDayState } from './types';
+
+export * from './types';
+export * from './colors';
+export * from './api';
 
 const DATA_SOURCES = {
-  etatChampionnats: 'https://camelbaggy.github.io/donnees-football/etat_championnats.json',
-  internationalesIndex: 'https://camelbaggy.github.io/donnees-football/internationales/index.json',
-  coupesEuropeSoirees: 'https://camelbaggy.github.io/coupes-europe/soirees/index.json',
+  etatChampionnats: `${FOOTBALL_BASES.donneesFootball}/etat_championnats.json`,
+  internationalesIndex: `${FOOTBALL_BASES.donneesFootball}/internationales/index.json`,
+  coupesEuropeSoirees: `${FOOTBALL_BASES.coupesEurope}/soirees/index.json`,
+  coupesEuropeClubs: `${FOOTBALL_BASES.coupesEurope}/clubs/index.json`,
 } as const;
 
-interface LeagueDayState {
-  statut: string;
-  matchs: number;
-  termines: number;
-}
-
-interface DayStateEntry {
-  statut: string;
-  ligues: Record<string, LeagueDayState>;
-  maj?: string;
-}
-
-type EtatChampionnatsPayload = Record<string, DayStateEntry>;
-
-interface InternationalEdition {
-  edition: number;
-  libelle: string;
-  jours: number;
-  matchs: number;
-  termines: number;
-  a_venir: number;
-  maj?: string;
-}
-
-interface InternationalCompetition {
-  nom: string;
-  court: string;
-  famille: string;
-  majeure: boolean;
-  editions: InternationalEdition[];
-}
-
-interface InternationalesIndexPayload {
-  maj?: string;
-  competitions?: Record<string, InternationalCompetition>;
-}
-
-interface SoireeFrenchMatch {
-  comp?: string;
-  match_id?: string;
-  home?: string;
-  away?: string;
-  home_fr?: boolean;
-  away_fr?: boolean;
-  score?: string;
-  statut?: string;
-}
-
-interface SoireeEntry {
-  date: string;
-  statut?: string;
-  matchs?: number;
-  termines?: number;
-  competitions?: Record<string, { matchs?: number; stage?: string; tour?: string }>;
-  francais?: SoireeFrenchMatch[];
-}
-
-interface LeagueCatalogItem {
-  code: string;
-  name: string;
-  shortName: string;
-  country: string;
-  flag: string;
-}
-
-const LEAGUE_CATALOG: LeagueCatalogItem[] = [
-  { code: 'fl1', name: 'Ligue 1', shortName: 'L1', country: 'France', flag: '🇫🇷' },
-  { code: 'l1', name: 'Ligue 1', shortName: 'L1', country: 'France', flag: '🇫🇷' },
-  { code: 'fl2', name: 'Ligue 2', shortName: 'L2', country: 'France', flag: '🇫🇷' },
-  { code: 'l2', name: 'Ligue 2', shortName: 'L2', country: 'France', flag: '🇫🇷' },
-  { code: 'pl', name: 'Premier League', shortName: 'PL', country: 'Angleterre', flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿' },
-  { code: 'liga', name: 'La Liga', shortName: 'Liga', country: 'Espagne', flag: '🇪🇸' },
-  { code: 'bl', name: 'Bundesliga', shortName: 'BL', country: 'Allemagne', flag: '🇩🇪' },
-  { code: 'bundesliga', name: 'Bundesliga', shortName: 'BL', country: 'Allemagne', flag: '🇩🇪' },
-  { code: 'sa', name: 'Serie A', shortName: 'SA', country: 'Italie', flag: '🇮🇹' },
-  { code: 'seriea', name: 'Serie A', shortName: 'SA', country: 'Italie', flag: '🇮🇹' },
-  { code: 'ucl', name: 'Ligue des champions', shortName: 'LDC', country: 'Europe', flag: '🇪🇺' },
-  { code: 'uel', name: 'Ligue Europa', shortName: 'UEL', country: 'Europe', flag: '🇪🇺' },
-  { code: 'uecl', name: 'Ligue Conférence', shortName: 'UECL', country: 'Europe', flag: '🇪🇺' },
-  { code: 'por', name: 'Liga Portugal', shortName: 'POR', country: 'Portugal', flag: '🇵🇹' },
-  { code: 'ned', name: 'Eredivisie', shortName: 'NED', country: 'Pays-Bas', flag: '🇳🇱' },
-  { code: 'bel', name: 'Pro League', shortName: 'BEL', country: 'Belgique', flag: '🇧🇪' },
-  { code: 'tur', name: 'Süper Lig', shortName: 'TUR', country: 'Turquie', flag: '🇹🇷' },
-  { code: 'gre', name: 'Super League', shortName: 'GRE', country: 'Grèce', flag: '🇬🇷' },
-  { code: 'aut', name: 'Bundesliga Autriche', shortName: 'AUT', country: 'Autriche', flag: '🇦🇹' },
-  { code: 'nor', name: 'Eliteserien', shortName: 'NOR', country: 'Norvège', flag: '🇳🇴' },
-];
-
-const LEAGUE_BY_CODE = new Map<string, LeagueCatalogItem>(
-  LEAGUE_CATALOG.map((item) => [item.code.toLowerCase(), item]),
-);
-
-const UNIQUE_SEARCHABLE_LEAGUES: LeagueCatalogItem[] = [
-  { code: 'fl1', name: 'Ligue 1', shortName: 'L1', country: 'France', flag: '🇫🇷' },
-  { code: 'fl2', name: 'Ligue 2', shortName: 'L2', country: 'France', flag: '🇫🇷' },
-  { code: 'pl', name: 'Premier League', shortName: 'PL', country: 'Angleterre', flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿' },
-  { code: 'liga', name: 'La Liga', shortName: 'Liga', country: 'Espagne', flag: '🇪🇸' },
-  { code: 'bl', name: 'Bundesliga', shortName: 'BL', country: 'Allemagne', flag: '🇩🇪' },
-  { code: 'sa', name: 'Serie A', shortName: 'SA', country: 'Italie', flag: '🇮🇹' },
-  { code: 'ucl', name: 'Ligue des champions', shortName: 'LDC', country: 'Europe', flag: '🇪🇺' },
-  { code: 'uel', name: 'Ligue Europa', shortName: 'UEL', country: 'Europe', flag: '🇪🇺' },
-  { code: 'uecl', name: 'Ligue Conférence', shortName: 'UECL', country: 'Europe', flag: '🇪🇺' },
-  { code: 'por', name: 'Liga Portugal', shortName: 'POR', country: 'Portugal', flag: '🇵🇹' },
-  { code: 'ned', name: 'Eredivisie', shortName: 'NED', country: 'Pays-Bas', flag: '🇳🇱' },
-  { code: 'bel', name: 'Pro League', shortName: 'BEL', country: 'Belgique', flag: '🇧🇪' },
-  { code: 'tur', name: 'Süper Lig', shortName: 'TUR', country: 'Turquie', flag: '🇹🇷' },
-  { code: 'gre', name: 'Super League', shortName: 'GRE', country: 'Grèce', flag: '🇬🇷' },
-  { code: 'aut', name: 'Bundesliga Autriche', shortName: 'AUT', country: 'Autriche', flag: '🇦🇹' },
-  { code: 'nor', name: 'Eliteserien', shortName: 'NOR', country: 'Norvège', flag: '🇳🇴' },
-];
-
 function getLeagueLabel(code: string): string {
-  return LEAGUE_BY_CODE.get(code.toLowerCase())?.name ?? code.toUpperCase();
+  return getLeagueMeta(code)?.name ?? code.toUpperCase();
 }
 
 function getTodayIsoDate(): string {
@@ -272,8 +178,8 @@ const notificationSchema: SportNotificationSchema = {
 
 async function fetchTodaySummary(favorites: UserFavorites): Promise<PortalSummary> {
   const [etat, soirees] = await Promise.all([
-    fetchJson<EtatChampionnatsPayload>(DATA_SOURCES.etatChampionnats),
-    fetchJson<SoireeEntry[]>(DATA_SOURCES.coupesEuropeSoirees),
+    fetchEtatChampionnats(),
+    fetchSoireesIndex(),
   ]);
 
   const events: TodayEventItem[] = [];
@@ -314,7 +220,7 @@ async function fetchTodaySummary(favorites: UserFavorites): Promise<PortalSummar
     }
   }
 
-  if (Array.isArray(soirees) && soirees.length > 0) {
+  if (soirees.length > 0) {
     const latestSoiree = soirees[0];
     if (latestSoiree && Array.isArray(latestSoiree.francais)) {
       const soireeFinished = latestSoiree.statut === 'complet';
@@ -336,7 +242,14 @@ async function fetchTodaySummary(favorites: UserFavorites): Promise<PortalSummar
           scoreOrResult: m.score,
           spoilerSafeLabel: `${m.home} – ${m.away} (${compLabel})`,
           timeLabel: latestSoiree.date,
-          deepLink: m.match_id ? `/football/match/${encodeURIComponent(m.match_id)}` : '/football',
+          deepLink: m.match_id
+            ? buildMatchDeepLink({
+                matchId: m.match_id,
+                source: 'europe',
+                date: latestSoiree.date,
+                comp: m.comp,
+              })
+            : '/football',
           highlight:
             isFavoriteMatch(favorites, matchId, m.home) ||
             isFavoriteMatch(favorites, matchId, m.away),
@@ -376,8 +289,10 @@ async function searchEntities(query: string): Promise<SearchableEntity[]> {
   const normQuery = normalizeText(query);
   const results: SearchableEntity[] = [];
 
-  for (const league of UNIQUE_SEARCHABLE_LEAGUES) {
-    const haystack = normalizeText(`${league.name} ${league.shortName} ${league.code} ${league.country}`);
+  for (const league of LEAGUE_CATALOG) {
+    const haystack = normalizeText(
+      `${league.name} ${league.shortName} ${league.code} ${league.country}`,
+    );
     if (!normQuery || haystack.includes(normQuery)) {
       results.push({
         id: league.code,
@@ -388,12 +303,16 @@ async function searchEntities(query: string): Promise<SearchableEntity[]> {
         flag: league.flag,
         badge: league.shortName,
         deepLink: `/football?league=${encodeURIComponent(league.code)}`,
-        metadata: { code: league.code },
+        metadata: { code: league.code, tier: league.tier },
       });
     }
   }
 
-  const intl = await fetchJson<InternationalesIndexPayload>(DATA_SOURCES.internationalesIndex);
+  const [intl, europeClubs] = await Promise.all([
+    fetchInternationalesIndex(),
+    fetchEuropeClubsIndex(),
+  ]);
+
   if (intl?.competitions) {
     for (const [key, comp] of Object.entries(intl.competitions)) {
       const haystack = normalizeText(`${comp.nom} ${comp.court} ${key} ${comp.famille}`);
@@ -414,6 +333,33 @@ async function searchEntities(query: string): Promise<SearchableEntity[]> {
             famille: comp.famille,
             majeure: comp.majeure,
             editionsCount: comp.editions?.length ?? 0,
+          },
+        });
+      }
+    }
+  }
+
+  if (europeClubs && Array.isArray(europeClubs.clubs)) {
+    for (const club of europeClubs.clubs) {
+      const haystack = normalizeText(
+        `${club.nom} ${club.nom_officiel} ${club.nom_court} ${club.pays} ${club.code_pays}`,
+      );
+      if (!normQuery || haystack.includes(normQuery)) {
+        const compsBadge = club.competitions?.map((c) => c.toUpperCase()).join(' / ');
+        results.push({
+          id: club.id,
+          sport: 'football',
+          entityType: 'club',
+          name: club.nom,
+          subtitle: compsBadge ? `${club.pays} • ${compsBadge}` : club.pays,
+          flag: flagCodeToEmoji(club.drapeau || club.code_pays),
+          badge: club.nom_court,
+          deepLink: `/football/club/${encodeURIComponent(club.id)}`,
+          metadata: {
+            code_pays: club.code_pays,
+            francais: club.francais,
+            competitions: club.competitions,
+            logo: club.logos?.['70'],
           },
         });
       }

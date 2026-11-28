@@ -10,7 +10,7 @@ Ce document suit l'avancement des 6 phases définies dans [`PLAN.md`](./PLAN.md)
 |---|---|---|
 | **Phase 1** | Socle applicatif, Authentification, Accueil & Architecture Modulaire | ✅ Terminée |
 | **Phase 2** | Moteur de Notifications Personnalisées & Pont avec les Pipelines Existants | ✅ Terminée |
-| **Phase 3** | Portail Football (100 % Natif) | ⏳ À faire |
+| **Phase 3** | Portail Football (100 % Natif) | ✅ Terminée |
 | **Phase 4** | Portail Cyclisme (100 % Natif) | ⏳ À faire |
 | **Phase 5** | Portail Échecs (100 % Natif) | ⏳ À faire |
 | **Phase 6** | Widgets Natifs & Suivi en Direct (Android Glance/Notifee + iOS WidgetKit/ActivityKit) | ⏳ À faire |
@@ -130,5 +130,41 @@ La Phase 2 a été réalisée en 3 vagues de sous-agents Hydrogen en parallèle 
 
 ---
 
-## Prochaine étape : Phase 3
-- Portail Football 100 % natif (`src/portals/football/` et `app/football/`) consommant `coupes-europe` et `donnees-football` : Hub Football (Coupes d'Europe, Championnats, Internationales), Fiche Match détaillée, Classements et Fiches Clubs / Sélections / Joueurs.
+## Détail de la Phase 3 — Terminée ✅
+
+### Organisation exécutée
+La Phase 3 a été réalisée en 3 vagues de sous-agents en parallèle sur des périmètres strictement disjoints :
+1. **Étape 0** :
+   - *Coupes Europe Schema Researcher* : inspection lecture seule des schémas JSON réels (`soirees/index.json`, `soirees/<date>.json`, `clubs/index.json`, `clubs/<id>.json`, `clubs/programme.json`, `clubs/europe.json`) et de la logique exacte de `couleurs.py`.
+   - *Donnees Football Schema Researcher* : inspection lecture seule de `etat_championnats.json`, `championnats/saisons.json`, `championnats/<ligue>/<saison>/`, `championnats/clubs/`, `internationales/index.json`, `internationales/<comp>/<edition>/` et `internationales/fiches/`.
+2. **Étape 1** :
+   - Contrat TypeScript partagé défini par l'Orchestrator (`src/portals/football/types.ts`).
+   - *Football Data & Colors Engineer* : portage 1:1 de `couleurs.py` (`src/portals/football/colors.ts`), client JSON multi-sources (`src/portals/football/api.ts`) et enrichissement de la recherche universelle (`src/portals/football/index.ts`).
+   - *Football UI Components Engineer* : composants natifs dédiés (`src/portals/football/components/` : `TeamBadge.tsx`, `MatchCard.tsx`, `StandingsTable.tsx`, `FollowEntityButton.tsx`).
+3. **Étape 2** :
+   - *Football Hub & Navigation Engineer* : `app/football/_layout.tsx` et Hub Football complet 3 onglets dans `app/football/index.tsx`.
+   - *Football Match & Entity Screens Engineer* : écrans natifs `app/football/match/[id].tsx`, `app/football/club/[id].tsx`, `app/football/selection/[code].tsx` et `app/football/player/[id].tsx`.
+   - *Football Unit Test Engineer* : `src/__tests__/footballColors.test.ts` et `src/__tests__/footballApi.test.ts`.
+
+### Travail accompli
+- **Couche données & couleurs (`src/portals/football/`)** :
+  - `types.ts` : types TypeScript stricts calqués sur les schémas réels de `coupes-europe` et `donnees-football`.
+  - `colors.ts` : portage exact de `couleurs.py` (CIELAB D65 `deltaE76`, contraste WCAG 2.1, détection de conflit `< 25.0` sans jamais modifier le domicile, génération de bordure et d'encre contrastée `>= 4.5` sur fonds sombres).
+  - `api.ts` : clients typés pour Coupes d'Europe (`soirees/`, `clubs/`, `programme.json`), Championnats (`saisons.json`, `index.json`, `<date>.json`, `programme.json`, `clubs/espn-<id>.json`), Internationales (`index.json`, `<comp>/<edition>/`, `classements.json`, `fiches/selections/`, `fiches/joueurs/`), résolution unifiée de match (`findMatchByContext`) et de club (`fetchClubUnified`), conversion drapeaux (`flagCodeToEmoji`) et deep links (`buildMatchDeepLink`).
+  - `index.ts` : recherche universelle enrichie avec les clubs européens (`clubs/index.json` → `/football/club/<id>`).
+- **Composants natifs Football (`src/portals/football/components/`)** :
+  - `TeamBadge`, `MatchCard` (couleurs d'équipe, mode Sans Spoiler, buteurs, TAB), `StandingsTable` (zones colorées LDC/playoff/relégation, mise en avant FR/favoris), `FollowEntityButton` (favori + création d'alerte 1-clic dans `useNotifications`).
+- **Écrans natifs (`app/football/`)** :
+  - **Hub Football** (`index.tsx`) : 3 onglets (**Coupes d'Europe**, **Championnats** 6 majeurs + 7 secondaires, **Internationales**) avec sous-vues Matchs/Soirées, Classements/Groupes, Programme, focus clubs français et prise en charge des paramètres de deep link (`?tab=`, `?league=`, `?competition=`, `?date=`).
+  - **Fiche Match** (`match/[id].tsx`) : scoreboard aux couleurs calculées par `resolveMatchColors`, partage deep link `sporthub://football/match/...`, mode Sans Spoiler avec révélation locale, onglets **Résumé & Timeline** (résumé IA/déterministe, Homme du match, événements chronologiques), **Stats & xG** (`Match`/`1ère MT`/`2ème MT`, badge Opta, barres comparatives, momentum) et **Compositions** (formations, notes colorées, tiroir de facteurs/stats par joueur).
+  - **Fiches Club (`club/[id].tsx`), Sélection (`selection/[code].tsx`) & Joueur (`player/[id].tsx`)** : bouton « Suivre » (favori + alerte rapide), forme récente, classements, matchs, effectif groupé par poste, stats et extrait Wikipédia.
+
+### Vérifications validées en Phase 3
+- `npm run typecheck` (`tsc --noEmit`) : **0 erreur**
+- `npm test` (`jest`) : **5 suites / 49 tests passés**
+- `npx expo-doctor` : **18/18 vérifications réussies**
+
+---
+
+## Prochaine étape : Phase 4
+- Portail Cyclisme 100 % natif (`src/portals/cycling/` et `app/cycling/`) consommant `courses-cyclistes` et `courses-cyclistes-archives` : Hub Cyclisme (dernières étapes, calendrier filtrable, victoires françaises), Fiche Course & Étape, Classement UCI et Fiches Coureurs.
