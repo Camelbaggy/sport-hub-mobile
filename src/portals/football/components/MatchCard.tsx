@@ -2,6 +2,7 @@ import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 
 import { TABULAR_NUMS } from '@/ui';
+import { flagCodeToEmoji } from '../api';
 import type { FootballMatch } from '../types';
 import { TeamBadge } from './TeamBadge';
 
@@ -96,6 +97,12 @@ export function MatchCard({
 
   const homeIsFrench = highlightFrench && Boolean(match.home_team.is_french);
   const awayIsFrench = highlightFrench && Boolean(match.away_team.is_french);
+  const homeFlag = highlightFrench
+    ? flagCodeToEmoji(match.home_team.country) || flagCodeToEmoji(match.home_team.flag)
+    : '';
+  const awayFlag = highlightFrench
+    ? flagCodeToEmoji(match.away_team.country) || flagCodeToEmoji(match.away_team.flag)
+    : '';
 
   const resolvedHomeColor =
     homeColor?.trim() || match.home_team.shirt_color?.trim() || '#202B3D';
@@ -227,7 +234,7 @@ export function MatchCard({
               alignItems: 'center',
               flex: 1,
               minWidth: 0,
-              gap: 8,
+              gap: 6,
             }}
           >
             <TeamBadge
@@ -249,6 +256,7 @@ export function MatchCard({
             >
               {match.home_team.name}
             </Text>
+            {homeFlag ? <Text style={{ fontSize: 13 }}>{homeFlag}</Text> : null}
           </View>
           {renderScoreText(
             homeScore,
@@ -273,7 +281,7 @@ export function MatchCard({
               alignItems: 'center',
               flex: 1,
               minWidth: 0,
-              gap: 8,
+              gap: 6,
             }}
           >
             <TeamBadge
@@ -295,6 +303,7 @@ export function MatchCard({
             >
               {match.away_team.name}
             </Text>
+            {awayFlag ? <Text style={{ fontSize: 13 }}>{awayFlag}</Text> : null}
           </View>
           {renderScoreText(
             awayScore,

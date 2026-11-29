@@ -28,6 +28,7 @@ import {
   fetchLeagueSeasons,
   fetchSoiree,
   fetchSoireesIndex,
+  flagCodeToEmoji,
   getLeagueMeta,
 } from '@/portals/football/api';
 import { resolveMatchColors } from '@/portals/football/colors';
@@ -126,6 +127,35 @@ const DEFAULT_INTL_TABS: Array<{ code: string; label: string; accent: string }> 
   { code: 'ldn', label: 'Ligue des nations', accent: '#2DD4BF' },
 ];
 
+const DEFAULT_CLUB_CUP_INTL_TABS: Array<{ code: string; label: string; accent: string }> = [
+  { code: 'cdmc', label: 'CdM clubs', accent: '#E0A96D' },
+  { code: 'ci', label: 'Intercont.', accent: '#C4B5FD' },
+];
+
+const CLUB_CUP_TAB_LABELS: Record<string, string> = {
+  cdmc: 'CdM clubs',
+  cdm_clubs: 'CdM clubs',
+  ci: 'Intercont.',
+  intercontinentale: 'Intercont.',
+};
+
+const CLUB_CUP_INTL_CODES = new Set(['cdmc', 'cdm_clubs', 'ci', 'intercontinentale']);
+
+function isClubCupIntlCode(code: string): boolean {
+  return CLUB_CUP_INTL_CODES.has(code.trim().toLowerCase());
+}
+
+function isClubInternationalComp(compCode: string, comp?: InternationalCompetition): boolean {
+  if (comp?.famille?.trim().toLowerCase() === 'clubs') {
+    return true;
+  }
+  if (isClubCupIntlCode(compCode)) {
+    return true;
+  }
+  const nom = (comp?.nom ?? '').toLowerCase();
+  return nom.includes('clubs') || nom.includes('intercontinentale');
+}
+
 function getCompetitionAccent(code?: string): string {
   if (!code) return COLORS.primary;
   const norm = code.toLowerCase().trim();
@@ -133,6 +163,8 @@ function getCompetitionAccent(code?: string): string {
   if (norm.includes('ucl') || norm.includes('ldc')) return '#38BDF8';
   if (norm.includes('uecl')) return '#34D399';
   if (norm.includes('uel')) return '#FB923C';
+  if (norm.includes('cdmc') || norm.includes('club')) return '#E0A96D';
+  if (norm.includes('intercont') || norm === 'ci') return '#C4B5FD';
   if (norm.includes('cdm') || norm.includes('world')) return '#F472B6';
   if (norm.includes('euro')) return '#818CF8';
   if (norm.includes('ldn') || norm.includes('nations')) return '#2DD4BF';
@@ -445,6 +477,12 @@ function UpcomingMatchesGroupCard({
         const awayShort = item.away_team?.short || 'TBD';
         const homeIsFr = highlightFrench && Boolean(item.home_team?.is_french);
         const awayIsFr = highlightFrench && Boolean(item.away_team?.is_french);
+        const homeFlag = highlightFrench
+          ? flagCodeToEmoji(item.home_team?.country) || flagCodeToEmoji(item.home_team?.flag)
+          : '';
+        const awayFlag = highlightFrench
+          ? flagCodeToEmoji(item.away_team?.country) || flagCodeToEmoji(item.away_team?.flag)
+          : '';
 
         const centerPill = timeLabel || dateLabel;
         const metaLine = [timeLabel ? dateLabel : '', roundLabel].filter(Boolean).join(' · ');
@@ -467,17 +505,25 @@ function UpcomingMatchesGroupCard({
                 gap: 8,
               }}
             >
-              {/* Home team (right-aligned) */}
+              {/* Home team (right-aligned, logo left + name + flag right) */}
               <View
                 style={{
                   flex: 1,
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'flex-end',
-                  gap: 6,
+                  gap: 5,
                   minWidth: 0,
                 }}
               >
+                <TeamBadge
+                  name={homeName}
+                  shortName={homeShort}
+                  logo={item.home_team?.logo}
+                  color={item.home_team?.shirt_color || '#202B3D'}
+                  size={18}
+                  isFrench={homeIsFr}
+                />
                 <Text
                   numberOfLines={1}
                   style={{
@@ -495,14 +541,7 @@ function UpcomingMatchesGroupCard({
                 >
                   {homeName}
                 </Text>
-                <TeamBadge
-                  name={homeName}
-                  shortName={homeShort}
-                  logo={item.home_team?.logo}
-                  color={item.home_team?.shirt_color || '#202B3D'}
-                  size={18}
-                  isFrench={homeIsFr}
-                />
+                {homeFlag ? <Text style={{ fontSize: 12 }}>{homeFlag}</Text> : null}
               </View>
 
               {/* Center kickoff/date pill */}
@@ -530,14 +569,14 @@ function UpcomingMatchesGroupCard({
                 </Text>
               </View>
 
-              {/* Away team (left-aligned) */}
+              {/* Away team (left-aligned, logo left + name + flag right) */}
               <View
                 style={{
                   flex: 1,
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'flex-start',
-                  gap: 6,
+                  gap: 5,
                   minWidth: 0,
                 }}
               >
@@ -566,6 +605,7 @@ function UpcomingMatchesGroupCard({
                 >
                   {awayName}
                 </Text>
+                {awayFlag ? <Text style={{ fontSize: 12 }}>{awayFlag}</Text> : null}
               </View>
             </View>
 
@@ -647,6 +687,10 @@ function FrenchClubFocusCard({
           : null;
 
   const visibleGoals = !spoilerHidden && Array.isArray(focus.goals) ? focus.goals : [];
+  const homeFlag =
+    flagCodeToEmoji(focus.home_team.country) || flagCodeToEmoji(focus.home_team.flag);
+  const awayFlag =
+    flagCodeToEmoji(focus.away_team.country) || flagCodeToEmoji(focus.away_team.flag);
 
   return (
     <Card
@@ -707,7 +751,7 @@ function FrenchClubFocusCard({
         )}
       </View>
 
-      {/* Inset #0E1420 Scoreline Box with centered full team names + badges flanking ScorePill */}
+      {/* Inset #0E1420 Scoreline Box with centered full team names + badges left & flags right */}
       <View
         style={{
           backgroundColor: '#0E1420',
@@ -731,10 +775,18 @@ function FrenchClubFocusCard({
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'flex-end',
-              gap: 7,
+              gap: 6,
               minWidth: 0,
             }}
           >
+            <TeamBadge
+              name={focus.home_team.name}
+              shortName={focus.home_team.short}
+              logo={focus.home_team.logo}
+              color={homeColor}
+              size={22}
+              isFrench={focus.home_team.is_french}
+            />
             <Text
               numberOfLines={2}
               style={{
@@ -747,14 +799,7 @@ function FrenchClubFocusCard({
             >
               {focus.home_team.name}
             </Text>
-            <TeamBadge
-              name={focus.home_team.name}
-              shortName={focus.home_team.short}
-              logo={focus.home_team.logo}
-              color={homeColor}
-              size={22}
-              isFrench={focus.home_team.is_french}
-            />
+            {homeFlag ? <Text style={{ fontSize: 12 }}>{homeFlag}</Text> : null}
           </View>
 
           <View style={{ paddingHorizontal: 8 }}>
@@ -767,7 +812,7 @@ function FrenchClubFocusCard({
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'flex-start',
-              gap: 7,
+              gap: 6,
               minWidth: 0,
             }}
           >
@@ -791,6 +836,7 @@ function FrenchClubFocusCard({
             >
               {focus.away_team.name}
             </Text>
+            {awayFlag ? <Text style={{ fontSize: 12 }}>{awayFlag}</Text> : null}
           </View>
         </View>
       </View>
@@ -905,8 +951,8 @@ export default function FootballHubScreen() {
   // --- Navigation / Selection State ---
   const [activeSpace, setActiveSpace] = useState<MainSpace>('europe');
 
-  // Europe state
-  const [selectedEuropeComp, setSelectedEuropeComp] = useState<EuropeCompKey>('ucl');
+  // Coupes state (UEFA club cups + international club cups like CdM clubs / Intercont.)
+  const [selectedEuropeComp, setSelectedEuropeComp] = useState<string>('ucl');
   const [selectedEuropeDate, setSelectedEuropeDate] = useState<string | null>(null);
   const [europeDateDropdownOpen, setEuropeDateDropdownOpen] = useState(false);
 
@@ -920,6 +966,10 @@ export default function FootballHubScreen() {
   const [selectedIntlEdition, setSelectedIntlEdition] = useState<number | null>(null);
   const [selectedIntlDate, setSelectedIntlDate] = useState<string | null>(null);
   const [intlDateDropdownOpen, setIntlDateDropdownOpen] = useState(false);
+
+  const isSelectedUefaComp = isEuropeCompKey(selectedEuropeComp);
+  const isEuropeIntlClubCup = activeSpace === 'europe' && !isSelectedUefaComp;
+  const isShowingIntlData = activeSpace === 'international' || isEuropeIntlClubCup;
 
   // Sync URL search params (deep links from Home / Universal Search)
   useEffect(() => {
@@ -935,6 +985,11 @@ export default function FootballHubScreen() {
         setActiveSpace('europe');
         setSelectedEuropeComp(canonical);
         setSelectedEuropeDate(rawDate || null);
+      } else if (isClubCupIntlCode(canonical)) {
+        setActiveSpace('europe');
+        setSelectedEuropeComp(canonical);
+        setSelectedIntlEdition(null);
+        setSelectedIntlDate(rawDate || null);
       } else {
         setActiveSpace('leagues');
         setSelectedLeague(canonical);
@@ -944,10 +999,21 @@ export default function FootballHubScreen() {
     }
 
     if (rawComp) {
-      setActiveSpace('international');
-      setSelectedIntlComp(rawComp);
-      setSelectedIntlEdition(null);
-      setSelectedIntlDate(rawDate || null);
+      if (isEuropeCompKey(rawComp)) {
+        setActiveSpace('europe');
+        setSelectedEuropeComp(rawComp);
+        setSelectedEuropeDate(rawDate || null);
+      } else if (isClubCupIntlCode(rawComp)) {
+        setActiveSpace('europe');
+        setSelectedEuropeComp(rawComp);
+        setSelectedIntlEdition(null);
+        setSelectedIntlDate(rawDate || null);
+      } else {
+        setActiveSpace('international');
+        setSelectedIntlComp(rawComp);
+        setSelectedIntlEdition(null);
+        setSelectedIntlDate(rawDate || null);
+      }
       return;
     }
 
@@ -965,10 +1031,14 @@ export default function FootballHubScreen() {
   // Space 1: Coupes d'Europe Queries
   // ===========================================================================
 
+  const activeUefaComp: EuropeCompKey = isEuropeCompKey(selectedEuropeComp)
+    ? selectedEuropeComp
+    : 'ucl';
+
   const soireesIndexQuery = useQuery({
     queryKey: ['football', 'europe', 'soirees-index'],
     queryFn: fetchSoireesIndex,
-    enabled: activeSpace === 'europe',
+    enabled: activeSpace === 'europe' && isSelectedUefaComp,
   });
 
   const europeClubsIndexQuery = useQuery({
@@ -992,10 +1062,10 @@ export default function FootballHubScreen() {
 
   const compSoirees = useMemo(() => {
     const filtered = sortedSoirees.filter(
-      (entry) => (entry.competitions?.[selectedEuropeComp]?.matchs ?? 0) > 0,
+      (entry) => (entry.competitions?.[activeUefaComp]?.matchs ?? 0) > 0,
     );
     return (filtered.length > 0 ? filtered : sortedSoirees).slice(0, 12);
-  }, [sortedSoirees, selectedEuropeComp]);
+  }, [sortedSoirees, activeUefaComp]);
 
   const effectiveEuropeDate = useMemo(() => {
     if (selectedEuropeDate) {
@@ -1007,13 +1077,13 @@ export default function FootballHubScreen() {
   const soireeQuery = useQuery({
     queryKey: ['football', 'europe', 'soiree', effectiveEuropeDate],
     queryFn: () => fetchSoiree(effectiveEuropeDate!),
-    enabled: activeSpace === 'europe' && Boolean(effectiveEuropeDate),
+    enabled: activeSpace === 'europe' && isSelectedUefaComp && Boolean(effectiveEuropeDate),
   });
 
   const europeProgrammeQuery = useQuery({
     queryKey: ['football', 'europe', 'programme'],
     queryFn: fetchEuropeProgramme,
-    enabled: activeSpace === 'europe',
+    enabled: activeSpace === 'europe' && isSelectedUefaComp,
   });
 
   // ===========================================================================
@@ -1074,40 +1144,86 @@ export default function FootballHubScreen() {
   });
 
   // ===========================================================================
-  // Space 3: Sélections / Internationales Queries
+  // Space 3: Sélections & Internationales Club Cups Queries
   // ===========================================================================
 
   const internationalesIndexQuery = useQuery({
     queryKey: ['football', 'international', 'index'],
     queryFn: fetchInternationalesIndex,
-    enabled: activeSpace === 'international',
+    enabled: activeSpace === 'europe' || activeSpace === 'international',
   });
 
-  const intlCompetitions = useMemo<IntlCompEntry[]>(() => {
+  const { clubCupIntlCompetitions, selectionIntlCompetitions } = useMemo(() => {
     const comps = internationalesIndexQuery.data?.competitions;
-    if (!comps) return [];
+    if (!comps) {
+      return {
+        clubCupIntlCompetitions: [] as IntlCompEntry[],
+        selectionIntlCompetitions: [] as IntlCompEntry[],
+      };
+    }
 
-    const orderPriority: Record<string, number> = { cdm: 0, euro: 1, ldn: 2 };
-    return Object.entries(comps)
-      .sort(([codeA, a], [codeB, b]) => {
-        const pA = orderPriority[codeA] ?? (a.majeure ? 10 : 20);
-        const pB = orderPriority[codeB] ?? (b.majeure ? 10 : 20);
-        if (pA !== pB) return pA - pB;
-        return codeA.localeCompare(codeB);
-      })
-      .map(([compCode, comp]) => ({
-        compCode,
-        comp,
-        editions: [...(comp.editions ?? [])].sort((a, b) => b.edition - a.edition),
-      }))
-      .filter((entry) => entry.editions.length > 0);
+    const clubOrderPriority: Record<string, number> = {
+      cdmc: 0,
+      cdm_clubs: 0,
+      ci: 1,
+      intercontinentale: 1,
+    };
+    const selectionOrderPriority: Record<string, number> = {
+      cdm: 0,
+      euro: 1,
+      ldn: 2,
+    };
+
+    const clubEntries: IntlCompEntry[] = [];
+    const selectionEntries: IntlCompEntry[] = [];
+
+    for (const [compCode, comp] of Object.entries(comps)) {
+      const editions = [...(comp.editions ?? [])].sort((a, b) => b.edition - a.edition);
+      if (editions.length === 0) continue;
+      const entry: IntlCompEntry = { compCode, comp, editions };
+      if (isClubInternationalComp(compCode, comp)) {
+        clubEntries.push(entry);
+      } else {
+        selectionEntries.push(entry);
+      }
+    }
+
+    clubEntries.sort((a, b) => {
+      const pA = clubOrderPriority[a.compCode] ?? 10;
+      const pB = clubOrderPriority[b.compCode] ?? 10;
+      if (pA !== pB) return pA - pB;
+      return a.compCode.localeCompare(b.compCode);
+    });
+
+    selectionEntries.sort((a, b) => {
+      const pA = selectionOrderPriority[a.compCode] ?? (a.comp.majeure ? 10 : 20);
+      const pB = selectionOrderPriority[b.compCode] ?? (b.comp.majeure ? 10 : 20);
+      if (pA !== pB) return pA - pB;
+      return a.compCode.localeCompare(b.compCode);
+    });
+
+    return {
+      clubCupIntlCompetitions: clubEntries,
+      selectionIntlCompetitions: selectionEntries,
+    };
   }, [internationalesIndexQuery.data]);
 
   const activeIntlEntry = useMemo<IntlCompEntry | null>(() => {
-    if (intlCompetitions.length === 0) return null;
-    const found = intlCompetitions.find((c) => c.compCode === selectedIntlComp);
-    return found ?? intlCompetitions[0];
-  }, [intlCompetitions, selectedIntlComp]);
+    if (isEuropeIntlClubCup) {
+      if (clubCupIntlCompetitions.length === 0) return null;
+      const found = clubCupIntlCompetitions.find((c) => c.compCode === selectedEuropeComp);
+      return found ?? clubCupIntlCompetitions[0];
+    }
+    if (selectionIntlCompetitions.length === 0) return null;
+    const found = selectionIntlCompetitions.find((c) => c.compCode === selectedIntlComp);
+    return found ?? selectionIntlCompetitions[0];
+  }, [
+    isEuropeIntlClubCup,
+    clubCupIntlCompetitions,
+    selectedEuropeComp,
+    selectionIntlCompetitions,
+    selectedIntlComp,
+  ]);
 
   const activeIntlEdition = useMemo<InternationalEdition | null>(() => {
     if (!activeIntlEntry) return null;
@@ -1129,7 +1245,7 @@ export default function FootballHubScreen() {
     queryFn: () =>
       fetchInternationalEditionIndex(activeIntlEntry!.compCode, activeIntlEdition!.edition),
     enabled:
-      activeSpace === 'international' && Boolean(activeIntlEntry) && Boolean(activeIntlEdition),
+      isShowingIntlData && Boolean(activeIntlEntry) && Boolean(activeIntlEdition),
   });
 
   const sortedIntlDays = useMemo(() => {
@@ -1167,7 +1283,7 @@ export default function FootballHubScreen() {
         effectiveIntlDate!,
       ),
     enabled:
-      activeSpace === 'international' &&
+      isShowingIntlData &&
       Boolean(activeIntlEntry) &&
       Boolean(activeIntlEdition) &&
       Boolean(effectiveIntlDate),
@@ -1184,7 +1300,7 @@ export default function FootballHubScreen() {
     queryFn: () =>
       fetchInternationalClassements(activeIntlEntry!.compCode, activeIntlEdition!.edition),
     enabled:
-      activeSpace === 'international' && Boolean(activeIntlEntry) && Boolean(activeIntlEdition),
+      isShowingIntlData && Boolean(activeIntlEntry) && Boolean(activeIntlEdition),
   });
 
   const intlProgrammeQuery = useQuery({
@@ -1198,7 +1314,7 @@ export default function FootballHubScreen() {
     queryFn: () =>
       fetchInternationalProgramme(activeIntlEntry!.compCode, activeIntlEdition!.edition),
     enabled:
-      activeSpace === 'international' && Boolean(activeIntlEntry) && Boolean(activeIntlEdition),
+      isShowingIntlData && Boolean(activeIntlEntry) && Boolean(activeIntlEdition),
   });
 
   // ===========================================================================
@@ -1236,6 +1352,7 @@ export default function FootballHubScreen() {
 
   const isRefreshing =
     (activeSpace === 'europe' &&
+      isSelectedUefaComp &&
       (soireesIndexQuery.isRefetching ||
         soireeQuery.isRefetching ||
         europeProgrammeQuery.isRefetching)) ||
@@ -1244,7 +1361,7 @@ export default function FootballHubScreen() {
         leagueDayIndexQuery.isRefetching ||
         leagueDayQuery.isRefetching ||
         leagueProgrammeQuery.isRefetching)) ||
-    (activeSpace === 'international' &&
+    (isShowingIntlData &&
       (internationalesIndexQuery.isRefetching ||
         intlEditionIndexQuery.isRefetching ||
         intlDayQuery.isRefetching ||
@@ -1252,7 +1369,7 @@ export default function FootballHubScreen() {
         intlProgrammeQuery.isRefetching));
 
   const handleRefresh = useCallback(() => {
-    if (activeSpace === 'europe') {
+    if (activeSpace === 'europe' && isSelectedUefaComp) {
       void soireesIndexQuery.refetch();
       void europeClubsIndexQuery.refetch();
       if (effectiveEuropeDate) void soireeQuery.refetch();
@@ -1292,6 +1409,7 @@ export default function FootballHubScreen() {
     intlDayQuery,
     intlEditionIndexQuery,
     intlProgrammeQuery,
+    isSelectedUefaComp,
     leagueDayIndexQuery,
     leagueDayQuery,
     leagueProgrammeQuery,
@@ -1320,14 +1438,14 @@ export default function FootballHubScreen() {
   // Derived Data for Rendering
   // ===========================================================================
 
-  const europeCompAccent = getCompetitionAccent(selectedEuropeComp);
+  const europeCompAccent = getCompetitionAccent(activeUefaComp);
   const europeCompBlock: CompetitionBlock | undefined =
-    soireeQuery.data?.competitions?.[selectedEuropeComp];
+    soireeQuery.data?.competitions?.[activeUefaComp];
   const europeFocusItems: FrenchClubFocus[] = europeCompBlock?.french_clubs_focus ?? [];
   const europeMatches: FootballMatch[] = europeCompBlock?.matches ?? [];
   const europeStandings: StandingRow[] = europeCompBlock?.standings ?? [];
   const europeUpcoming: UpcomingMatchItem[] =
-    europeProgrammeQuery.data?.competitions?.[selectedEuropeComp] ?? [];
+    europeProgrammeQuery.data?.competitions?.[activeUefaComp] ?? [];
 
   const selectedLeagueMeta = useMemo(
     () =>
@@ -1362,14 +1480,26 @@ export default function FootballHubScreen() {
   }, [activeIntlEntry, intlDayQuery.data]);
 
   // Competition TabsBar items
-  const europeTabs = useMemo<TabBarItem<EuropeCompKey>[]>(
-    () => [
+  const europeTabs = useMemo<TabBarItem<string>[]>(() => {
+    const uefaTabs: TabBarItem<string>[] = [
       { key: 'ucl', label: 'Ligue des Champions', accentColor: '#38BDF8' },
       { key: 'uel', label: 'Ligue Europa', accentColor: '#FB923C' },
       { key: 'uecl', label: 'Ligue Conférence', accentColor: '#34D399' },
-    ],
-    [],
-  );
+    ];
+    const clubCupTabs: TabBarItem<string>[] =
+      clubCupIntlCompetitions.length > 0
+        ? clubCupIntlCompetitions.map(({ compCode, comp }) => ({
+            key: compCode,
+            label: CLUB_CUP_TAB_LABELS[compCode] ?? comp.court ?? comp.nom,
+            accentColor: getCompetitionAccent(compCode),
+          }))
+        : DEFAULT_CLUB_CUP_INTL_TABS.map((item) => ({
+            key: item.code,
+            label: item.label,
+            accentColor: item.accent,
+          }));
+    return [...uefaTabs, ...clubCupTabs];
+  }, [clubCupIntlCompetitions]);
 
   const leagueTabs = useMemo<TabBarItem<string>[]>(
     () =>
@@ -1382,19 +1512,19 @@ export default function FootballHubScreen() {
   );
 
   const intlTabs = useMemo<TabBarItem<string>[]>(() => {
-    if (intlCompetitions.length === 0) {
+    if (selectionIntlCompetitions.length === 0) {
       return DEFAULT_INTL_TABS.map((item) => ({
         key: item.code,
         label: item.label,
         accentColor: item.accent,
       }));
     }
-    return intlCompetitions.map(({ compCode, comp }) => ({
+    return selectionIntlCompetitions.map(({ compCode, comp }) => ({
       key: compCode,
       label: comp.nom || comp.court,
       accentColor: getCompetitionAccent(compCode),
     }));
-  }, [intlCompetitions]);
+  }, [selectionIntlCompetitions]);
 
   // ===========================================================================
   // Render Helpers
@@ -1416,7 +1546,7 @@ export default function FootballHubScreen() {
     const isSoireeLoading = soireeQuery.isLoading && !soireeQuery.data;
 
     const dropdownOptions: DropdownOption[] = compSoirees.map((entry) => {
-      const compMeta = entry.competitions?.[selectedEuropeComp];
+      const compMeta = entry.competitions?.[activeUefaComp];
       const count = compMeta?.matchs ?? entry.matchs;
       const tour = compMeta?.tour?.trim();
       return {
@@ -1450,7 +1580,7 @@ export default function FootballHubScreen() {
         )}
 
         {isIndexLoading || isSoireeLoading ? (
-          renderLoadingCard(`Chargement de ${EUROPE_COMP_LABELS[selectedEuropeComp].full}...`)
+          renderLoadingCard(`Chargement de ${EUROPE_COMP_LABELS[activeUefaComp].full}...`)
         ) : !soireeQuery.data ? (
           <EmptyState
             title="Soirée indisponible"
@@ -1480,9 +1610,9 @@ export default function FootballHubScreen() {
                     const focusColors = getTeamPairColors(focus.home_team, focus.away_team);
                     return (
                       <FrenchClubFocusCard
-                        key={`${selectedEuropeComp}-${focus.match_id}-${focus.club_id}`}
+                        key={`${activeUefaComp}-${focus.match_id}-${focus.club_id}`}
                         focus={focus}
-                        comp={selectedEuropeComp}
+                        comp={activeUefaComp}
                         homeColor={focusColors.homeColor}
                         awayColor={focusColors.awayColor}
                         spoilerHidden={spoilerHidden}
@@ -1492,7 +1622,7 @@ export default function FootballHubScreen() {
                               matchId: focus.match_id,
                               source: 'europe',
                               date: effectiveEuropeDate ?? undefined,
-                              comp: selectedEuropeComp,
+                              comp: activeUefaComp,
                             }) as Href,
                           )
                         }
@@ -1524,7 +1654,7 @@ export default function FootballHubScreen() {
               {europeMatches.length === 0 ? (
                 <EmptyState
                   title="Aucun match sur cette soirée"
-                  description={`Aucune rencontre de ${EUROPE_COMP_LABELS[selectedEuropeComp].full} à cette date.`}
+                  description={`Aucune rencontre de ${EUROPE_COMP_LABELS[activeUefaComp].full} à cette date.`}
                 />
               ) : (
                 <View style={{ gap: 8 }}>
@@ -1532,7 +1662,7 @@ export default function FootballHubScreen() {
                     const colors = getMatchCardColors(match);
                     return (
                       <MatchCard
-                        key={`${selectedEuropeComp}-${match.match_id}`}
+                        key={`${activeUefaComp}-${match.match_id}`}
                         match={match}
                         accentColor={europeCompAccent}
                         homeColor={colors.homeColor}
@@ -1545,7 +1675,7 @@ export default function FootballHubScreen() {
                               matchId: match.match_id,
                               source: 'europe',
                               date: effectiveEuropeDate ?? undefined,
-                              comp: selectedEuropeComp,
+                              comp: activeUefaComp,
                             }) as Href,
                           )
                         }
@@ -2087,7 +2217,16 @@ export default function FootballHubScreen() {
             <TouchableOpacity
               key={space.key}
               activeOpacity={0.78}
-              onPress={() => setActiveSpace(space.key)}
+              onPress={() => {
+                setActiveSpace(space.key);
+                setEuropeDateDropdownOpen(false);
+                setLeagueDateDropdownOpen(false);
+                setIntlDateDropdownOpen(false);
+                if (space.key === 'international' || space.key === 'europe') {
+                  setSelectedIntlEdition(null);
+                  setSelectedIntlDate(null);
+                }
+              }}
               style={{
                 flex: 1,
                 paddingVertical: 6,
@@ -2117,13 +2256,19 @@ export default function FootballHubScreen() {
 
       {/* Competition TabsBar immediately below space switcher (3px colored underline) */}
       {activeSpace === 'europe' && (
-        <TabsBar<EuropeCompKey>
+        <TabsBar<string>
           tabs={europeTabs}
           activeKey={selectedEuropeComp}
           onChange={(comp) => {
             setSelectedEuropeComp(comp);
-            setSelectedEuropeDate(null);
-            setEuropeDateDropdownOpen(false);
+            if (isEuropeCompKey(comp)) {
+              setSelectedEuropeDate(null);
+              setEuropeDateDropdownOpen(false);
+            } else {
+              setSelectedIntlEdition(null);
+              setSelectedIntlDate(null);
+              setIntlDateDropdownOpen(false);
+            }
           }}
           scrollable
         />
@@ -2166,7 +2311,8 @@ export default function FootballHubScreen() {
           />
         }
       >
-        {activeSpace === 'europe' && renderEuropeSpace()}
+        {activeSpace === 'europe' &&
+          (isSelectedUefaComp ? renderEuropeSpace() : renderInternationalSpace())}
         {activeSpace === 'leagues' && renderLeaguesSpace()}
         {activeSpace === 'international' && renderInternationalSpace()}
       </ScrollView>

@@ -432,7 +432,6 @@ const styles = StyleSheet.create({
   },
   svgWrap: {
     width: '100%',
-    height: 155,
   },
   emptyText: {
     fontSize: 12,

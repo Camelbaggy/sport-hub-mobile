@@ -3,6 +3,7 @@ import { Text, TouchableOpacity, View } from 'react-native';
 import { Star } from 'lucide-react-native';
 
 import { Card, COLORS, TABULAR_NUMS } from '@/ui';
+import { flagCodeToEmoji } from '../api';
 import type { StandingRow } from '../types';
 import { TeamBadge } from './TeamBadge';
 
@@ -290,6 +291,10 @@ export function StandingsTable({
           rows.map((row, index) => {
             const isFavorite = favoriteTeamIds?.has(row.team_id) ?? false;
             const isFrenchRow = highlightFrench !== false && Boolean(row.is_french);
+            const rowFlag =
+              highlightFrench !== false
+                ? flagCodeToEmoji(row.country) || flagCodeToEmoji(row.flag)
+                : '';
             const currentZone = getZoneKey(row);
             const nextRow = index < rows.length - 1 ? rows[index + 1] : null;
             const nextZone = nextRow ? getZoneKey(nextRow) : '';
@@ -380,6 +385,9 @@ export function StandingsTable({
                   >
                     {row.team}
                   </Text>
+                  {rowFlag ? (
+                    <Text style={{ marginLeft: 5, fontSize: 12 }}>{rowFlag}</Text>
+                  ) : null}
                   {isFrenchRow && (
                     <View
                       style={{

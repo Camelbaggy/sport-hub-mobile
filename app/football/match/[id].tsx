@@ -605,9 +605,6 @@ export default function FootballMatchScreen() {
               activeOpacity={0.78}
               style={styles.scorelineHomeSide}
             >
-              <Text style={styles.scorelineTeamHome} numberOfLines={2}>
-                {match.home_team.name}
-              </Text>
               <TeamBadge
                 name={match.home_team.name}
                 shortName={match.home_team.short}
@@ -618,6 +615,19 @@ export default function FootballMatchScreen() {
                 size={24}
                 isFrench={match.home_team.is_french}
               />
+              <Text style={styles.scorelineTeamHome} numberOfLines={2}>
+                {match.home_team.name}
+              </Text>
+              {ctx.source !== 'league' &&
+                Boolean(
+                  flagCodeToEmoji(match.home_team.country) ||
+                    flagCodeToEmoji(match.home_team.flag),
+                ) && (
+                  <Text style={styles.scorelineFlag}>
+                    {flagCodeToEmoji(match.home_team.country) ||
+                      flagCodeToEmoji(match.home_team.flag)}
+                  </Text>
+                )}
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -651,6 +661,16 @@ export default function FootballMatchScreen() {
               <Text style={styles.scorelineTeamAway} numberOfLines={2}>
                 {match.away_team.name}
               </Text>
+              {ctx.source !== 'league' &&
+                Boolean(
+                  flagCodeToEmoji(match.away_team.country) ||
+                    flagCodeToEmoji(match.away_team.flag),
+                ) && (
+                  <Text style={styles.scorelineFlag}>
+                    {flagCodeToEmoji(match.away_team.country) ||
+                      flagCodeToEmoji(match.away_team.flag)}
+                  </Text>
+                )}
             </TouchableOpacity>
           </View>
 
@@ -1162,6 +1182,9 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     textAlign: 'left',
     lineHeight: 16,
+  },
+  scorelineFlag: {
+    fontSize: 13,
   },
   duoBar: {
     marginHorizontal: 14,
