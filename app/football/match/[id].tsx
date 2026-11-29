@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   Share,
   Text,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -698,7 +698,7 @@ export default function FootballMatchScreen() {
           </Text>
         )}
 
-        <Pressable
+        <TouchableOpacity
           onPress={() =>
             navigateToPlayer(
               playerId,
@@ -708,23 +708,24 @@ export default function FootballMatchScreen() {
               teamName,
             )
           }
-          style={({ pressed }) => ({
+          activeOpacity={0.78}
+          style={{
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: pressed ? COLORS.surfaceElevated : COLORS.primarySoft,
+            backgroundColor: COLORS.primarySoft,
             borderWidth: 1,
             borderColor: 'rgba(56, 189, 248, 0.35)',
             borderRadius: RADIUS.sm,
             paddingVertical: 8,
             paddingHorizontal: 12,
-          })}
+          }}
         >
           <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.primary, marginRight: 6 }}>
             Voir la fiche joueur
           </Text>
           <ArrowRight size={14} color={COLORS.primary} />
-        </Pressable>
+        </TouchableOpacity>
       </View>
     );
   };
@@ -748,14 +749,14 @@ export default function FootballMatchScreen() {
           paddingVertical: 9,
         }}
       >
-        <Pressable
+        <TouchableOpacity
           onPress={() => setExpandedPlayerId(isExpanded ? null : item.id)}
-          style={({ pressed }) => ({
+          activeOpacity={0.78}
+          style={{
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
-            opacity: pressed ? 0.75 : 1,
-          })}
+          }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, paddingRight: 8 }}>
             <View
@@ -875,7 +876,7 @@ export default function FootballMatchScreen() {
               <ChevronDown size={16} color={COLORS.placeholder} />
             )}
           </View>
-        </Pressable>
+        </TouchableOpacity>
 
         {isExpanded && renderPlayerDrawer(item.id, item.name, starter?.pos, teamName)}
       </View>
@@ -891,24 +892,25 @@ export default function FootballMatchScreen() {
         accentColor={compAccent}
         bordered
         rightSlot={
-          <Pressable
+          <TouchableOpacity
             onPress={() => void handleShare()}
             hitSlop={8}
-            style={({ pressed }) => ({
+            activeOpacity={0.78}
+            style={{
               width: 36,
               height: 36,
               borderRadius: RADIUS.md,
-              backgroundColor: pressed ? COLORS.surfaceElevated : COLORS.surface,
+              backgroundColor: COLORS.surface,
               borderWidth: 1,
               borderColor: COLORS.border,
               alignItems: 'center',
               justifyContent: 'center',
-            })}
+            }}
             accessibilityRole="button"
             accessibilityLabel="Partager le match"
           >
             <Share2 size={16} color={COLORS.text} />
-          </Pressable>
+          </TouchableOpacity>
         }
       />
 
@@ -972,14 +974,14 @@ export default function FootballMatchScreen() {
                   }}
                 >
                   {/* Home team */}
-                  <Pressable
+                  <TouchableOpacity
                     onPress={() => navigateToTeam(match.home_team)}
-                    style={({ pressed }) => ({
+                    activeOpacity={0.78}
+                    style={{
                       flex: 1,
                       alignItems: 'center',
                       paddingHorizontal: 4,
-                      opacity: pressed ? 0.75 : 1,
-                    })}
+                    }}
                   >
                     <TeamBadge
                       name={match.home_team.name}
@@ -1003,7 +1005,7 @@ export default function FootballMatchScreen() {
                     >
                       {match.home_team.name}
                     </Text>
-                  </Pressable>
+                  </TouchableOpacity>
 
                   {/* Center Inset Score Box */}
                   <View style={{ alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 }}>
@@ -1031,8 +1033,9 @@ export default function FootballMatchScreen() {
                             • - •
                           </Text>
                         </View>
-                        <Pressable
+                        <TouchableOpacity
                           onPress={() => setSpoilerRevealed(true)}
+                          activeOpacity={0.78}
                           style={{
                             flexDirection: 'row',
                             alignItems: 'center',
@@ -1055,7 +1058,7 @@ export default function FootballMatchScreen() {
                           >
                             Révéler
                           </Text>
-                        </Pressable>
+                        </TouchableOpacity>
                       </View>
                     ) : hasScore ? (
                       <View style={{ alignItems: 'center' }}>
@@ -1131,15 +1134,16 @@ export default function FootballMatchScreen() {
                           </Text>
                         ) : null}
                         {globalSpoilerHidden && spoilerRevealed && (
-                          <Pressable
+                          <TouchableOpacity
                             onPress={() => setSpoilerRevealed(false)}
+                            activeOpacity={0.78}
                             style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}
                           >
                             <EyeOff size={11} color={COLORS.textMuted} />
                             <Text style={{ fontSize: 10.5, color: COLORS.textMuted, marginLeft: 4 }}>
                               Masquer
                             </Text>
-                          </Pressable>
+                          </TouchableOpacity>
                         )}
                       </View>
                     ) : (
@@ -1166,14 +1170,14 @@ export default function FootballMatchScreen() {
                   </View>
 
                   {/* Away team */}
-                  <Pressable
+                  <TouchableOpacity
                     onPress={() => navigateToTeam(match.away_team)}
-                    style={({ pressed }) => ({
+                    activeOpacity={0.78}
+                    style={{
                       flex: 1,
                       alignItems: 'center',
                       paddingHorizontal: 4,
-                      opacity: pressed ? 0.75 : 1,
-                    })}
+                    }}
                   >
                     <TeamBadge
                       name={match.away_team.name}
@@ -1197,7 +1201,7 @@ export default function FootballMatchScreen() {
                     >
                       {match.away_team.name}
                     </Text>
-                  </Pressable>
+                  </TouchableOpacity>
                 </View>
 
                 {/* Venue & Attendance */}
@@ -1289,8 +1293,9 @@ export default function FootballMatchScreen() {
                     </View>
 
                     {hideSpoiler ? (
-                      <Pressable
+                      <TouchableOpacity
                         onPress={() => setSpoilerRevealed(true)}
+                        activeOpacity={0.78}
                         style={{
                           backgroundColor: COLORS.surfaceInset,
                           borderWidth: 1,
@@ -1314,7 +1319,7 @@ export default function FootballMatchScreen() {
                         <Text style={{ fontSize: 11, color: COLORS.textMuted, marginTop: 2 }}>
                           Appuyez pour révéler le score et le résumé
                         </Text>
-                      </Pressable>
+                      </TouchableOpacity>
                     ) : (
                       <Text style={{ fontSize: 13.5, lineHeight: 21, color: '#DBEAFE' }}>
                         {ctx.frenchFocus.ai_summary}
@@ -1378,8 +1383,9 @@ export default function FootballMatchScreen() {
                   />
 
                   {hideSpoiler ? (
-                    <Pressable
+                    <TouchableOpacity
                       onPress={() => setSpoilerRevealed(true)}
+                      activeOpacity={0.78}
                       style={{
                         backgroundColor: COLORS.surfaceInset,
                         borderWidth: 1,
@@ -1410,7 +1416,7 @@ export default function FootballMatchScreen() {
                       >
                         Appuyez pour révéler le score et les événements du match.
                       </Text>
-                    </Pressable>
+                    </TouchableOpacity>
                   ) : timelineEvents.length === 0 ? (
                     <Text
                       style={{
@@ -1851,12 +1857,13 @@ export default function FootballMatchScreen() {
                   ).map((opt) => {
                     const active = lineupSide === opt.side;
                     return (
-                      <Pressable
+                      <TouchableOpacity
                         key={opt.side}
                         onPress={() => {
                           setLineupSide(opt.side);
                           setExpandedPlayerId(null);
                         }}
+                        activeOpacity={0.78}
                         style={{
                           flex: 1,
                           paddingVertical: 8,
@@ -1897,7 +1904,7 @@ export default function FootballMatchScreen() {
                             {opt.formation}
                           </Text>
                         ) : null}
-                      </Pressable>
+                      </TouchableOpacity>
                     );
                   })}
                 </View>

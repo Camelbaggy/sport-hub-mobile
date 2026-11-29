@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, ScrollView, Text } from 'react-native';
+import { ScrollView, Text, TouchableOpacity } from 'react-native';
 
 import { COLORS, RADIUS } from './theme';
 
@@ -33,7 +33,7 @@ export function FilterChips<T extends string = string>({
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={{
         paddingHorizontal: contentPaddingHorizontal,
-        gap: 6,
+        gap: 8,
         alignItems: 'center',
       }}
     >
@@ -41,23 +41,20 @@ export function FilterChips<T extends string = string>({
         const isActive = opt.key === activeKey;
         const color = opt.accentColor ?? accentColor;
         return (
-          <Pressable
+          <TouchableOpacity
             key={opt.key}
+            activeOpacity={0.75}
             onPress={() => onChange(opt.key)}
-            style={({ pressed }) => ({
+            style={{
               minHeight: 34,
-              paddingHorizontal: 12,
-              paddingVertical: 6,
+              paddingHorizontal: 13,
+              paddingVertical: 7,
               borderRadius: RADIUS.pill,
               borderWidth: 1,
-              backgroundColor: isActive
-                ? `${color}22`
-                : pressed
-                  ? COLORS.surfaceHover
-                  : COLORS.surface,
-              borderColor: isActive ? `${color}80` : COLORS.border,
+              backgroundColor: isActive ? `${color}24` : COLORS.surface,
+              borderColor: isActive ? `${color}88` : COLORS.border,
               justifyContent: 'center',
-            })}
+            }}
           >
             <Text
               numberOfLines={1}
@@ -69,7 +66,7 @@ export function FilterChips<T extends string = string>({
             >
               {opt.label}
             </Text>
-          </Pressable>
+          </TouchableOpacity>
         );
       })}
     </ScrollView>

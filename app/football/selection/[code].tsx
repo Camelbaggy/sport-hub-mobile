@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   Share,
   Text,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -218,24 +218,25 @@ export default function FootballSelectionScreen() {
         accentColor={accentColor}
         bordered
         rightSlot={
-          <Pressable
+          <TouchableOpacity
             onPress={() => void handleShare()}
             hitSlop={8}
-            style={({ pressed }) => ({
+            activeOpacity={0.78}
+            style={{
               width: 36,
               height: 36,
               borderRadius: RADIUS.md,
-              backgroundColor: pressed ? COLORS.surfaceElevated : COLORS.surface,
+              backgroundColor: COLORS.surface,
               borderWidth: 1,
               borderColor: COLORS.border,
               alignItems: 'center',
               justifyContent: 'center',
-            })}
+            }}
             accessibilityRole="button"
             accessibilityLabel="Partager la sélection"
           >
             <Share2 size={16} color={COLORS.text} />
-          </Pressable>
+          </TouchableOpacity>
         }
       />
 
@@ -484,8 +485,9 @@ export default function FootballSelectionScreen() {
             {activeTab === 'matchs' && (
               <View style={{ gap: 8 }}>
                 {globalSpoilerHidden && (
-                  <Pressable
+                  <TouchableOpacity
                     onPress={() => setSpoilerRevealed(!spoilerRevealed)}
+                    activeOpacity={0.78}
                     style={{
                       flexDirection: 'row',
                       alignItems: 'center',
@@ -528,7 +530,7 @@ export default function FootballSelectionScreen() {
                         </Text>
                       </>
                     )}
-                  </Pressable>
+                  </TouchableOpacity>
                 )}
 
                 {sortedMatches.length === 0 ? (
@@ -680,18 +682,18 @@ export default function FootballSelectionScreen() {
                           accentColor={accentColor}
                         />
                         {players.map((p, idx) => (
-                          <Pressable
+                          <TouchableOpacity
                             key={`${p.id}-${idx}`}
                             onPress={() => handleOpenPlayer(p)}
-                            style={({ pressed }) => ({
+                            activeOpacity={0.78}
+                            style={{
                               flexDirection: 'row',
                               alignItems: 'center',
                               justifyContent: 'space-between',
                               paddingVertical: 9,
                               borderBottomWidth: idx < players.length - 1 ? 1 : 0,
                               borderBottomColor: COLORS.borderSubtle,
-                              opacity: pressed ? 0.75 : 1,
-                            })}
+                            }}
                           >
                             <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, paddingRight: 8 }}>
                               <View
@@ -735,7 +737,7 @@ export default function FootballSelectionScreen() {
                               </View>
                             </View>
                             <ChevronRight size={15} color={COLORS.placeholder} />
-                          </Pressable>
+                          </TouchableOpacity>
                         ))}
                       </Card>
                     );

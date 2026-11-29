@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 import { ChevronLeft } from 'lucide-react-native';
 
 import { COLORS, RADIUS } from './theme';
@@ -41,25 +41,26 @@ export function ScreenHeader({
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
         {onBack ? (
-          <Pressable
+          <TouchableOpacity
+            activeOpacity={0.75}
             onPress={onBack}
-            hitSlop={8}
-            style={({ pressed }) => ({
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            style={{
               width: 36,
               height: 36,
               borderRadius: RADIUS.md,
-              backgroundColor: pressed ? COLORS.surfaceElevated : COLORS.surface,
+              backgroundColor: COLORS.surface,
               borderWidth: 1,
               borderColor: COLORS.border,
               alignItems: 'center',
               justifyContent: 'center',
               marginRight: 10,
-            })}
+            }}
             accessibilityRole="button"
             accessibilityLabel="Retour"
           >
             <ChevronLeft size={20} color={COLORS.text} />
-          </Pressable>
+          </TouchableOpacity>
         ) : null}
 
         {accentColor ? (

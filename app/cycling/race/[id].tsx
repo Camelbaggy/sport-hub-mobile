@@ -1,28 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   RefreshControl,
   ScrollView,
   Share,
   Text,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Calendar,
-  Eye,
-  EyeOff,
-  Flag,
-  MapPin,
-  Mountain,
-  Route,
-  Share2,
-  Sparkles,
-  TrendingUp,
-} from 'lucide-react-native';
+import { Eye, EyeOff, Share2 } from 'lucide-react-native';
 
 import {
   buildRaceDeepLink,
@@ -33,10 +22,10 @@ import {
   formatRank,
   formatStageChip,
   formatStageType,
+  formatTimeSeconds,
   getCategoryMeta,
 } from '@/portals/cycling/api';
 import {
-  CategoryBadge,
   FollowCyclingButton,
   JerseyBadge,
   type JerseyType,
@@ -62,6 +51,10 @@ import {
   TabsBar,
 } from '@/ui';
 
+const ACCENT = '#6AA9FF';
+const ACCENT_SOFT = 'rgba(106, 169, 255, 0.16)';
+const SEG_BG = '#18202E';
+
 type StageSelection = 'final' | number;
 type ClassificationTabKey = 'stage' | 'gc' | 'points' | 'mountain' | 'youth' | 'teams';
 
@@ -81,105 +74,148 @@ interface JerseyLeaderItem {
 
 const JERSEY_ORDER: readonly JerseyType[] = ['gc', 'points', 'mountain', 'youth'];
 
+const FRENCH_MONTHS_SHORT = [
+  'janv.',
+  'févr.',
+  'mars',
+  'avr.',
+  'mai',
+  'juin',
+  'juil.',
+  'août',
+  'sept.',
+  'oct.',
+  'nov.',
+  'déc.',
+] as const;
+
 function paramStr(val: string | string[] | undefined): string {
   if (Array.isArray(val)) return val[0]?.trim() ?? '';
   return val?.trim() ?? '';
 }
 
-function formatDateShort(isoDate?: string | null): string {
-  if (!isoDate) return '';
-  const parts = isoDate.slice(0, 10).split('-');
-  if (parts.length !== 3) return isoDate;
-  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+function parseIsoDate(
+  iso?: string | null,
+): { year: number; month: number; day: number } | null {
+  if (!iso) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  return { year, month, day };
 }
 
-function formatDateRange(startDate?: string | null, endDate?: string | null): string {
-  const start = formatDateShort(startDate);
-  const end = formatDateShort(endDate);
-  if (start && end && start !== end) {
-    return `${start} – ${end}`;
-  }
-  return start || end || '';
+function formatShortChipDate(isoDate?: string | null): string {
+  const p = parseIsoDate(isoDate);
+  if (!p) return '';
+  return `${p.day} ${FRENCH_MONTHS_SHORT[p.month - 1].replace(/\.$/, '')}`;
 }
 
-function getStatusPillMeta(status?: string | null): {
-  label: string;
-  bg: string;
-  text: string;
-  border: string;
-  isLive?: boolean;
-} {
-  const normalized = (status ?? '').toLowerCase();
-  if (normalized === 'in_progress' || normalized === 'ongoing' || normalized === 'live') {
-    return {
-      label: 'En cours',
-      bg: COLORS.liveSoft,
-      text: COLORS.liveText,
-      border: COLORS.liveBorder,
-      isLive: true,
-    };
+function formatFrenchDateLong(isoDate?: string | null): string {
+  const p = parseIsoDate(isoDate);
+  if (!p) return isoDate ?? '';
+  return `${p.day} ${FRENCH_MONTHS_SHORT[p.month - 1]} ${p.year}`;
+}
+
+function formatDateRange(
+  startDate?: string | null,
+  endDate?: string | null,
+): string {
+  const start = parseIsoDate(startDate);
+  const end = parseIsoDate(endDate);
+  if (!start && !end) return startDate ?? endDate ?? '';
+  if (
+    start &&
+    (!end ||
+      (start.year === end.year &&
+        start.month === end.month &&
+        start.day === end.day))
+  ) {
+    return `${start.day} ${FRENCH_MONTHS_SHORT[start.month - 1]} ${start.year}`;
   }
-  if (normalized === 'finished') {
-    return {
-      label: 'Terminée',
-      bg: COLORS.surfaceElevated,
-      text: COLORS.textSecondary,
-      border: COLORS.border,
-    };
+  if (!start && end) {
+    return `${end.day} ${FRENCH_MONTHS_SHORT[end.month - 1]} ${end.year}`;
   }
-  if (normalized === 'upcoming') {
-    return {
-      label: 'À venir',
-      bg: COLORS.primarySoft,
-      text: COLORS.primary,
-      border: 'rgba(56, 189, 248, 0.35)',
-    };
+  if (start && end) {
+    if (start.year === end.year && start.month === end.month) {
+      return `${start.day}–${end.day} ${FRENCH_MONTHS_SHORT[start.month - 1]} ${start.year}`;
+    }
+    if (start.year === end.year) {
+      return `${start.day} ${FRENCH_MONTHS_SHORT[start.month - 1]} – ${end.day} ${FRENCH_MONTHS_SHORT[end.month - 1]} ${start.year}`;
+    }
+    return `${start.day} ${FRENCH_MONTHS_SHORT[start.month - 1]} ${start.year} – ${end.day} ${FRENCH_MONTHS_SHORT[end.month - 1]} ${end.year}`;
   }
-  return {
-    label: status || 'Course',
-    bg: COLORS.surfaceElevated,
-    text: COLORS.textSecondary,
-    border: COLORS.border,
-  };
+  return '';
 }
 
 function getClimbCategoryStyle(category?: string | null): {
   bg: string;
   text: string;
-  border: string;
 } {
   const cat = (category ?? '').toUpperCase().trim();
-  if (cat === 'HC') {
-    return {
-      bg: COLORS.liveSoft,
-      text: COLORS.liveText,
-      border: COLORS.liveBorder,
-    };
-  }
+  if (cat === 'HC') return { bg: '#111827', text: '#FFFFFF' };
   if (cat === '1' || cat === 'CAT.1' || cat === '1ERE') {
-    return {
-      bg: COLORS.warnSoft,
-      text: COLORS.warnText,
-      border: 'rgba(245, 158, 11, 0.42)',
-    };
+    return { bg: '#EA580C', text: '#FFFFFF' };
   }
-  if (cat === '2' || cat === 'CAT.2') {
-    return {
-      bg: 'rgba(249, 115, 22, 0.16)',
-      text: '#FDBA74',
-      border: 'rgba(249, 115, 22, 0.42)',
-    };
-  }
-  return {
-    bg: COLORS.surfaceElevated,
-    text: COLORS.textSecondary,
-    border: COLORS.border,
-  };
+  if (cat === '2' || cat === 'CAT.2') return { bg: '#F59E0B', text: '#111827' };
+  if (cat === '3' || cat === 'CAT.3') return { bg: '#0EA5E9', text: '#FFFFFF' };
+  if (cat === '4' || cat === 'CAT.4') return { bg: '#64748B', text: '#FFFFFF' };
+  return { bg: '#EF4444', text: '#FFFFFF' };
 }
 
 function findLeaderRow(rows?: CyclingResultRow[]): CyclingResultRow | undefined {
   if (!Array.isArray(rows) || rows.length === 0) return undefined;
-  return rows.find((row) => row.rank === 1) ?? rows[0];
+  return rows.find((row) => row.rank === 1 && !row.status) ?? rows[0];
+}
+
+function ToggleSwitch({
+  label,
+  value,
+  onToggle,
+}: {
+  label: string;
+  value: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <TouchableOpacity
+      activeOpacity={0.78}
+      onPress={onToggle}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value }}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+      }}
+    >
+      <View
+        style={{
+          width: 34,
+          height: 20,
+          borderRadius: 99,
+          backgroundColor: value ? ACCENT : COLORS.border,
+          padding: 2,
+          justifyContent: 'center',
+          alignItems: value ? 'flex-end' : 'flex-start',
+        }}
+      >
+        <View
+          style={{
+            width: 16,
+            height: 16,
+            borderRadius: 8,
+            backgroundColor: '#FFFFFF',
+          }}
+        />
+      </View>
+      <Text style={{ fontSize: 12.5, fontWeight: '600', color: COLORS.text }}>
+        {label}
+      </Text>
+    </TouchableOpacity>
+  );
 }
 
 export default function CyclingRaceScreen() {
@@ -198,7 +234,9 @@ export default function CyclingRaceScreen() {
 
   const parsedSeason = seasonRaw ? Number(seasonRaw) : undefined;
   const season =
-    parsedSeason != null && Number.isFinite(parsedSeason) ? parsedSeason : undefined;
+    parsedSeason != null && Number.isFinite(parsedSeason)
+      ? parsedSeason
+      : undefined;
   const source: CyclingSeasonSource | undefined =
     sourceRaw === 'live' || sourceRaw === 'archive' ? sourceRaw : undefined;
 
@@ -208,6 +246,8 @@ export default function CyclingRaceScreen() {
   const spoilerHidden = isSpoilerHidden('cycling');
   const [localReveal, setLocalReveal] = useState(false);
   const hideResults = spoilerHidden && !localReveal;
+
+  const [frenchOnlyResults, setFrenchOnlyResults] = useState(false);
 
   const [selectedStageOverride, setSelectedStageOverride] = useState<{
     raceKey: string;
@@ -232,6 +272,7 @@ export default function CyclingRaceScreen() {
   );
   const hasFinal = Boolean(race?.final);
   const effectiveSeason = race?.season ?? season;
+  const isStageRace = race?.race_type === 'stage_race';
 
   const raceInstanceKey = `${raceId}:${effectiveSeason ?? 'live'}:${source ?? 'auto'}`;
 
@@ -246,9 +287,7 @@ export default function CyclingRaceScreen() {
       const stageNum = Number(stageParam);
       if (Number.isFinite(stageNum)) {
         const matchedIndex = stages.findIndex((s) => s.number === stageNum);
-        if (matchedIndex >= 0) {
-          return matchedIndex;
-        }
+        if (matchedIndex >= 0) return matchedIndex;
       }
     }
 
@@ -275,23 +314,58 @@ export default function CyclingRaceScreen() {
   const activeStage: CyclingStage | null =
     typeof activeSelection === 'number' ? (stages[activeSelection] ?? null) : null;
 
-  const showStageSelector =
-    race?.race_type === 'stage_race' || stages.length > 1 || hasFinal;
+  const showStageSelector = isStageRace || stages.length > 1 || hasFinal;
 
   const favoriteRiderIds = useMemo(() => {
     const cyclingFavs = getFavoritesBySport('cycling');
     const ids = new Set<string>();
     for (const fav of cyclingFavs) {
-      if (fav.entityType === 'rider') {
-        ids.add(fav.entityId);
-      }
+      if (fav.entityType === 'rider') ids.add(fav.entityId);
     }
     return ids;
   }, [getFavoritesBySport]);
 
+  // 3-column Podium when finished (2nd | 1st | 3rd)
+  const podiumRows = useMemo(() => {
+    if (!race || race.status !== 'finished') return [];
+    const generalRows: CyclingResultRow[] =
+      race.final?.gc && race.final.gc.length > 0
+        ? race.final.gc
+        : stages[0]?.results?.stage ?? stages[0]?.results?.gc ?? [];
+
+    const top3 = generalRows
+      .filter(
+        (r) =>
+          r.rider_id &&
+          r.rank != null &&
+          !r.status &&
+          r.rank >= 1 &&
+          r.rank <= 3,
+      )
+      .sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99))
+      .slice(0, 3);
+
+    if (top3.length < 3) return top3;
+    // Order: 2nd | 1st | 3rd
+    return [top3[1], top3[0], top3[2]];
+  }, [race, stages]);
+
+  // Stage winner for Stage Head (.sc-win)
+  const stageWinner = useMemo(() => {
+    if (!race || !activeStage) return null;
+    const rows = activeStage.results?.stage;
+    if (!Array.isArray(rows) || rows.length === 0) return null;
+    const w = rows.find((r) => r.rank === 1 && !r.status && r.rider_id);
+    if (!w) return null;
+    const ref = race.riders?.[w.rider_id];
+    if (!ref) return null;
+    return { row: w, rider: ref };
+  }, [race, activeStage]);
+
   const jerseyLeaders = useMemo<JerseyLeaderItem[]>(() => {
-    if (!race) return [];
-    const sourceData = activeSelection === 'final' ? race.final : activeStage?.results;
+    if (!race || !isStageRace) return [];
+    const sourceData =
+      activeSelection === 'final' ? race.final : activeStage?.results;
     if (!sourceData) return [];
 
     const leaders: JerseyLeaderItem[] = [];
@@ -307,7 +381,7 @@ export default function CyclingRaceScreen() {
       }
     }
     return leaders;
-  }, [activeSelection, activeStage?.results, race]);
+  }, [activeSelection, activeStage?.results, isStageRace, race]);
 
   const classificationTabs = useMemo<ClassificationTab[]>(() => {
     if (!race) return [];
@@ -336,7 +410,7 @@ export default function CyclingRaceScreen() {
       if (race.final.youth && race.final.youth.length > 0) {
         tabs.push({
           key: 'youth',
-          label: 'Jeune',
+          label: 'Jeunes',
           mode: 'time',
           rows: race.final.youth,
         });
@@ -359,7 +433,7 @@ export default function CyclingRaceScreen() {
     if (stageResults.stage && stageResults.stage.length > 0) {
       tabs.push({
         key: 'stage',
-        label: 'Étape',
+        label: isStageRace ? 'Étape' : 'Classement',
         mode: 'time',
         rows: stageResults.stage,
       });
@@ -391,7 +465,7 @@ export default function CyclingRaceScreen() {
     if (stageResults.youth && stageResults.youth.length > 0) {
       tabs.push({
         key: 'youth',
-        label: 'Jeune',
+        label: 'Jeunes',
         mode: 'time',
         rows: stageResults.youth,
       });
@@ -407,7 +481,7 @@ export default function CyclingRaceScreen() {
     }
 
     return tabs;
-  }, [activeSelection, activeStage?.results, race]);
+  }, [activeSelection, activeStage?.results, isStageRace, race]);
 
   const classificationScopeKey = `${raceInstanceKey}:${String(activeSelection ?? 'none')}`;
   const activeClassificationKey: ClassificationTabKey | null = useMemo(() => {
@@ -422,9 +496,38 @@ export default function CyclingRaceScreen() {
   }, [classificationScopeKey, classificationTabs, selectedClassOverride]);
 
   const activeClassificationTab = useMemo(
-    () => classificationTabs.find((t) => t.key === activeClassificationKey) ?? null,
+    () =>
+      classificationTabs.find((t) => t.key === activeClassificationKey) ?? null,
     [activeClassificationKey, classificationTabs],
   );
+
+  // Filtered rows when "Français seulement" switch is toggled
+  const displayedResultRows = useMemo(() => {
+    if (!activeClassificationTab || activeClassificationTab.mode === 'teams') {
+      return [];
+    }
+    if (!frenchOnlyResults) return activeClassificationTab.rows;
+    return activeClassificationTab.rows.filter((r) => {
+      const ref = race?.riders?.[r.rider_id];
+      return Boolean(
+        ref?.is_french || ref?.nationality?.toUpperCase() === 'FRA',
+      );
+    });
+  }, [activeClassificationTab, frenchOnlyResults, race?.riders]);
+
+  const displayedTeamRows = useMemo(() => {
+    if (!activeClassificationTab || activeClassificationTab.mode !== 'teams') {
+      return [];
+    }
+    const rows = activeClassificationTab.teamRows ?? [];
+    if (!frenchOnlyResults) return rows;
+    return rows.filter((t) => t.nationality?.toUpperCase() === 'FRA');
+  }, [activeClassificationTab, frenchOnlyResults]);
+
+  const activeRowsCount =
+    activeClassificationTab?.mode === 'teams'
+      ? displayedTeamRows.length
+      : displayedResultRows.length;
 
   const handleBack = () => {
     if (router.canGoBack()) {
@@ -461,15 +564,25 @@ export default function CyclingRaceScreen() {
   };
 
   const handleOpenRider = (riderId: string) => {
-    router.push(buildRiderDeepLink(riderId, { season: effectiveSeason }) as Href);
+    router.push(
+      buildRiderDeepLink(riderId, { season: effectiveSeason }) as Href,
+    );
   };
 
   const catMeta = getCategoryMeta(race?.category);
   const flagEmoji = flagCodeToEmoji(race?.flag ?? race?.country);
-  const statusPill = getStatusPillMeta(race?.status);
   const dateRangeLabel = formatDateRange(race?.start_date, race?.end_date);
-  const raceTypeLabel =
-    race?.race_type === 'stage_race' ? 'Course par étapes' : 'Classique';
+  const isOngoing =
+    (race?.status ?? '').toLowerCase() === 'in_progress' ||
+    (race?.status ?? '').toLowerCase() === 'ongoing' ||
+    (race?.status ?? '').toLowerCase() === 'live';
+
+  const stagesDone = race?.stages_done ?? 0;
+  const stagesTotal = race?.stages_total ?? 0;
+  const progressPct =
+    stagesTotal > 0
+      ? Math.min(100, Math.round((stagesDone / stagesTotal) * 100))
+      : 0;
 
   const frenchHighlights = activeStage?.french_highlights ?? [];
   const hasFrenchHighlights = frenchHighlights.length > 0;
@@ -482,6 +595,23 @@ export default function CyclingRaceScreen() {
         label: t.label,
       })),
     [classificationTabs],
+  );
+
+  const summaryTag =
+    activeStage?.summary_source === 'gemini'
+      ? 'IA'
+      : activeStage?.summary_source === 'fallback'
+        ? 'automatique'
+        : null;
+
+  const stageRoute = activeStage?.route;
+  const hasRouteContent = Boolean(
+    stageRoute &&
+      (stageRoute.distance_km != null ||
+        stageRoute.elevation_m != null ||
+        stageRoute.profile ||
+        (stageRoute.climbs && stageRoute.climbs.length > 0) ||
+        (stageRoute.cobbles && stageRoute.cobbles.length > 0)),
   );
 
   return (
@@ -504,25 +634,24 @@ export default function CyclingRaceScreen() {
                 compact
               />
             ) : null}
-            <Pressable
+            <TouchableOpacity
+              activeOpacity={0.78}
               onPress={() => void handleShare()}
-              style={({ pressed }) => ({
+              style={{
                 width: 34,
                 height: 34,
                 borderRadius: RADIUS.md,
-                backgroundColor: pressed
-                  ? COLORS.surfaceElevated
-                  : COLORS.surface,
+                backgroundColor: COLORS.surface,
                 borderWidth: 1,
                 borderColor: COLORS.border,
                 alignItems: 'center',
                 justifyContent: 'center',
-              })}
+              }}
               accessibilityRole="button"
               accessibilityLabel="Partager"
             >
               <Share2 size={16} color={COLORS.text} />
-            </Pressable>
+            </TouchableOpacity>
           </>
         }
       />
@@ -536,7 +665,7 @@ export default function CyclingRaceScreen() {
             gap: 10,
           }}
         >
-          <ActivityIndicator size="large" color={COLORS.cycling} />
+          <ActivityIndicator size="large" color={ACCENT} />
           <Text style={{ fontSize: 13, color: COLORS.textMuted }}>
             Chargement de la course…
           </Text>
@@ -558,78 +687,40 @@ export default function CyclingRaceScreen() {
             <RefreshControl
               refreshing={raceQuery.isRefetching}
               onRefresh={() => void raceQuery.refetch()}
-              tintColor={COLORS.cycling}
+              tintColor={ACCENT}
             />
           }
         >
-          {/* Category-Colored Hero Header Card (.une style) */}
-          <Card
-            accentColor={catMeta.bgHex}
+          {/* 1. Full Category-Colored Hero Banner (.une.ed-ban) */}
+          <View
             style={{
-              gap: 10,
-              borderColor: `${catMeta.bgHex}55`,
+              backgroundColor: catMeta.bgHex,
+              borderRadius: 14,
+              padding: 16,
             }}
           >
             <View
               style={{
                 flexDirection: 'row',
-                alignItems: 'flex-start',
-                justifyContent: 'space-between',
-                gap: 10,
+                alignItems: 'center',
+                gap: 8,
               }}
             >
-              <View
+              {flagEmoji ? (
+                <Text style={{ fontSize: 20 }}>{flagEmoji}</Text>
+              ) : null}
+              <Text
                 style={{
                   flex: 1,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 10,
-                  minWidth: 0,
+                  fontSize: 20,
+                  fontWeight: '800',
+                  color: '#FFFFFF',
+                  lineHeight: 24,
+                  letterSpacing: -0.3,
                 }}
               >
-                <View
-                  style={{
-                    width: 42,
-                    height: 42,
-                    borderRadius: RADIUS.tile,
-                    backgroundColor: COLORS.surfaceInset,
-                    borderWidth: 1,
-                    borderColor: COLORS.border,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Text style={{ fontSize: 22 }}>{flagEmoji}</Text>
-                </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text
-                    style={{
-                      fontSize: 17,
-                      fontWeight: '800',
-                      color: COLORS.text,
-                      letterSpacing: -0.3,
-                      lineHeight: 22,
-                    }}
-                  >
-                    {race.name}
-                  </Text>
-                  <Text
-                    style={[
-                      TABULAR_NUMS,
-                      { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
-                    ]}
-                  >
-                    {raceTypeLabel}
-                    {effectiveSeason ? ` • Saison ${effectiveSeason}` : ''}
-                  </Text>
-                </View>
-              </View>
-
-              <CategoryBadge
-                category={race.category}
-                uciClass={race.uci_class}
-                size="md"
-              />
+                {race.name}
+              </Text>
             </View>
 
             <View
@@ -637,84 +728,114 @@ export default function CyclingRaceScreen() {
                 flexDirection: 'row',
                 flexWrap: 'wrap',
                 alignItems: 'center',
-                gap: 7,
+                gap: 8,
+                marginTop: 6,
               }}
             >
+              {dateRangeLabel ? (
+                <Text
+                  style={[
+                    TABULAR_NUMS,
+                    {
+                      fontSize: 13.5,
+                      fontWeight: '600',
+                      color: 'rgba(255, 255, 255, 0.92)',
+                    },
+                  ]}
+                >
+                  {dateRangeLabel}
+                </Text>
+              ) : null}
+
+              {(race.uci_class || race.category) ? (
+                <View
+                  style={{
+                    backgroundColor: 'rgba(0, 0, 0, 0.30)',
+                    borderWidth: 1,
+                    borderColor: 'rgba(255, 255, 255, 0.55)',
+                    borderRadius: RADIUS.pill,
+                    paddingHorizontal: 8,
+                    paddingVertical: 1.5,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: '700',
+                      color: '#FFFFFF',
+                    }}
+                  >
+                    {(race.uci_class && race.uci_class.trim()) ||
+                      catMeta.shortLabel}
+                  </Text>
+                </View>
+              ) : null}
+
+              {isStageRace && (
+                <View
+                  style={{
+                    backgroundColor: 'rgba(0, 0, 0, 0.30)',
+                    borderWidth: 1,
+                    borderColor: isOngoing
+                      ? '#34D399'
+                      : 'rgba(255, 255, 255, 0.55)',
+                    borderRadius: RADIUS.pill,
+                    paddingHorizontal: 8,
+                    paddingVertical: 1.5,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: '700',
+                      color: isOngoing ? '#34D399' : '#FFFFFF',
+                    }}
+                  >
+                    {isOngoing ? 'en cours' : 'terminée'}
+                  </Text>
+                </View>
+              )}
+            </View>
+
+            {/* Stage progress bar if ongoing stage race */}
+            {isStageRace && isOngoing && stagesTotal > 0 && (
               <View
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
-                  gap: 5,
-                  borderRadius: RADIUS.pill,
-                  borderWidth: 1,
-                  paddingHorizontal: 9,
-                  paddingVertical: 3.5,
-                  backgroundColor: statusPill.bg,
-                  borderColor: statusPill.border,
+                  gap: 10,
+                  marginTop: 12,
                 }}
               >
-                {statusPill.isLive ? (
-                  <View
-                    style={{
-                      width: 6,
-                      height: 6,
-                      borderRadius: 3,
-                      backgroundColor: COLORS.live,
-                    }}
-                  />
-                ) : null}
-                <Text
-                  style={{
-                    fontSize: 11.5,
-                    fontWeight: '700',
-                    color: statusPill.text,
-                  }}
-                >
-                  {statusPill.label}
-                </Text>
-                {race.stages_total != null && race.stages_total > 0 ? (
-                  <Text
-                    style={[
-                      TABULAR_NUMS,
-                      {
-                        fontSize: 11.5,
-                        fontWeight: '700',
-                        color: statusPill.text,
-                      },
-                    ]}
-                  >
-                    {race.stages_done ?? 0}/{race.stages_total}
-                  </Text>
-                ) : null}
-              </View>
-
-              {dateRangeLabel ? (
                 <View
                   style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 5,
-                    borderRadius: RADIUS.pill,
-                    borderWidth: 1,
-                    borderColor: COLORS.border,
-                    backgroundColor: COLORS.surfaceInset,
-                    paddingHorizontal: 9,
-                    paddingVertical: 3.5,
+                    flex: 1,
+                    height: 6,
+                    borderRadius: 3,
+                    backgroundColor: 'rgba(0, 0, 0, 0.30)',
+                    overflow: 'hidden',
                   }}
                 >
-                  <Calendar size={12} color={COLORS.textMuted} />
-                  <Text
-                    style={[
-                      TABULAR_NUMS,
-                      { fontSize: 11.5, color: COLORS.textSecondary },
-                    ]}
-                  >
-                    {dateRangeLabel}
-                  </Text>
+                  <View
+                    style={{
+                      width: `${progressPct}%`,
+                      height: '100%',
+                      backgroundColor: '#FFFFFF',
+                      borderRadius: 3,
+                    }}
+                  />
                 </View>
-              ) : null}
-            </View>
-          </Card>
+                <Text
+                  style={[
+                    TABULAR_NUMS,
+                    { fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
+                  ]}
+                >
+                  {stagesDone} / {stagesTotal} étapes
+                </Text>
+              </View>
+            )}
+          </View>
 
           {/* Spoiler-Free Banner */}
           {hideResults ? (
@@ -722,8 +843,8 @@ export default function CyclingRaceScreen() {
               style={{
                 borderRadius: RADIUS.card,
                 borderWidth: 1,
-                borderColor: 'rgba(245, 158, 11, 0.38)',
-                backgroundColor: COLORS.warnSoft,
+                borderColor: ACCENT,
+                backgroundColor: ACCENT_SOFT,
                 padding: 14,
                 gap: 10,
               }}
@@ -734,21 +855,21 @@ export default function CyclingRaceScreen() {
                     width: 36,
                     height: 36,
                     borderRadius: 18,
-                    backgroundColor: 'rgba(245, 158, 11, 0.22)',
+                    backgroundColor: 'rgba(106, 169, 255, 0.22)',
                     borderWidth: 1,
-                    borderColor: 'rgba(245, 158, 11, 0.40)',
+                    borderColor: ACCENT,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  <EyeOff size={17} color={COLORS.warnText} />
+                  <EyeOff size={17} color={ACCENT} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text
                     style={{
                       fontSize: 13.5,
                       fontWeight: '700',
-                      color: COLORS.warnText,
+                      color: COLORS.text,
                     }}
                   >
                     Mode anti-spoiler activé
@@ -760,24 +881,24 @@ export default function CyclingRaceScreen() {
                       marginTop: 2,
                     }}
                   >
-                    Les maillots, résumés et classements sont masqués jusqu’à votre action.
+                    Les podiums, maillots, résumés et classements sont masqués.
                   </Text>
                 </View>
               </View>
 
-              <Pressable
+              <TouchableOpacity
+                activeOpacity={0.78}
                 onPress={() => setLocalReveal(true)}
-                style={({ pressed }) => ({
+                style={{
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 7,
                   borderRadius: RADIUS.md,
-                  backgroundColor: COLORS.cycling,
+                  backgroundColor: ACCENT,
                   paddingVertical: 10,
                   paddingHorizontal: 14,
-                  opacity: pressed ? 0.85 : 1,
-                })}
+                }}
                 accessibilityRole="button"
                 accessibilityLabel="Révéler les résultats"
               >
@@ -791,65 +912,130 @@ export default function CyclingRaceScreen() {
                 >
                   Révéler les résultats
                 </Text>
-              </Pressable>
+              </TouchableOpacity>
             </View>
           ) : null}
 
-          {/* Compact Stage Selector Chips (minWidth: 52, rounded-[10px]) */}
+          {/* 2. 3-Column Podium (2nd | 1st elevated gold border | 3rd) when finished */}
+          {!hideResults && podiumRows.length > 0 && (
+            <View>
+              <SectionHeader title="Podium" accentColor={ACCENT} />
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'flex-end',
+                  gap: 8,
+                  paddingTop: 6,
+                }}
+              >
+                {podiumRows.map((row) => {
+                  const rank = row.rank ?? 1;
+                  const isFirst = rank === 1;
+                  const ref = race.riders?.[row.rider_id];
+                  const rFlag = flagCodeToEmoji(ref?.flag ?? ref?.nationality);
+                  const badgeBg =
+                    rank === 1
+                      ? COLORS.gold
+                      : rank === 2
+                        ? COLORS.silver
+                        : COLORS.bronze;
+
+                  return (
+                    <TouchableOpacity
+                      key={`pod-${rank}-${row.rider_id}`}
+                      activeOpacity={0.78}
+                      onPress={() => handleOpenRider(row.rider_id)}
+                      accessibilityRole="button"
+                      style={{
+                        flex: 1,
+                        backgroundColor: COLORS.surface,
+                        borderWidth: isFirst ? 1.5 : 1,
+                        borderColor: isFirst ? COLORS.gold : COLORS.border,
+                        borderRadius: RADIUS.sm,
+                        paddingVertical: isFirst ? 12 : 9,
+                        paddingHorizontal: 6,
+                        alignItems: 'center',
+                        marginBottom: isFirst ? 6 : 0,
+                      }}
+                    >
+                      <View
+                        style={{
+                          minWidth: 28,
+                          height: 22,
+                          borderRadius: 6,
+                          backgroundColor: badgeBg,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          paddingHorizontal: 6,
+                        }}
+                      >
+                        <Text
+                          style={[
+                            TABULAR_NUMS,
+                            {
+                              fontSize: 12.5,
+                              fontWeight: '800',
+                              color: COLORS.onBright,
+                            },
+                          ]}
+                        >
+                          {rank}
+                        </Text>
+                      </View>
+
+                      {rFlag ? (
+                        <Text style={{ fontSize: 15, marginTop: 6 }}>
+                          {rFlag}
+                        </Text>
+                      ) : null}
+
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: '700',
+                          color: COLORS.text,
+                          textAlign: 'center',
+                          marginTop: 3,
+                          lineHeight: 15,
+                        }}
+                        numberOfLines={2}
+                      >
+                        {ref?.name ?? row.rider_id}
+                      </Text>
+
+                      {ref?.team ? (
+                        <Text
+                          style={{
+                            fontSize: 10.5,
+                            color: COLORS.textMuted,
+                            textAlign: 'center',
+                            marginTop: 2,
+                          }}
+                          numberOfLines={1}
+                        >
+                          {ref.team}
+                        </Text>
+                      ) : null}
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+          )}
+
+          {/* 3. Stage Picker: Stages FIRST, Final (général) LAST, active filled with category color */}
           {showStageSelector && (
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={{ gap: 6, paddingVertical: 2 }}
             >
-              {hasFinal && (
-                <Pressable
-                  onPress={() =>
-                    setSelectedStageOverride({
-                      raceKey: raceInstanceKey,
-                      value: 'final',
-                    })
-                  }
-                  style={({ pressed }) => ({
-                    minWidth: 52,
-                    borderRadius: RADIUS.md,
-                    borderWidth: 1,
-                    paddingHorizontal: 12,
-                    paddingVertical: 7,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor:
-                      activeSelection === 'final'
-                        ? COLORS.cycling
-                        : pressed
-                          ? COLORS.surfaceHover
-                          : COLORS.surface,
-                    borderColor:
-                      activeSelection === 'final'
-                        ? COLORS.cycling
-                        : COLORS.border,
-                  })}
-                  accessibilityRole="button"
-                >
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      fontWeight: '700',
-                      color:
-                        activeSelection === 'final'
-                          ? COLORS.onBright
-                          : COLORS.textSecondary,
-                    }}
-                  >
-                    Général final
-                  </Text>
-                </Pressable>
-              )}
-
               {stages.map((stage, index) => {
                 const isSelected = activeSelection === index;
+                const shortDate = formatShortChipDate(stage.date);
                 return (
-                  <Pressable
+                  <TouchableOpacity
+                    activeOpacity={0.78}
                     key={`stage-${stage.number ?? index}-${index}`}
                     onPress={() =>
                       setSelectedStageOverride({
@@ -857,508 +1043,410 @@ export default function CyclingRaceScreen() {
                         value: index,
                       })
                     }
-                    style={({ pressed }) => ({
-                      minWidth: 52,
+                    style={{
+                      minWidth: 54,
                       borderRadius: RADIUS.md,
                       borderWidth: 1,
                       paddingHorizontal: 11,
-                      paddingVertical: 7,
+                      paddingVertical: 6,
                       alignItems: 'center',
                       justifyContent: 'center',
                       backgroundColor: isSelected
-                        ? COLORS.cycling
-                        : pressed
-                          ? COLORS.surfaceHover
-                          : COLORS.surface,
-                      borderColor: isSelected ? COLORS.cycling : COLORS.border,
-                    })}
+                        ? catMeta.bgHex
+                        : COLORS.surface,
+                      borderColor: isSelected ? catMeta.bgHex : COLORS.border,
+                    }}
                     accessibilityRole="button"
                   >
                     <Text
                       style={[
                         TABULAR_NUMS,
                         {
-                          fontSize: 12,
+                          fontSize: 12.5,
                           fontWeight: '700',
-                          color: isSelected
-                            ? COLORS.onBright
-                            : COLORS.textSecondary,
+                          color: isSelected ? '#FFFFFF' : COLORS.text,
                         },
                       ]}
                     >
                       {formatStageChip(stage.number)}
                     </Text>
-                  </Pressable>
+                    {shortDate ? (
+                      <Text
+                        style={[
+                          TABULAR_NUMS,
+                          {
+                            fontSize: 10,
+                            fontWeight: '500',
+                            color: isSelected
+                              ? 'rgba(255, 255, 255, 0.85)'
+                              : COLORS.textMuted,
+                            marginTop: 1,
+                          },
+                        ]}
+                      >
+                        {shortDate}
+                      </Text>
+                    ) : null}
+                  </TouchableOpacity>
                 );
               })}
+
+              {hasFinal && (
+                <TouchableOpacity
+                  activeOpacity={0.78}
+                  onPress={() =>
+                    setSelectedStageOverride({
+                      raceKey: raceInstanceKey,
+                      value: 'final',
+                    })
+                  }
+                  style={{
+                    minWidth: 58,
+                    borderRadius: RADIUS.md,
+                    borderWidth: 1,
+                    paddingHorizontal: 11,
+                    paddingVertical: 6,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor:
+                      activeSelection === 'final'
+                        ? catMeta.bgHex
+                        : COLORS.surface,
+                    borderColor:
+                      activeSelection === 'final'
+                        ? catMeta.bgHex
+                        : COLORS.border,
+                  }}
+                  accessibilityRole="button"
+                >
+                  <Text
+                    style={{
+                      fontSize: 12.5,
+                      fontWeight: '700',
+                      color:
+                        activeSelection === 'final' ? '#FFFFFF' : COLORS.text,
+                    }}
+                  >
+                    Final
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 10,
+                      fontWeight: '500',
+                      color:
+                        activeSelection === 'final'
+                          ? 'rgba(255, 255, 255, 0.85)'
+                          : COLORS.textMuted,
+                      marginTop: 1,
+                    }}
+                  >
+                    général
+                  </Text>
+                </TouchableOpacity>
+              )}
             </ScrollView>
           )}
 
-          {/* Stage Info & Route Card */}
-          {activeStage && (
-            <Card compact style={{ gap: 10 }}>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'flex-start',
-                  justifyContent: 'space-between',
-                  gap: 8,
-                }}
-              >
-                <View style={{ flex: 1, minWidth: 0 }}>
+          {/* 4. Stage Head (with stage winner strip .sc-win) */}
+          {isStageRace && (activeStage || activeSelection === 'final') && (
+            <Card compact style={{ gap: 8 }}>
+              {activeSelection === 'final' ? (
+                <View>
                   <Text
                     style={{
-                      fontSize: 15,
+                      fontSize: 15.5,
                       fontWeight: '700',
                       color: COLORS.text,
                     }}
                   >
-                    {activeStage.name ||
-                      (activeStage.number != null
-                        ? activeStage.number === 0
-                          ? 'Prologue'
-                          : `Étape ${activeStage.number}`
-                        : 'Course')}
+                    Classements finaux
                   </Text>
-                  {activeStage.date ? (
+                  {race.stages_done ? (
+                    <Text
+                      style={[
+                        TABULAR_NUMS,
+                        { fontSize: 12.5, color: COLORS.textMuted, marginTop: 2 },
+                      ]}
+                    >
+                      Après {race.stages_done} étape
+                      {race.stages_done > 1 ? 's' : ''}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : activeStage ? (
+                <>
+                  <View>
+                    <Text
+                      style={{
+                        fontSize: 15.5,
+                        fontWeight: '700',
+                        color: COLORS.text,
+                        lineHeight: 20,
+                      }}
+                    >
+                      {activeStage.name ||
+                        (activeStage.number === 0
+                          ? 'Prologue'
+                          : activeStage.number != null
+                            ? `Étape ${activeStage.number}`
+                            : 'Étape')}
+                      {activeStage.start || activeStage.finish
+                        ? ` · ${activeStage.start ?? ''}${
+                            activeStage.start &&
+                            activeStage.finish &&
+                            activeStage.start !== activeStage.finish
+                              ? ` → ${activeStage.finish}`
+                              : !activeStage.start
+                                ? (activeStage.finish ?? '')
+                                : ''
+                          }`
+                        : ''}
+                    </Text>
                     <Text
                       style={[
                         TABULAR_NUMS,
                         { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
                       ]}
                     >
-                      {formatDateShort(activeStage.date)}
+                      {[
+                        activeStage.date
+                          ? formatFrenchDateLong(activeStage.date)
+                          : null,
+                        activeStage.type
+                          ? formatStageType(activeStage.type)
+                          : null,
+                        activeStage.route?.distance_km != null
+                          ? `${activeStage.route.distance_km} km`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </Text>
-                  ) : null}
-                </View>
-
-                <View
-                  style={{
-                    borderRadius: RADIUS.pill,
-                    borderWidth: 1,
-                    borderColor: COLORS.border,
-                    backgroundColor: COLORS.surfaceElevated,
-                    paddingHorizontal: 9,
-                    paddingVertical: 3.5,
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontSize: 11,
-                      fontWeight: '700',
-                      color: COLORS.textSecondary,
-                    }}
-                  >
-                    {formatStageType(activeStage.type)}
-                  </Text>
-                </View>
-              </View>
-
-              {(activeStage.start || activeStage.finish) && (
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 7,
-                    borderRadius: RADIUS.md,
-                    backgroundColor: COLORS.surfaceInset,
-                    borderWidth: 1,
-                    borderColor: COLORS.border,
-                    paddingHorizontal: 10,
-                    paddingVertical: 8,
-                  }}
-                >
-                  <MapPin size={14} color={COLORS.cycling} />
-                  <Text
-                    style={{
-                      flex: 1,
-                      fontSize: 12.5,
-                      fontWeight: '600',
-                      color: COLORS.text,
-                    }}
-                  >
-                    {activeStage.start ?? '—'} → {activeStage.finish ?? '—'}
-                  </Text>
-                </View>
-              )}
-
-              {activeStage.route && (
-                <View style={{ gap: 10 }}>
-                  {/* Route KPI pills */}
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      flexWrap: 'wrap',
-                      alignItems: 'center',
-                      gap: 7,
-                    }}
-                  >
-                    {activeStage.route.distance_km != null && (
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 5,
-                          borderRadius: RADIUS.sm,
-                          borderWidth: 1,
-                          borderColor: COLORS.border,
-                          backgroundColor: COLORS.surfaceInset,
-                          paddingHorizontal: 9,
-                          paddingVertical: 5,
-                        }}
-                      >
-                        <Route size={13} color={COLORS.primary} />
-                        <Text
-                          style={[
-                            TABULAR_NUMS,
-                            {
-                              fontSize: 12,
-                              fontWeight: '700',
-                              color: COLORS.text,
-                            },
-                          ]}
-                        >
-                          {activeStage.route.distance_km} km
-                        </Text>
-                      </View>
-                    )}
-
-                    {activeStage.route.elevation_m != null && (
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 5,
-                          borderRadius: RADIUS.sm,
-                          borderWidth: 1,
-                          borderColor: COLORS.border,
-                          backgroundColor: COLORS.surfaceInset,
-                          paddingHorizontal: 9,
-                          paddingVertical: 5,
-                        }}
-                      >
-                        <TrendingUp size={13} color={COLORS.cycling} />
-                        <Text
-                          style={[
-                            TABULAR_NUMS,
-                            {
-                              fontSize: 12,
-                              fontWeight: '700',
-                              color: COLORS.text,
-                            },
-                          ]}
-                        >
-                          {activeStage.route.elevation_m} m D+
-                        </Text>
-                      </View>
-                    )}
-
-                    {activeStage.route.profile ? (
-                      <View
-                        style={{
-                          borderRadius: RADIUS.sm,
-                          borderWidth: 1,
-                          borderColor: 'rgba(96, 165, 250, 0.35)',
-                          backgroundColor: COLORS.frenchSoft,
-                          paddingHorizontal: 9,
-                          paddingVertical: 5,
-                        }}
-                      >
-                        <Text
-                          style={{
-                            fontSize: 12,
-                            fontWeight: '700',
-                            color: COLORS.french,
-                          }}
-                        >
-                          {activeStage.route.profile}
-                        </Text>
-                      </View>
-                    ) : null}
                   </View>
 
-                  {/* Climbs */}
-                  {Array.isArray(activeStage.route.climbs) &&
-                    activeStage.route.climbs.length > 0 && (
-                      <View style={{ gap: 6 }}>
+                  {/* Stage winner strip */}
+                  {!hideResults && stageWinner && (
+                    <TouchableOpacity
+                      activeOpacity={0.78}
+                      onPress={() => handleOpenRider(stageWinner.row.rider_id)}
+                      accessibilityRole="button"
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                        paddingTop: 8,
+                        borderTopWidth: 1,
+                        borderTopColor: COLORS.borderSubtle,
+                      }}
+                    >
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text
+                          style={{
+                            fontSize: 10,
+                            fontWeight: '700',
+                            textTransform: 'uppercase',
+                            letterSpacing: 0.5,
+                            color: COLORS.textMuted,
+                          }}
+                        >
+                          Vainqueur de l’étape
+                        </Text>
                         <View
                           style={{
                             flexDirection: 'row',
                             alignItems: 'center',
                             gap: 5,
+                            marginTop: 2,
                           }}
                         >
-                          <Mountain size={13} color={COLORS.textMuted} />
-                          <Text
-                            style={[
-                              TABULAR_NUMS,
-                              {
-                                fontSize: 11,
-                                fontWeight: '700',
-                                textTransform: 'uppercase',
-                                letterSpacing: 0.6,
-                                color: COLORS.textMuted,
-                              },
-                            ]}
-                          >
-                            Difficultés ({activeStage.route.climbs.length})
+                          <Text style={{ fontSize: 13 }}>
+                            {flagCodeToEmoji(
+                              stageWinner.rider.flag ??
+                                stageWinner.rider.nationality,
+                            )}
                           </Text>
-                        </View>
-                        <View
-                          style={{
-                            borderRadius: RADIUS.md,
-                            borderWidth: 1,
-                            borderColor: COLORS.border,
-                            backgroundColor: COLORS.surfaceInset,
-                            overflow: 'hidden',
-                          }}
-                        >
-                          {activeStage.route.climbs.map((climb, idx) => {
-                            const catStyle = getClimbCategoryStyle(climb.category);
-                            const details: string[] = [];
-                            if (climb.km != null) details.push(`km ${climb.km}`);
-                            if (climb.length_km != null)
-                              details.push(`${climb.length_km} km`);
-                            if (climb.gradient_pct != null)
-                              details.push(`${climb.gradient_pct}%`);
-
-                            return (
-                              <View
-                                key={`climb-${climb.name}-${idx}`}
+                          <Text
+                            style={{
+                              fontSize: 13.5,
+                              fontWeight: '700',
+                              color: COLORS.text,
+                              flexShrink: 1,
+                            }}
+                            numberOfLines={1}
+                          >
+                            {stageWinner.rider.name}
+                          </Text>
+                          {stageWinner.rider.is_french ? (
+                            <View
+                              style={{
+                                borderRadius: RADIUS.pill,
+                                backgroundColor: ACCENT_SOFT,
+                                borderWidth: 1,
+                                borderColor: ACCENT,
+                                paddingHorizontal: 5,
+                                paddingVertical: 0.5,
+                              }}
+                            >
+                              <Text
                                 style={{
-                                  flexDirection: 'row',
-                                  alignItems: 'center',
-                                  justifyContent: 'space-between',
-                                  paddingHorizontal: 10,
-                                  paddingVertical: 7,
-                                  gap: 8,
-                                  borderBottomWidth:
-                                    idx < (activeStage.route?.climbs?.length ?? 0) - 1
-                                      ? 1
-                                      : 0,
-                                  borderBottomColor: COLORS.borderSubtle,
+                                  fontSize: 9.5,
+                                  fontWeight: '700',
+                                  color: ACCENT,
                                 }}
                               >
-                                <View
-                                  style={{
-                                    flexDirection: 'row',
-                                    alignItems: 'center',
-                                    gap: 7,
-                                    flex: 1,
-                                    minWidth: 0,
-                                  }}
-                                >
-                                  {climb.category ? (
-                                    <View
-                                      style={{
-                                        borderRadius: 4,
-                                        borderWidth: 1,
-                                        paddingHorizontal: 5,
-                                        paddingVertical: 1,
-                                        backgroundColor: catStyle.bg,
-                                        borderColor: catStyle.border,
-                                      }}
-                                    >
-                                      <Text
-                                        style={{
-                                          fontSize: 10,
-                                          fontWeight: '800',
-                                          color: catStyle.text,
-                                        }}
-                                      >
-                                        {climb.category}
-                                      </Text>
-                                    </View>
-                                  ) : null}
-                                  <Text
-                                    style={{
-                                      fontSize: 12,
-                                      fontWeight: '600',
-                                      color: COLORS.text,
-                                      flex: 1,
-                                    }}
-                                    numberOfLines={1}
-                                  >
-                                    {climb.name}
-                                  </Text>
-                                </View>
-                                {details.length > 0 && (
-                                  <Text
-                                    style={[
-                                      TABULAR_NUMS,
-                                      {
-                                        fontSize: 11,
-                                        color: COLORS.textMuted,
-                                      },
-                                    ]}
-                                  >
-                                    {details.join(' · ')}
-                                  </Text>
-                                )}
-                              </View>
-                            );
-                          })}
+                                FR
+                              </Text>
+                            </View>
+                          ) : null}
                         </View>
+                        {stageWinner.rider.team ? (
+                          <Text
+                            style={{
+                              fontSize: 11.5,
+                              color: COLORS.textMuted,
+                              marginTop: 1,
+                            }}
+                            numberOfLines={1}
+                          >
+                            {stageWinner.rider.team}
+                          </Text>
+                        ) : null}
                       </View>
-                    )}
-
-                  {/* Cobbles */}
-                  {Array.isArray(activeStage.route.cobbles) &&
-                    activeStage.route.cobbles.length > 0 && (
-                      <View style={{ gap: 6 }}>
+                      {stageWinner.row.time_s != null ? (
                         <Text
                           style={[
                             TABULAR_NUMS,
                             {
-                              fontSize: 11,
+                              fontSize: 13,
                               fontWeight: '700',
-                              textTransform: 'uppercase',
-                              letterSpacing: 0.6,
-                              color: COLORS.textMuted,
+                              color: COLORS.text,
                             },
                           ]}
                         >
-                          Secteurs pavés ({activeStage.route.cobbles.length})
+                          {formatTimeSeconds(stageWinner.row.time_s)}
                         </Text>
-                        <View
-                          style={{
-                            borderRadius: RADIUS.md,
-                            borderWidth: 1,
-                            borderColor: COLORS.border,
-                            backgroundColor: COLORS.surfaceInset,
-                            overflow: 'hidden',
-                          }}
-                        >
-                          {activeStage.route.cobbles.map((cobble, idx) => {
-                            const details: string[] = [];
-                            if (cobble.km != null) details.push(`km ${cobble.km}`);
-                            if (cobble.length_km != null)
-                              details.push(`${cobble.length_km} km`);
-                            return (
-                              <View
-                                key={`cobble-${cobble.name}-${idx}`}
-                                style={{
-                                  flexDirection: 'row',
-                                  alignItems: 'center',
-                                  justifyContent: 'space-between',
-                                  paddingHorizontal: 10,
-                                  paddingVertical: 7,
-                                  gap: 8,
-                                  borderBottomWidth:
-                                    idx < (activeStage.route?.cobbles?.length ?? 0) - 1
-                                      ? 1
-                                      : 0,
-                                  borderBottomColor: COLORS.borderSubtle,
-                                }}
-                              >
-                                <Text
-                                  style={{
-                                    fontSize: 12,
-                                    fontWeight: '600',
-                                    color: COLORS.text,
-                                    flex: 1,
-                                  }}
-                                  numberOfLines={1}
-                                >
-                                  {cobble.name}
-                                </Text>
-                                {details.length > 0 && (
-                                  <Text
-                                    style={[
-                                      TABULAR_NUMS,
-                                      {
-                                        fontSize: 11,
-                                        color: COLORS.textMuted,
-                                      },
-                                    ]}
-                                  >
-                                    {details.join(' · ')}
-                                  </Text>
-                                )}
-                              </View>
-                            );
-                          })}
-                        </View>
-                      </View>
-                    )}
-                </View>
-              )}
+                      ) : null}
+                    </TouchableOpacity>
+                  )}
+                </>
+              ) : null}
             </Card>
           )}
 
-          {/* Distinctive Jerseys Card */}
+          {/* 5. Jerseys (2-col grid for stage races) */}
           {!hideResults && jerseyLeaders.length > 0 && (
-            <View>
-              <SectionHeader
-                title="Maillots distinctifs"
-                accentColor={COLORS.gold}
-              />
-              <View
-                style={{
-                  flexDirection: 'row',
-                  flexWrap: 'wrap',
-                  marginHorizontal: -4,
-                }}
-              >
-                {jerseyLeaders.map((item) => (
-                  <View key={item.type} style={{ width: '50%', padding: 4 }}>
-                    <JerseyBadge
-                      type={item.type}
-                      riderName={item.rider?.name ?? item.riderId}
-                      flag={item.rider?.flag}
-                      nationality={item.rider?.nationality}
-                      onPress={() => handleOpenRider(item.riderId)}
-                    />
-                  </View>
-                ))}
-              </View>
+            <View
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                marginHorizontal: -4,
+              }}
+            >
+              {jerseyLeaders.map((item) => (
+                <View key={item.type} style={{ width: '50%', padding: 4 }}>
+                  <JerseyBadge
+                    type={item.type}
+                    riderName={item.rider?.name ?? item.riderId}
+                    flag={item.rider?.flag}
+                    nationality={item.rider?.nationality}
+                    onPress={() => handleOpenRider(item.riderId)}
+                  />
+                </View>
+              ))}
             </View>
           )}
 
-          {/* Best French / French Highlights Card */}
-          {!hideResults && (hasFrenchHighlights || fallbackBestFrench) && (
-            <Card
-              accentColor={COLORS.french}
-              highlightFrench
-              compact
-              style={{ gap: 9 }}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Flag size={13} color={COLORS.french} />
+          {/* 6. Open AI Summary Card */}
+          {!hideResults && activeStage?.ai_summary ? (
+            <Card compact style={{ gap: 8 }}>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  borderBottomWidth: 1,
+                  borderBottomColor: COLORS.borderSubtle,
+                  paddingBottom: 6,
+                }}
+              >
+                <View
+                  style={{
+                    width: 4,
+                    height: 14,
+                    borderRadius: 2,
+                    backgroundColor: ACCENT,
+                    marginRight: 8,
+                  }}
+                />
                 <Text
                   style={{
-                    fontSize: 11.5,
+                    fontSize: 14,
                     fontWeight: '700',
-                    textTransform: 'uppercase',
-                    letterSpacing: 0.7,
-                    color: COLORS.french,
+                    color: COLORS.text,
                   }}
                 >
-                  {hasFrenchHighlights ? 'Côté Français' : 'Meilleur Français'}
+                  Résumé
                 </Text>
+                {summaryTag ? (
+                  <View
+                    style={{
+                      marginLeft: 7,
+                      borderRadius: RADIUS.pill,
+                      backgroundColor: ACCENT_SOFT,
+                      paddingHorizontal: 7,
+                      paddingVertical: 1.5,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: '700',
+                        color: ACCENT,
+                      }}
+                    >
+                      {summaryTag}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
+              <Text
+                style={{
+                  fontSize: 13.5,
+                  color: COLORS.textSecondary,
+                  lineHeight: 20,
+                }}
+              >
+                {activeStage.ai_summary}
+              </Text>
+            </Card>
+          ) : null}
+
+          {/* 7. French Highlights Card */}
+          {!hideResults && (hasFrenchHighlights || fallbackBestFrench) && (
+            <Card compact style={{ gap: 6 }}>
+              <SectionHeader
+                title={hasFrenchHighlights ? 'Les Français' : 'Meilleur Français'}
+                accentColor={ACCENT}
+                style={{ marginBottom: 2 }}
+              />
 
               {hasFrenchHighlights ? (
-                <View style={{ gap: 6 }}>
+                <View>
                   {frenchHighlights.map((highlight, idx) => (
-                    <Pressable
+                    <TouchableOpacity
+                      activeOpacity={0.78}
                       key={`fr-${highlight.rider.id}-${idx}`}
                       onPress={() => handleOpenRider(highlight.rider.id)}
-                      style={({ pressed }) => ({
+                      accessibilityRole="button"
+                      style={{
                         flexDirection: 'row',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        borderRadius: RADIUS.md,
-                        borderWidth: 1,
-                        borderColor: COLORS.borderFrench,
-                        backgroundColor: pressed
-                          ? COLORS.surfaceHover
-                          : COLORS.surface,
-                        paddingHorizontal: 10,
-                        paddingVertical: 8,
                         gap: 8,
-                      })}
-                      accessibilityRole="button"
+                        paddingVertical: 7,
+                        borderTopWidth: idx === 0 ? 0 : 1,
+                        borderTopColor: COLORS.borderSubtle,
+                      }}
                     >
                       <View
                         style={{
@@ -1376,110 +1464,50 @@ export default function CyclingRaceScreen() {
                               'FRA',
                           )}
                         </Text>
-                        <View style={{ flex: 1, minWidth: 0 }}>
-                          <Text
-                            style={{
-                              fontSize: 13,
-                              fontWeight: '700',
-                              color: COLORS.text,
-                            }}
-                            numberOfLines={1}
-                          >
-                            {highlight.rider.name}
-                          </Text>
-                          {highlight.rider.team ? (
-                            <Text
-                              style={{ fontSize: 11, color: COLORS.textMuted }}
-                              numberOfLines={1}
-                            >
-                              {highlight.rider.team}
-                            </Text>
-                          ) : null}
-                        </View>
+                        <Text
+                          style={{
+                            fontSize: 13,
+                            fontWeight: '700',
+                            color: COLORS.text,
+                            flex: 1,
+                          }}
+                          numberOfLines={1}
+                        >
+                          {highlight.rider.name}
+                        </Text>
                       </View>
-
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 5,
-                        }}
+                      <Text
+                        style={[
+                          TABULAR_NUMS,
+                          { fontSize: 11.5, color: COLORS.textMuted },
+                        ]}
                       >
-                        {highlight.stage_rank != null && (
-                          <View
-                            style={{
-                              borderRadius: 6,
-                              backgroundColor: COLORS.surfaceElevated,
-                              borderWidth: 1,
-                              borderColor: COLORS.border,
-                              paddingHorizontal: 7,
-                              paddingVertical: 2,
-                            }}
-                          >
-                            <Text
-                              style={[
-                                TABULAR_NUMS,
-                                {
-                                  fontSize: 11,
-                                  fontWeight: '700',
-                                  color: COLORS.text,
-                                },
-                              ]}
-                            >
-                              Ét. {formatRank(highlight.stage_rank)}
-                            </Text>
-                          </View>
-                        )}
-                        {highlight.gc_rank != null && (
-                          <View
-                            style={{
-                              borderRadius: 6,
-                              backgroundColor: COLORS.warnSoft,
-                              borderWidth: 1,
-                              borderColor: 'rgba(245, 158, 11, 0.35)',
-                              paddingHorizontal: 7,
-                              paddingVertical: 2,
-                            }}
-                          >
-                            <Text
-                              style={[
-                                TABULAR_NUMS,
-                                {
-                                  fontSize: 11,
-                                  fontWeight: '700',
-                                  color: COLORS.warnText,
-                                },
-                              ]}
-                            >
-                              CG {formatRank(highlight.gc_rank)}
-                              {highlight.gc_gap_s != null
-                                ? ` (${formatGapSeconds(highlight.gc_gap_s)})`
-                                : ''}
-                            </Text>
-                          </View>
-                        )}
-                      </View>
-                    </Pressable>
+                        {highlight.stage_rank != null
+                          ? formatRank(highlight.stage_rank)
+                          : ''}
+                        {highlight.gc_rank != null
+                          ? `${highlight.stage_rank != null ? ' · ' : ''}${formatRank(highlight.gc_rank)} au gén.${
+                              highlight.gc_gap_s
+                                ? ` ${formatGapSeconds(highlight.gc_gap_s)}`
+                                : ''
+                            }`
+                          : ''}
+                      </Text>
+                    </TouchableOpacity>
                   ))}
                 </View>
               ) : fallbackBestFrench ? (
-                <Pressable
+                <TouchableOpacity
+                  activeOpacity={0.78}
                   onPress={() => handleOpenRider(fallbackBestFrench.rider.id)}
-                  style={({ pressed }) => ({
+                  accessibilityRole="button"
+                  style={{
                     flexDirection: 'row',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    borderRadius: RADIUS.md,
-                    borderWidth: 1,
-                    borderColor: COLORS.borderFrench,
-                    backgroundColor: pressed
-                      ? COLORS.surfaceHover
-                      : COLORS.surface,
-                    paddingHorizontal: 10,
-                    paddingVertical: 8,
                     gap: 8,
-                  })}
-                  accessibilityRole="button"
+                    paddingVertical: 6,
+                  }}
                 >
                   <View
                     style={{
@@ -1490,132 +1518,365 @@ export default function CyclingRaceScreen() {
                       minWidth: 0,
                     }}
                   >
-                    <Text style={{ fontSize: 13.5 }}>
-                      {flagCodeToEmoji(
-                        fallbackBestFrench.rider.flag ??
-                          fallbackBestFrench.rider.nationality ??
-                          'FRA',
-                      )}
+                    <Text style={{ fontSize: 13.5 }}>🇫🇷</Text>
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        fontWeight: '700',
+                        color: COLORS.text,
+                        flex: 1,
+                      }}
+                      numberOfLines={1}
+                    >
+                      {fallbackBestFrench.rider.name}
                     </Text>
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text
-                        style={{
-                          fontSize: 13,
-                          fontWeight: '700',
-                          color: COLORS.text,
-                        }}
-                        numberOfLines={1}
-                      >
-                        {fallbackBestFrench.rider.name}
-                      </Text>
-                      {fallbackBestFrench.rider.team ? (
-                        <Text
-                          style={{ fontSize: 11, color: COLORS.textMuted }}
-                          numberOfLines={1}
-                        >
-                          {fallbackBestFrench.rider.team}
-                        </Text>
-                      ) : null}
-                    </View>
                   </View>
+                  <Text
+                    style={[
+                      TABULAR_NUMS,
+                      { fontSize: 12, fontWeight: '700', color: ACCENT },
+                    ]}
+                  >
+                    {formatRank(fallbackBestFrench.rank)}
+                    {fallbackBestFrench.classification === 'gc'
+                      ? ' au gén.'
+                      : ''}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
+            </Card>
+          )}
 
+          {/* 8. Route Card */}
+          {hasRouteContent && stageRoute && (
+            <Card compact style={{ gap: 10 }}>
+              <SectionHeader
+                title="Parcours"
+                accentColor={ACCENT}
+                style={{ marginBottom: 0 }}
+              />
+
+              {/* Stats row (.stats) */}
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {stageRoute.distance_km != null && (
                   <View
                     style={{
-                      borderRadius: 6,
-                      backgroundColor: COLORS.frenchSoft,
-                      borderWidth: 1,
-                      borderColor: 'rgba(96, 165, 250, 0.38)',
-                      paddingHorizontal: 8,
-                      paddingVertical: 3,
+                      flex: 1,
+                      minWidth: 80,
+                      backgroundColor: SEG_BG,
+                      borderRadius: RADIUS.sm,
+                      paddingHorizontal: 10,
+                      paddingVertical: 7,
                     }}
                   >
                     <Text
                       style={[
                         TABULAR_NUMS,
-                        {
-                          fontSize: 11.5,
-                          fontWeight: '700',
-                          color: COLORS.french,
-                        },
+                        { fontSize: 15, fontWeight: '800', color: COLORS.text },
                       ]}
                     >
-                      {formatRank(fallbackBestFrench.rank)}
-                      {fallbackBestFrench.classification
-                        ? ` · ${
-                            fallbackBestFrench.classification === 'gc'
-                              ? 'CG'
-                              : fallbackBestFrench.classification === 'stage'
-                                ? 'Étape'
-                                : fallbackBestFrench.classification
-                          }`
-                        : ''}
+                      {stageRoute.distance_km} km
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        fontWeight: '700',
+                        textTransform: 'uppercase',
+                        letterSpacing: 0.4,
+                        color: COLORS.textMuted,
+                        marginTop: 1,
+                      }}
+                    >
+                      Distance
                     </Text>
                   </View>
-                </Pressable>
-              ) : null}
+                )}
+
+                {stageRoute.elevation_m != null && (
+                  <View
+                    style={{
+                      flex: 1,
+                      minWidth: 80,
+                      backgroundColor: SEG_BG,
+                      borderRadius: RADIUS.sm,
+                      paddingHorizontal: 10,
+                      paddingVertical: 7,
+                    }}
+                  >
+                    <Text
+                      style={[
+                        TABULAR_NUMS,
+                        { fontSize: 15, fontWeight: '800', color: COLORS.text },
+                      ]}
+                    >
+                      {stageRoute.elevation_m} m
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        fontWeight: '700',
+                        textTransform: 'uppercase',
+                        letterSpacing: 0.4,
+                        color: COLORS.textMuted,
+                        marginTop: 1,
+                      }}
+                    >
+                      Dénivelé +
+                    </Text>
+                  </View>
+                )}
+
+                {stageRoute.profile ? (
+                  <View
+                    style={{
+                      flex: 1,
+                      minWidth: 80,
+                      backgroundColor: SEG_BG,
+                      borderRadius: RADIUS.sm,
+                      paddingHorizontal: 10,
+                      paddingVertical: 7,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 14,
+                        fontWeight: '800',
+                        color: ACCENT,
+                      }}
+                      numberOfLines={1}
+                    >
+                      {stageRoute.profile}
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        fontWeight: '700',
+                        textTransform: 'uppercase',
+                        letterSpacing: 0.4,
+                        color: COLORS.textMuted,
+                        marginTop: 1,
+                      }}
+                    >
+                      Profil
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+
+              {/* Climbs (.poi) */}
+              {Array.isArray(stageRoute.climbs) &&
+                stageRoute.climbs.length > 0 && (
+                  <View>
+                    <Text
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: '700',
+                        textTransform: 'uppercase',
+                        letterSpacing: 0.6,
+                        color: COLORS.textMuted,
+                        marginBottom: 4,
+                      }}
+                    >
+                      Difficultés ({stageRoute.climbs.length})
+                    </Text>
+                    {stageRoute.climbs.map((climb, idx) => {
+                      const cStyle = getClimbCategoryStyle(climb.category);
+                      const details: string[] = [];
+                      if (climb.km != null) details.push(`km ${climb.km}`);
+                      if (climb.length_km != null)
+                        details.push(`${climb.length_km} km`);
+                      if (climb.gradient_pct != null)
+                        details.push(`${climb.gradient_pct}%`);
+                      return (
+                        <View
+                          key={`climb-${climb.name}-${idx}`}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 8,
+                            paddingVertical: 6,
+                            borderTopWidth: 1,
+                            borderTopColor: COLORS.borderSubtle,
+                          }}
+                        >
+                          <View
+                            style={{
+                              flex: 1,
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              gap: 6,
+                              minWidth: 0,
+                            }}
+                          >
+                            {climb.category ? (
+                              <View
+                                style={{
+                                  borderRadius: 4,
+                                  paddingHorizontal: 5,
+                                  paddingVertical: 1,
+                                  backgroundColor: cStyle.bg,
+                                }}
+                              >
+                                <Text
+                                  style={{
+                                    fontSize: 10,
+                                    fontWeight: '800',
+                                    color: cStyle.text,
+                                  }}
+                                >
+                                  {climb.category}
+                                </Text>
+                              </View>
+                            ) : null}
+                            <Text
+                              style={{
+                                fontSize: 12.5,
+                                fontWeight: '600',
+                                color: COLORS.text,
+                                flex: 1,
+                              }}
+                              numberOfLines={1}
+                            >
+                              {climb.name}
+                            </Text>
+                          </View>
+                          {details.length > 0 ? (
+                            <Text
+                              style={[
+                                TABULAR_NUMS,
+                                { fontSize: 11.5, color: COLORS.textMuted },
+                              ]}
+                            >
+                              {details.join(' · ')}
+                            </Text>
+                          ) : null}
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
+
+              {/* Cobbles */}
+              {Array.isArray(stageRoute.cobbles) &&
+                stageRoute.cobbles.length > 0 && (
+                  <View>
+                    <Text
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: '700',
+                        textTransform: 'uppercase',
+                        letterSpacing: 0.6,
+                        color: COLORS.textMuted,
+                        marginBottom: 4,
+                      }}
+                    >
+                      Secteurs pavés ({stageRoute.cobbles.length})
+                    </Text>
+                    {stageRoute.cobbles.map((cobble, idx) => {
+                      const details: string[] = [];
+                      if (cobble.km != null) details.push(`km ${cobble.km}`);
+                      if (cobble.length_km != null)
+                        details.push(`${cobble.length_km} km`);
+                      return (
+                        <View
+                          key={`cobble-${cobble.name}-${idx}`}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 8,
+                            paddingVertical: 6,
+                            borderTopWidth: 1,
+                            borderTopColor: COLORS.borderSubtle,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 12.5,
+                              fontWeight: '600',
+                              color: COLORS.text,
+                              flex: 1,
+                            }}
+                            numberOfLines={1}
+                          >
+                            {cobble.name}
+                          </Text>
+                          {details.length > 0 ? (
+                            <Text
+                              style={[
+                                TABULAR_NUMS,
+                                { fontSize: 11.5, color: COLORS.textMuted },
+                              ]}
+                            >
+                              {details.join(' · ')}
+                            </Text>
+                          ) : null}
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
             </Card>
           )}
 
-          {/* AI Summary Card */}
-          {!hideResults && activeStage?.ai_summary ? (
-            <Card accentColor={COLORS.chess} compact style={{ gap: 7 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Sparkles size={14} color={COLORS.chess} />
-                <Text
-                  style={{
-                    fontSize: 11.5,
-                    fontWeight: '700',
-                    textTransform: 'uppercase',
-                    letterSpacing: 0.7,
-                    color: COLORS.chess,
-                  }}
-                >
-                  Résumé de l’étape
-                </Text>
-              </View>
-              <Text
-                style={{
-                  fontSize: 13,
-                  color: COLORS.textSecondary,
-                  lineHeight: 19,
-                }}
-              >
-                {activeStage.ai_summary}
-              </Text>
-            </Card>
-          ) : null}
-
-          {/* Classifications Section with Underline TabsBar */}
+          {/* 9. Results Card (subtabs + Français seulement switch + rows) */}
           {!hideResults && (
-            <View style={{ gap: 10 }}>
-              <SectionHeader
-                title="Classements"
-                accentColor={catMeta.bgHex}
-                style={{ marginBottom: 0 }}
-              />
-
+            <View
+              style={{
+                borderRadius: RADIUS.card,
+                borderWidth: 1,
+                borderColor: COLORS.border,
+                backgroundColor: COLORS.surface,
+                overflow: 'hidden',
+              }}
+            >
               {classificationTabs.length > 0 && activeClassificationKey ? (
                 <>
-                  <View style={{ marginHorizontal: -14 }}>
-                    <TabsBar
-                      tabs={standingsTabItems}
-                      activeKey={activeClassificationKey}
-                      onChange={(key) =>
-                        setSelectedClassOverride({
-                          scopeKey: classificationScopeKey,
-                          value: key,
-                        })
-                      }
-                      accentColor={COLORS.cycling}
-                      scrollable
+                  <TabsBar
+                    tabs={standingsTabItems}
+                    activeKey={activeClassificationKey}
+                    onChange={(key) =>
+                      setSelectedClassOverride({
+                        scopeKey: classificationScopeKey,
+                        value: key,
+                      })
+                    }
+                    accentColor={ACCENT}
+                  />
+
+                  {/* Table Tools: Français seulement switch + count */}
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      paddingHorizontal: 12,
+                      paddingVertical: 9,
+                      borderBottomWidth: 1,
+                      borderBottomColor: COLORS.border,
+                    }}
+                  >
+                    <ToggleSwitch
+                      label="Français seulement"
+                      value={frenchOnlyResults}
+                      onToggle={() => setFrenchOnlyResults((prev) => !prev)}
                     />
+                    <Text
+                      style={[
+                        TABULAR_NUMS,
+                        { fontSize: 12, color: COLORS.textMuted },
+                      ]}
+                    >
+                      {activeRowsCount}
+                    </Text>
                   </View>
 
                   {activeClassificationTab && (
                     <ResultsTable
-                      key={`${classificationScopeKey}-${activeClassificationTab.key}`}
-                      rows={activeClassificationTab.rows}
-                      teamRows={activeClassificationTab.teamRows}
+                      key={`${classificationScopeKey}:${activeClassificationTab.key}:${frenchOnlyResults ? 'fr' : 'all'}`}
+                      rows={displayedResultRows}
+                      teamRows={displayedTeamRows}
                       ridersMap={race.riders}
                       mode={activeClassificationTab.mode}
                       favoriteRiderIds={favoriteRiderIds}
@@ -1624,18 +1885,9 @@ export default function CyclingRaceScreen() {
                   )}
                 </>
               ) : (
-                <View
-                  style={{
-                    borderRadius: RADIUS.tile,
-                    borderWidth: 1,
-                    borderColor: COLORS.border,
-                    backgroundColor: COLORS.surface,
-                    padding: 20,
-                    alignItems: 'center',
-                  }}
-                >
+                <View style={{ padding: 24, alignItems: 'center' }}>
                   <Text style={{ fontSize: 13, color: COLORS.textMuted }}>
-                    Aucun classement disponible pour cette sélection.
+                    Classement non publié
                   </Text>
                 </View>
               )}

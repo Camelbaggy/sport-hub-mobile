@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, Text, type StyleProp, type TextStyle } from 'react-native';
+import { Text, TouchableOpacity, type StyleProp, type TextStyle } from 'react-native';
 import { EyeOff } from 'lucide-react-native';
 
 import { COLORS, RADIUS, TABULAR_NUMS } from './theme';
@@ -39,10 +39,11 @@ export function SpoilerText({
   }
 
   return (
-    <Pressable
+    <TouchableOpacity
+      activeOpacity={0.78}
       onPress={() => setRevealed(true)}
-      hitSlop={6}
-      style={({ pressed }) => ({
+      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+      style={{
         flexDirection: 'row',
         alignItems: 'center',
         alignSelf: 'flex-start',
@@ -52,8 +53,7 @@ export function SpoilerText({
         borderRadius: RADIUS.sm,
         paddingHorizontal: 8,
         paddingVertical: 3,
-        opacity: pressed ? 0.8 : 1,
-      })}
+      }}
     >
       <EyeOff size={12} color={COLORS.warnText} style={{ marginRight: 5 }} />
       <Text
@@ -65,6 +65,6 @@ export function SpoilerText({
       >
         {placeholder}
       </Text>
-    </Pressable>
+    </TouchableOpacity>
   );
 }

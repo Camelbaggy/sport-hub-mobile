@@ -1,12 +1,9 @@
 import React from 'react';
-import { Text, View } from 'react-native';
-import { Calendar, MapPin, Trophy } from 'lucide-react-native';
+import { Text, TouchableOpacity, View, type ViewStyle } from 'react-native';
 
-import { Card, COLORS, RADIUS, SpoilerText, TABULAR_NUMS } from '@/ui';
+import { COLORS, RADIUS, SpoilerText, TABULAR_NUMS } from '@/ui';
 import { flagCodeToEmoji, formatDisplayName, getCategoryMeta } from '../api';
 import type { ChessMergedTournamentItem, ChessTournamentStatus } from '../types';
-import { ChessCategoryBadge } from './ChessCategoryBadge';
-import { TitleBadge } from './TitleBadge';
 
 export interface TournamentCardProps {
   tournament: ChessMergedTournamentItem;
@@ -14,100 +11,24 @@ export interface TournamentCardProps {
   onPress?: () => void;
 }
 
-const FRENCH_MONTHS_SHORT = [
-  'janv.',
-  'févr.',
-  'mars',
-  'avr.',
-  'mai',
-  'juin',
-  'juil.',
-  'août',
-  'sept.',
-  'oct.',
-  'nov.',
-  'déc.',
-] as const;
-
-function parseIsoDate(
-  iso?: string,
-): { year: number; month: number; day: number } | null {
-  if (!iso) return null;
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso.trim());
-  if (!match) return null;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-  return { year, month, day };
-}
-
-function formatDateRange(debut?: string, fin?: string): string | null {
-  const start = parseIsoDate(debut);
-  const end = parseIsoDate(fin);
-
-  if (!start && !end) {
-    return debut || fin || null;
-  }
-
-  if (
-    start &&
-    (!end ||
-      (start.year === end.year &&
-        start.month === end.month &&
-        start.day === end.day))
-  ) {
-    return `${start.day} ${FRENCH_MONTHS_SHORT[start.month - 1]} ${start.year}`;
-  }
-
-  if (!start && end) {
-    return `${end.day} ${FRENCH_MONTHS_SHORT[end.month - 1]} ${end.year}`;
-  }
-
-  if (start && end) {
-    if (start.year === end.year && start.month === end.month) {
-      return `${start.day}–${end.day} ${FRENCH_MONTHS_SHORT[start.month - 1]} ${start.year}`;
-    }
-    if (start.year === end.year) {
-      return `${start.day} ${FRENCH_MONTHS_SHORT[start.month - 1]} – ${end.day} ${FRENCH_MONTHS_SHORT[end.month - 1]} ${start.year}`;
-    }
-    return `${start.day} ${FRENCH_MONTHS_SHORT[start.month - 1]} ${start.year} – ${end.day} ${FRENCH_MONTHS_SHORT[end.month - 1]} ${end.year}`;
-  }
-
-  return null;
-}
-
 function TournamentStatusBadge({ status }: { status: ChessTournamentStatus }) {
   if (status === 'en_cours') {
     return (
       <View
         style={{
-          flexDirection: 'row',
-          alignItems: 'center',
           borderRadius: RADIUS.pill,
           borderWidth: 1,
-          borderColor: 'rgba(16, 185, 129, 0.42)',
-          backgroundColor: COLORS.winSoft,
+          borderColor: 'rgba(16, 185, 129, 0.35)',
+          backgroundColor: 'rgba(16, 185, 129, 0.16)',
           paddingHorizontal: 7,
           paddingVertical: 2,
         }}
       >
-        <View
-          style={{
-            width: 6,
-            height: 6,
-            borderRadius: 3,
-            backgroundColor: COLORS.win,
-            marginRight: 5,
-          }}
-        />
         <Text
           style={{
-            fontSize: 10,
+            fontSize: 10.5,
             fontWeight: '700',
-            textTransform: 'uppercase',
-            letterSpacing: 0.5,
-            color: COLORS.winText,
+            color: '#34D399',
           }}
         >
           En cours
@@ -121,20 +42,16 @@ function TournamentStatusBadge({ status }: { status: ChessTournamentStatus }) {
       <View
         style={{
           borderRadius: RADIUS.pill,
-          borderWidth: 1,
-          borderColor: 'rgba(56, 189, 248, 0.38)',
-          backgroundColor: COLORS.primarySoft,
+          backgroundColor: 'rgba(56, 189, 248, 0.14)',
           paddingHorizontal: 7,
           paddingVertical: 2,
         }}
       >
         <Text
           style={{
-            fontSize: 10,
+            fontSize: 10.5,
             fontWeight: '700',
-            textTransform: 'uppercase',
-            letterSpacing: 0.5,
-            color: COLORS.primary,
+            color: '#38BDF8',
           }}
         >
           À venir
@@ -147,19 +64,15 @@ function TournamentStatusBadge({ status }: { status: ChessTournamentStatus }) {
     <View
       style={{
         borderRadius: RADIUS.pill,
-        borderWidth: 1,
-        borderColor: COLORS.border,
-        backgroundColor: COLORS.surfaceElevated,
+        backgroundColor: 'rgba(148, 163, 184, 0.14)',
         paddingHorizontal: 7,
         paddingVertical: 2,
       }}
     >
       <Text
         style={{
-          fontSize: 10,
+          fontSize: 10.5,
           fontWeight: '700',
-          textTransform: 'uppercase',
-          letterSpacing: 0.5,
           color: COLORS.textMuted,
         }}
       >
@@ -169,46 +82,57 @@ function TournamentStatusBadge({ status }: { status: ChessTournamentStatus }) {
   );
 }
 
+const MINI_PILL_STYLE: ViewStyle = {
+  flexDirection: 'row',
+  alignItems: 'center',
+  borderRadius: 6,
+  backgroundColor: '#202B3D',
+  paddingHorizontal: 7,
+  paddingVertical: 2.5,
+};
+
 export function TournamentCard({
   tournament,
   spoilerHidden = false,
   onPress,
 }: TournamentCardProps) {
   const categoryMeta = getCategoryMeta(tournament.categorie);
-  const dateLabel = formatDateRange(tournament.debut, tournament.fin);
 
-  const primaryPerson = tournament.vainqueur ?? tournament.leader ?? null;
-  const primaryLabel =
-    tournament.vainqueur || tournament.statut === 'termine'
-      ? 'Vainqueur'
-      : 'Leader';
-
+  const primaryPerson = tournament.leader ?? tournament.vainqueur ?? null;
   const primaryName = primaryPerson?.nom
     ? formatDisplayName(primaryPerson.nom)
     : '';
   const primaryFlag = primaryPerson?.drapeau
     ? flagCodeToEmoji(primaryPerson.drapeau)
     : '';
-  const primaryScore =
-    primaryPerson?.score !== null && primaryPerson?.score !== undefined
-      ? `${primaryPerson.score} pts`
-      : null;
 
-  const spoilerSummary = primaryName
-    ? [
-        `${primaryLabel} :`,
-        primaryFlag,
-        primaryPerson?.titre,
-        primaryName,
-        primaryScore ? `(${primaryScore})` : null,
-      ]
-        .filter(Boolean)
-        .join(' ')
-    : '';
+  const subtitleParts: string[] = [];
+  if (categoryMeta.label) subtitleParts.push(categoryMeta.label);
+  if (tournament.lieu) subtitleParts.push(tournament.lieu);
+  if (tournament.debut) subtitleParts.push(tournament.debut.slice(0, 7));
+  const subtitle = subtitleParts.join(' · ');
 
-  return (
-    <Card onPress={onPress} accentColor={categoryMeta.color} compact>
-      {/* Top Row: Name + Category & Status */}
+  const hasRoundOrPlayers = Boolean(
+    tournament.ronde_courante || tournament.nb_joueurs > 0,
+  );
+  const hasLeader = Boolean(primaryPerson && primaryName);
+  const hasFrench = tournament.nb_francais > 0;
+  const hasAnyPills = hasRoundOrPlayers || hasLeader || hasFrench;
+
+  const containerStyle: ViewStyle = {
+    backgroundColor: '#151C28',
+    borderWidth: 1,
+    borderColor: '#263248',
+    borderLeftWidth: 3,
+    borderLeftColor: categoryMeta.color,
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+  };
+
+  const content = (
+    <>
+      {/* Top Row: Bold name + subtitle (left), ONLY status badge (right) */}
       <View
         style={{
           flexDirection: 'row',
@@ -217,143 +141,142 @@ export function TournamentCard({
           gap: 8,
         }}
       >
-        <Text
-          style={{
-            flex: 1,
-            fontSize: 15,
-            fontWeight: '700',
-            color: COLORS.text,
-            letterSpacing: -0.2,
-          }}
-          numberOfLines={2}
-        >
-          {tournament.nom}
-        </Text>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text
+            style={{
+              fontSize: 15,
+              fontWeight: '700',
+              color: COLORS.text,
+            }}
+            numberOfLines={2}
+          >
+            {tournament.nom}
+          </Text>
+          {subtitle ? (
+            <Text
+              style={[
+                TABULAR_NUMS,
+                {
+                  marginTop: 2,
+                  fontSize: 11.5,
+                  color: COLORS.textMuted,
+                },
+              ]}
+              numberOfLines={1}
+            >
+              {subtitle}
+            </Text>
+          ) : null}
+        </View>
 
-        <View
-          style={{
-            flexShrink: 0,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 5,
-          }}
-        >
-          <ChessCategoryBadge category={tournament.categorie} compact />
+        <View style={{ flexShrink: 0 }}>
           <TournamentStatusBadge status={tournament.statut} />
         </View>
       </View>
 
-      {/* Meta Row: Location, Dates & French players pill */}
-      <View
-        style={{
-          marginTop: 7,
-          flexDirection: 'row',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          columnGap: 10,
-          rowGap: 5,
-        }}
-      >
-        {tournament.lieu ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <MapPin size={12} color={COLORS.textMuted} />
-            <Text
-              style={{ fontSize: 12, color: COLORS.textMuted }}
-              numberOfLines={1}
-            >
-              {tournament.lieu}
-            </Text>
-          </View>
-        ) : null}
-
-        {dateLabel ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Calendar size={12} color={COLORS.textMuted} />
-            <Text
-              style={[TABULAR_NUMS, { fontSize: 12, color: COLORS.textMuted }]}
-            >
-              {dateLabel}
-            </Text>
-          </View>
-        ) : null}
-
-        {tournament.nb_francais > 0 ? (
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              borderRadius: RADIUS.pill,
-              borderWidth: 1,
-              borderColor: 'rgba(96, 165, 250, 0.38)',
-              backgroundColor: COLORS.frenchSoft,
-              paddingHorizontal: 7,
-              paddingVertical: 1.5,
-            }}
-          >
-            <Text
-              style={[
-                TABULAR_NUMS,
-                { fontSize: 10, fontWeight: '700', color: COLORS.french },
-              ]}
-            >
-              🇫🇷 {tournament.nb_francais} FR
-            </Text>
-          </View>
-        ) : null}
-      </View>
-
-      {/* Leader / Winner Row */}
-      {primaryPerson && primaryName ? (
+      {/* Bottom .focus-pills flex-wrap row */}
+      {hasAnyPills ? (
         <View
           style={{
-            marginTop: 10,
-            borderTopWidth: 1,
-            borderTopColor: COLORS.borderSubtle,
-            paddingTop: 8,
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            gap: 6,
+            marginTop: 8,
           }}
         >
-          {spoilerHidden ? (
-            <SpoilerText
-              value={spoilerSummary}
-              hidden={true}
-              placeholder="Résultat masqué — toucher pour révéler"
-              className="text-xs"
-            />
-          ) : (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Trophy size={13} color={COLORS.elo} />
-              <Text style={{ fontSize: 12, color: COLORS.textMuted }}>
-                {primaryLabel} :
-              </Text>
-              {primaryFlag ? (
-                <Text style={{ fontSize: 12 }}>{primaryFlag}</Text>
-              ) : null}
-              <TitleBadge title={primaryPerson.titre} compact />
+          {tournament.ronde_courante ? (
+            <View style={MINI_PILL_STYLE}>
               <Text
-                style={{
-                  flex: 1,
-                  fontSize: 12.5,
-                  fontWeight: '700',
-                  color: COLORS.text,
-                }}
-                numberOfLines={1}
+                style={[
+                  TABULAR_NUMS,
+                  { fontSize: 11, color: COLORS.textMuted },
+                ]}
               >
-                {primaryName}
+                <Text style={{ fontWeight: '700', color: COLORS.text }}>
+                  {tournament.ronde_courante}
+                </Text>
+                {tournament.nb_rondes
+                  ? ` (${tournament.rondes_finies ?? 0}/${tournament.nb_rondes})`
+                  : ''}
               </Text>
-              {primaryScore ? (
+            </View>
+          ) : tournament.nb_joueurs > 0 ? (
+            <View style={MINI_PILL_STYLE}>
+              <Text
+                style={[
+                  TABULAR_NUMS,
+                  { fontSize: 11, color: COLORS.textMuted },
+                ]}
+              >
+                {tournament.nb_joueurs} joueurs
+              </Text>
+            </View>
+          ) : null}
+
+          {hasLeader && primaryPerson ? (
+            spoilerHidden ? (
+              <View style={MINI_PILL_STYLE}>
+                <SpoilerText
+                  value={`${tournament.statut === 'termine' ? '🏆' : 'Leader'} ${primaryName}`}
+                  hidden={true}
+                  placeholder={
+                    tournament.statut === 'termine' ? '🏆 Masqué' : 'Leader masqué'
+                  }
+                  className="text-[11px]"
+                />
+              </View>
+            ) : (
+              <View style={MINI_PILL_STYLE}>
                 <Text
                   style={[
                     TABULAR_NUMS,
-                    { fontSize: 12, fontWeight: '700', color: COLORS.elo },
+                    { fontSize: 11, color: COLORS.textMuted },
                   ]}
+                  numberOfLines={1}
                 >
-                  {primaryScore}
+                  {tournament.statut === 'termine' ? '🏆' : 'Leader'}{' '}
+                  {primaryFlag ? `${primaryFlag} ` : ''}
+                  <Text style={{ fontWeight: '700', color: COLORS.text }}>
+                    {primaryName}
+                  </Text>
+                  {primaryPerson.score != null ? ` (${primaryPerson.score})` : ''}
                 </Text>
-              ) : null}
+              </View>
+            )
+          ) : null}
+
+          {hasFrench ? (
+            <View style={MINI_PILL_STYLE}>
+              <Text
+                style={[
+                  TABULAR_NUMS,
+                  { fontSize: 11, color: COLORS.textMuted },
+                ]}
+              >
+                🇫🇷{' '}
+                <Text style={{ fontWeight: '700', color: COLORS.text }}>
+                  {tournament.nb_francais}
+                </Text>{' '}
+                FRA
+              </Text>
             </View>
-          )}
+          ) : null}
         </View>
       ) : null}
-    </Card>
+    </>
   );
+
+  if (onPress) {
+    return (
+      <TouchableOpacity
+        onPress={onPress}
+        activeOpacity={0.78}
+        style={containerStyle}
+      >
+        {content}
+      </TouchableOpacity>
+    );
+  }
+
+  return <View style={containerStyle}>{content}</View>;
 }

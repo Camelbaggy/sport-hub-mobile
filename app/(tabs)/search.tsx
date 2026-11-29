@@ -5,6 +5,7 @@ import {
   Pressable,
   Text,
   TextInput,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -76,21 +77,22 @@ export default function SearchScreen() {
     const isLast = index === results.length - 1;
 
     return (
-      <Pressable
+      <TouchableOpacity
+        activeOpacity={0.78}
         onPress={() => {
           const target = item.deepLink || portal?.route;
           if (target) {
             router.push(target as Href);
           }
         }}
-        style={({ pressed }) => ({
+        style={{
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
           minHeight: 54,
           paddingHorizontal: 12,
           paddingVertical: 9,
-          backgroundColor: pressed ? COLORS.surfaceHover : COLORS.surface,
+          backgroundColor: COLORS.surface,
           borderLeftWidth: 1,
           borderRightWidth: 1,
           borderTopWidth: isFirst ? 1 : 0,
@@ -103,7 +105,7 @@ export default function SearchScreen() {
           borderTopRightRadius: isFirst ? RADIUS.card : 0,
           borderBottomLeftRadius: isLast ? RADIUS.card : 0,
           borderBottomRightRadius: isLast ? RADIUS.card : 0,
-        })}
+        }}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 10 }}>
           <View
@@ -161,7 +163,8 @@ export default function SearchScreen() {
           </View>
         </View>
 
-        <Pressable
+        <TouchableOpacity
+          activeOpacity={0.78}
           onPress={() => {
             void toggleFavorite({
               sport: item.sport,
@@ -175,7 +178,7 @@ export default function SearchScreen() {
           accessibilityLabel={
             favorited ? 'Retirer des favoris' : 'Ajouter aux favoris'
           }
-          style={({ pressed }) => ({
+          style={{
             width: 36,
             height: 36,
             borderRadius: RADIUS.md,
@@ -184,21 +187,19 @@ export default function SearchScreen() {
             borderWidth: 1,
             backgroundColor: favorited
               ? COLORS.warnSoft
-              : pressed
-                ? COLORS.surfaceHover
-                : COLORS.surfaceElevated,
+              : COLORS.surfaceElevated,
             borderColor: favorited
               ? 'rgba(245, 158, 11, 0.45)'
               : COLORS.border,
-          })}
+          }}
         >
           <Star
             size={16}
             color={favorited ? COLORS.warnText : COLORS.textMuted}
             fill={favorited ? COLORS.warnText : 'transparent'}
           />
-        </Pressable>
-      </Pressable>
+        </TouchableOpacity>
+      </TouchableOpacity>
     );
   };
 

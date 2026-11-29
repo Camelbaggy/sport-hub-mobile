@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 import { Bell, BellRing, Star } from 'lucide-react-native';
 
 import type { NotificationRuleCondition } from '@/portals';
@@ -142,24 +142,21 @@ export function FollowEntityButton({
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       {/* Favorite Toggle Button */}
-      <Pressable
+      <TouchableOpacity
         onPress={() => void handleToggleFavorite()}
         disabled={isTogglingFav}
-        style={({ pressed }) => ({
+        activeOpacity={0.78}
+        style={{
           flexDirection: 'row',
           alignItems: 'center',
           paddingHorizontal: padX,
           paddingVertical: padY,
           borderRadius: RADIUS.pill,
           borderWidth: 1,
-          backgroundColor: favorited
-            ? COLORS.primarySoft
-            : pressed
-              ? COLORS.surfaceElevated
-              : COLORS.surface,
+          backgroundColor: favorited ? COLORS.primarySoft : COLORS.surface,
           borderColor: favorited ? 'rgba(56, 189, 248, 0.45)' : COLORS.border,
           opacity: isTogglingFav ? 0.6 : 1,
-        })}
+        }}
         accessibilityRole="button"
         accessibilityLabel={favorited ? `Ne plus suivre ${entityName}` : `Suivre ${entityName}`}
       >
@@ -178,27 +175,24 @@ export function FollowEntityButton({
         >
           {favorited ? 'Suivi' : 'Suivre'}
         </Text>
-      </Pressable>
+      </TouchableOpacity>
 
       {/* Quick Alert Rule Button */}
-      <Pressable
+      <TouchableOpacity
         onPress={() => void handleToggleAlert()}
         disabled={isTogglingAlert || !effectiveRuleValue}
-        style={({ pressed }) => ({
+        activeOpacity={0.78}
+        style={{
           flexDirection: 'row',
           alignItems: 'center',
           paddingHorizontal: padX,
           paddingVertical: padY,
           borderRadius: RADIUS.pill,
           borderWidth: 1,
-          backgroundColor: alertActive
-            ? COLORS.primarySoft
-            : pressed
-              ? COLORS.surfaceElevated
-              : COLORS.surface,
+          backgroundColor: alertActive ? COLORS.primarySoft : COLORS.surface,
           borderColor: alertActive ? 'rgba(56, 189, 248, 0.45)' : COLORS.border,
           opacity: isTogglingAlert || !effectiveRuleValue ? 0.6 : 1,
-        })}
+        }}
         accessibilityRole="button"
         accessibilityLabel={
           alertActive
@@ -221,7 +215,7 @@ export function FollowEntityButton({
         >
           {alertActive ? 'Alerte active' : 'Alerte'}
         </Text>
-      </Pressable>
+      </TouchableOpacity>
     </View>
   );
 }

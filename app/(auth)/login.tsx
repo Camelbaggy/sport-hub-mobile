@@ -4,10 +4,10 @@ import {
   Image,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   Text,
   TextInput,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -345,10 +345,11 @@ export default function LoginScreen() {
             )}
 
             {/* Submit Button */}
-            <Pressable
+            <TouchableOpacity
+              activeOpacity={0.78}
               onPress={handleSendMagicLink}
               disabled={isSubmitting || !isSupabaseConfigured}
-              style={({ pressed }) => ({
+              style={{
                 backgroundColor: COLORS.primary,
                 borderRadius: RADIUS.md,
                 minHeight: 46,
@@ -356,13 +357,8 @@ export default function LoginScreen() {
                 alignItems: 'center',
                 justifyContent: 'center',
                 flexDirection: 'row',
-                opacity:
-                  isSubmitting || !isSupabaseConfigured
-                    ? 0.45
-                    : pressed
-                      ? 0.85
-                      : 1,
-              })}
+                opacity: isSubmitting || !isSupabaseConfigured ? 0.45 : 1,
+              }}
             >
               {isSubmitting ? (
                 <>
@@ -392,14 +388,15 @@ export default function LoginScreen() {
                   Recevoir un lien magique
                 </Text>
               )}
-            </Pressable>
+            </TouchableOpacity>
           </Card>
 
           {/* Guest Mode Secondary Button */}
-          <Pressable
+          <TouchableOpacity
+            activeOpacity={0.78}
             onPress={continueAsGuest}
-            style={({ pressed }) => ({
-              backgroundColor: pressed ? COLORS.surfaceHover : COLORS.surface,
+            style={{
+              backgroundColor: COLORS.surface,
               borderWidth: 1,
               borderColor: COLORS.border,
               borderRadius: RADIUS.md,
@@ -407,7 +404,7 @@ export default function LoginScreen() {
               paddingVertical: 12,
               alignItems: 'center',
               justifyContent: 'center',
-            })}
+            }}
           >
             <Text
               style={{
@@ -418,7 +415,7 @@ export default function LoginScreen() {
             >
               Continuer en mode aperçu (sans compte)
             </Text>
-          </Pressable>
+          </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

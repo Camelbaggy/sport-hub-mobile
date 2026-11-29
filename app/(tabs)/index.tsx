@@ -2,10 +2,10 @@ import React, { useMemo } from 'react';
 import {
   ActivityIndicator,
   Image,
-  Pressable,
   RefreshControl,
   ScrollView,
   Text,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -166,11 +166,12 @@ export default function HomeScreen() {
             <Badge variant="live" label={`${totalLiveCount} live`} />
           )}
 
-          <Pressable
+          <TouchableOpacity
+            activeOpacity={0.78}
             onPress={() => {
               void toggleSpoilerFree();
             }}
-            style={({ pressed }) => ({
+            style={{
               flexDirection: 'row',
               alignItems: 'center',
               paddingHorizontal: 10,
@@ -179,13 +180,11 @@ export default function HomeScreen() {
               borderWidth: 1,
               backgroundColor: spoilerFree
                 ? COLORS.warnSoft
-                : pressed
-                  ? COLORS.surfaceHover
-                  : COLORS.surfaceElevated,
+                : COLORS.surfaceElevated,
               borderColor: spoilerFree
                 ? 'rgba(245, 158, 11, 0.45)'
                 : COLORS.border,
-            })}
+            }}
             accessibilityRole="button"
             accessibilityLabel="Basculer le mode Sans Spoiler"
           >
@@ -203,7 +202,7 @@ export default function HomeScreen() {
             >
               Sans Spoiler
             </Text>
-          </Pressable>
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -221,19 +220,20 @@ export default function HomeScreen() {
         }
       >
         {/* Compact Quick Search Trigger */}
-        <Pressable
+        <TouchableOpacity
+          activeOpacity={0.78}
           onPress={() => router.push('/(tabs)/search')}
-          style={({ pressed }) => ({
+          style={{
             flexDirection: 'row',
             alignItems: 'center',
-            backgroundColor: pressed ? COLORS.surfaceHover : COLORS.surface,
+            backgroundColor: COLORS.surface,
             borderWidth: 1,
             borderColor: COLORS.border,
             borderRadius: RADIUS.tile,
             paddingHorizontal: 12,
             minHeight: 42,
             marginBottom: 16,
-          })}
+          }}
         >
           <Search size={16} color={COLORS.placeholder} style={{ marginRight: 9 }} />
           <Text
@@ -246,7 +246,7 @@ export default function HomeScreen() {
           >
             Rechercher un club, un coureur, un joueur...
           </Text>
-        </Pressable>
+        </TouchableOpacity>
 
         {/* Portails Section — Compact 3-Column Horizontal Switcher */}
         <View style={{ marginBottom: 18 }}>
@@ -264,12 +264,13 @@ export default function HomeScreen() {
               const hasToday = Boolean(summary && summary.todayCount > 0);
 
               return (
-                <Pressable
+                <TouchableOpacity
+                  activeOpacity={0.78}
                   key={portal.id}
                   onPress={() => router.push(portal.route as Href)}
-                  style={({ pressed }) => ({
+                  style={{
                     flex: 1,
-                    backgroundColor: pressed ? COLORS.surfaceHover : COLORS.surface,
+                    backgroundColor: COLORS.surface,
                     borderWidth: 1,
                     borderColor: COLORS.border,
                     borderLeftWidth: 3.5,
@@ -279,7 +280,7 @@ export default function HomeScreen() {
                     paddingVertical: 10,
                     minHeight: 84,
                     justifyContent: 'space-between',
-                  })}
+                  }}
                 >
                   <View
                     style={{
@@ -379,7 +380,7 @@ export default function HomeScreen() {
                       {headline}
                     </Text>
                   </View>
-                </Pressable>
+                </TouchableOpacity>
               );
             })}
           </View>
@@ -411,24 +412,25 @@ export default function HomeScreen() {
                 const portal = getPortal(fav.sport);
                 const accent = portal?.accentColor ?? COLORS.primary;
                 return (
-                  <Pressable
+                  <TouchableOpacity
+                    activeOpacity={0.78}
                     key={fav.id}
                     onPress={() => {
                       if (portal?.route) {
                         router.push(portal.route as Href);
                       }
                     }}
-                    style={({ pressed }) => ({
+                    style={{
                       flexDirection: 'row',
                       alignItems: 'center',
-                      backgroundColor: pressed ? COLORS.surfaceHover : COLORS.surface,
+                      backgroundColor: COLORS.surface,
                       borderWidth: 1,
                       borderColor: COLORS.border,
                       borderRadius: RADIUS.pill,
                       paddingHorizontal: 11,
                       paddingVertical: 6,
                       minHeight: 34,
-                    })}
+                    }}
                   >
                     <Star
                       size={12}
@@ -446,7 +448,7 @@ export default function HomeScreen() {
                     >
                       {fav.entityName}
                     </Text>
-                  </Pressable>
+                  </TouchableOpacity>
                 );
               })}
             </ScrollView>
@@ -502,7 +504,8 @@ export default function HomeScreen() {
                 const isLast = index === sortedEvents.length - 1;
 
                 return (
-                  <Pressable
+                  <TouchableOpacity
+                    activeOpacity={0.78}
                     key={event.id}
                     onPress={() => {
                       const target = event.deepLink || portal?.route;
@@ -510,7 +513,7 @@ export default function HomeScreen() {
                         router.push(target as Href);
                       }
                     }}
-                    style={({ pressed }) => ({
+                    style={{
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'space-between',
@@ -521,12 +524,10 @@ export default function HomeScreen() {
                       borderLeftColor: stripeColor,
                       borderBottomWidth: isLast ? 0 : 1,
                       borderBottomColor: COLORS.borderSubtle,
-                      backgroundColor: pressed
-                        ? COLORS.surfaceHover
-                        : event.highlight
-                          ? 'rgba(56, 189, 248, 0.04)'
-                          : 'transparent',
-                    })}
+                      backgroundColor: event.highlight
+                        ? 'rgba(56, 189, 248, 0.04)'
+                        : 'transparent',
+                    }}
                   >
                     <View style={{ flex: 1, marginRight: 10 }}>
                       {/* Sport & Status Micro-Meta Row */}
@@ -633,7 +634,7 @@ export default function HomeScreen() {
                         label={badgeProps.label}
                       />
                     )}
-                  </Pressable>
+                  </TouchableOpacity>
                 );
               })}
             </Card>

@@ -2,35 +2,18 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Linking,
-  Pressable,
   RefreshControl,
   ScrollView,
   Share,
   Text,
+  TouchableOpacity,
   View,
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Activity,
-  ArrowUpDown,
-  BookOpen,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-  ExternalLink,
-  Eye,
-  EyeOff,
-  Pause,
-  Play,
-  Share2,
-  SkipBack,
-  SkipForward,
-  Sparkles,
-  Zap,
-} from 'lucide-react-native';
+import { ExternalLink, Eye, EyeOff, Share2 } from 'lucide-react-native';
 
 import {
   buildPlayerDeepLink,
@@ -66,13 +49,10 @@ import type {
 import { usePreferences } from '@/store/preferences';
 import {
   Badge,
-  Card,
   COLORS,
   EmptyState,
   RADIUS,
-  ScorePill,
   ScreenHeader,
-  SectionHeader,
   TabsBar,
   type TabBarItem,
   TABULAR_NUMS,
@@ -92,7 +72,7 @@ function paramStr(val: string | string[] | undefined): string {
 }
 
 function formatResultLabel(result: ChessGameResult): string {
-  if (result === '1/2-1/2') return '½–½';
+  if (result === '1/2-1/2') return '½-½';
   if (result === '*') return 'LIVE';
   return result;
 }
@@ -103,72 +83,79 @@ function getQualityBadge(quality?: ChessMoveQuality): {
 } | null {
   switch (quality) {
     case 'gaffe':
-      return { symbol: '??', color: COLORS.lossText };
+      return { symbol: '??', color: '#EF4444' };
     case 'erreur':
-      return { symbol: '?', color: COLORS.elo };
+      return { symbol: '?', color: '#F59E0B' };
     case 'imprecision':
-      return { symbol: '?!', color: COLORS.primary };
+      return { symbol: '?!', color: '#38BDF8' };
     default:
       return null;
   }
 }
 
-function getTurningPointStyle(type: ChessTurningPoint['type']): {
-  label: string;
-  bg: string;
-  border: string;
-  text: string;
-} {
+function getTurningPointColor(type: ChessTurningPoint['type']): string {
   switch (type) {
     case 'gaffe':
-      return {
-        label: 'Gaffe ??',
-        bg: COLORS.liveSoft,
-        border: COLORS.liveBorder,
-        text: COLORS.liveText,
-      };
+      return '#EF4444';
     case 'erreur':
-      return {
-        label: 'Erreur ?',
-        bg: COLORS.warnSoft,
-        border: 'rgba(245, 158, 11, 0.40)',
-        text: COLORS.warnText,
-      };
+      return '#F59E0B';
     case 'imprecision':
-      return {
-        label: 'Imprécision ?!',
-        bg: COLORS.primarySoft,
-        border: 'rgba(56, 189, 248, 0.40)',
-        text: COLORS.primary,
-      };
-    case 'bascule':
+      return '#38BDF8';
     default:
-      return {
-        label: 'Bascule',
-        bg: 'rgba(167, 139, 250, 0.16)',
-        border: 'rgba(167, 139, 250, 0.40)',
-        text: '#C4B5FD',
-      };
+      return '#C4B5FD';
   }
 }
 
-function formatThinkSeconds(sec: number): string {
-  if (!Number.isFinite(sec) || sec < 0) return '—';
-  const rounded = Math.round(sec);
-  const m = Math.floor(rounded / 60);
-  const s = rounded % 60;
-  if (m === 0) return `${s}s`;
-  return `${m}m ${String(s).padStart(2, '0')}s`;
+function SecHead({
+  title,
+  rightText,
+  first = false,
+}: {
+  title: string;
+  rightText?: string;
+  first?: boolean;
+}) {
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 8,
+        marginTop: first ? 0 : 16,
+        marginBottom: 8,
+      }}
+    >
+      <Text
+        style={{
+          fontSize: 13,
+          fontWeight: '700',
+          textTransform: 'uppercase',
+          letterSpacing: 0.55,
+          color: COLORS.textMuted,
+        }}
+      >
+        {title}
+      </Text>
+      {rightText ? (
+        <Text style={{ fontSize: 11.5, color: COLORS.textMuted }}>
+          {rightText}
+        </Text>
+      ) : null}
+    </View>
+  );
 }
 
-function PlayerBar({
+/**
+ * Clean .player-strip matching Echecs/index.html:
+ * no dot icon, no clock icon, clock box omitted when null.
+ */
+function PlayerStrip({
   player,
-  side,
   clockSec,
   onPressPlayer,
 }: {
   player: ChessPlayerInGame;
-  side: 'white' | 'black';
   clockSec: number | null;
   onPressPlayer?: () => void;
 }) {
@@ -183,47 +170,35 @@ function PlayerBar({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingHorizontal: 11,
-        paddingVertical: 8,
-        borderRadius: RADIUS.tile,
-        backgroundColor: player.francais ? '#162033' : COLORS.surface,
+        gap: 8,
+        paddingVertical: 6,
+        paddingHorizontal: 8,
+        backgroundColor: '#151C28',
         borderWidth: 1,
-        borderColor: player.francais ? COLORS.borderFrench : COLORS.border,
-        ...(player.francais
-          ? { borderLeftWidth: 3, borderLeftColor: COLORS.french }
-          : {}),
+        borderColor: '#263248',
+        borderRadius: 10,
       }}
     >
-      <Pressable
+      <TouchableOpacity
         onPress={canNavigate ? onPressPlayer : undefined}
         disabled={!canNavigate}
-        style={({ pressed }) => ({
+        activeOpacity={0.78}
+        style={{
           flexDirection: 'row',
           alignItems: 'center',
           gap: 6,
           flex: 1,
-          paddingRight: 8,
-          opacity: pressed && canNavigate ? 0.75 : 1,
-        })}
+          minWidth: 0,
+        }}
       >
-        <View
-          style={{
-            width: 10,
-            height: 10,
-            borderRadius: 2,
-            borderWidth: 1,
-            backgroundColor: side === 'white' ? COLORS.text : COLORS.bg,
-            borderColor: side === 'white' ? COLORS.textMuted : '#475569',
-          }}
-        />
-        {flag ? <Text style={{ fontSize: 12 }}>{flag}</Text> : null}
+        {flag ? <Text style={{ fontSize: 13 }}>{flag}</Text> : null}
         <TitleBadge title={player.titre} compact />
         <Text
           style={{
             fontSize: 13.5,
             fontWeight: '700',
+            color: COLORS.text,
             flexShrink: 1,
-            color: player.francais ? '#BFDBFE' : COLORS.text,
           }}
           numberOfLines={1}
         >
@@ -233,208 +208,96 @@ function PlayerBar({
           <Text
             style={[
               TABULAR_NUMS,
-              { fontSize: 11.5, color: COLORS.textMuted, fontWeight: '600' },
+              { fontSize: 12, color: COLORS.textMuted, flexShrink: 0 },
             ]}
           >
             {player.elo}
           </Text>
         ) : null}
-      </Pressable>
+      </TouchableOpacity>
 
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 5,
-          paddingHorizontal: 9,
-          paddingVertical: 4.5,
-          borderRadius: RADIUS.sm,
-          borderWidth: 1,
-          backgroundColor: isLowClock ? COLORS.liveSoft : COLORS.surfaceInset,
-          borderColor: isLowClock ? COLORS.liveBorder : COLORS.border,
-        }}
-      >
-        <Clock size={11} color={isLowClock ? COLORS.liveText : COLORS.textMuted} />
-        <Text
-          style={[
-            TABULAR_NUMS,
-            {
-              fontSize: 12.5,
-              fontWeight: '800',
-              fontFamily: 'monospace',
-              color: isLowClock ? COLORS.liveText : COLORS.text,
-            },
-          ]}
+      {clockSec !== null ? (
+        <View
+          style={{
+            paddingHorizontal: 8,
+            paddingVertical: 3,
+            borderRadius: 6,
+            backgroundColor: isLowClock
+              ? 'rgba(239, 68, 68, 0.22)'
+              : '#202B3D',
+          }}
         >
-          {formatClock(clockSec)}
-        </Text>
-      </View>
+          <Text
+            style={[
+              TABULAR_NUMS,
+              {
+                fontSize: 13,
+                fontWeight: '700',
+                fontFamily: 'monospace',
+                color: isLowClock ? '#FCA5A5' : COLORS.text,
+              },
+            ]}
+          >
+            {formatClock(clockSec)}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }
 
-function SideAnalysisCard({
+function SideAccuracyCard({
   label,
   playerName,
-  side,
   stats,
 }: {
   label: string;
   playerName: string;
-  side: 'white' | 'black';
   stats?: ChessSideAnalysis;
 }) {
   return (
-    <Card compact style={{ flex: 1 }}>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 6,
-          marginBottom: 4,
-        }}
-      >
-        <View
-          style={{
-            width: 9,
-            height: 9,
-            borderRadius: 2,
-            borderWidth: 1,
-            backgroundColor: side === 'white' ? COLORS.text : COLORS.bg,
-            borderColor: side === 'white' ? COLORS.textMuted : '#475569',
-          }}
-        />
-        <Text
-          style={{
-            fontSize: 10.5,
-            fontWeight: '700',
-            textTransform: 'uppercase',
-            letterSpacing: 0.6,
-            color: COLORS.textMuted,
-          }}
-        >
-          {label}
-        </Text>
-      </View>
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: '#151C28',
+        borderWidth: 1,
+        borderColor: '#263248',
+        borderRadius: 12,
+        paddingVertical: 10,
+        paddingHorizontal: 12,
+      }}
+    >
       <Text
-        style={{
-          fontSize: 12.5,
-          fontWeight: '700',
-          color: COLORS.text,
-          marginBottom: 8,
-        }}
+        style={{ fontSize: 11.5, color: COLORS.textMuted }}
         numberOfLines={1}
       >
-        {playerName}
+        {label} · {playerName}
       </Text>
-
-      {stats ? (
-        <View style={{ gap: 5 }}>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'baseline',
-              justifyContent: 'space-between',
-            }}
-          >
-            <Text style={{ fontSize: 11.5, color: COLORS.textMuted }}>
-              Précision
-            </Text>
-            <Text
-              style={[
-                TABULAR_NUMS,
-                { fontSize: 18, fontWeight: '800', color: COLORS.primary },
-              ]}
-            >
-              {stats.precision.toFixed(1)}%
-            </Text>
-          </View>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-            }}
-          >
-            <Text style={{ fontSize: 11.5, color: COLORS.textMuted }}>ACPL</Text>
-            <Text
-              style={[
-                TABULAR_NUMS,
-                { fontSize: 12, fontWeight: '700', color: COLORS.text },
-              ]}
-            >
-              {Math.round(stats.acpl)}
-            </Text>
-          </View>
-          <View
-            style={{
-              height: 1,
-              backgroundColor: COLORS.borderSubtle,
-              marginVertical: 4,
-            }}
-          />
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-            }}
-          >
-            <Text style={{ fontSize: 11.5, color: COLORS.primary }}>
-              Imprécisions
-            </Text>
-            <Text
-              style={[
-                TABULAR_NUMS,
-                { fontSize: 12, fontWeight: '800', color: COLORS.primary },
-              ]}
-            >
-              {stats.imprecisions}
-            </Text>
-          </View>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-            }}
-          >
-            <Text style={{ fontSize: 11.5, color: COLORS.elo }}>Erreurs</Text>
-            <Text
-              style={[
-                TABULAR_NUMS,
-                { fontSize: 12, fontWeight: '800', color: COLORS.elo },
-              ]}
-            >
-              {stats.erreurs}
-            </Text>
-          </View>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-            }}
-          >
-            <Text style={{ fontSize: 11.5, color: COLORS.lossText }}>
-              Gaffes
-            </Text>
-            <Text
-              style={[
-                TABULAR_NUMS,
-                { fontSize: 12, fontWeight: '800', color: COLORS.lossText },
-              ]}
-            >
-              {stats.gaffes}
-            </Text>
-          </View>
-        </View>
-      ) : (
-        <Text style={{ fontSize: 12, color: COLORS.placeholder }}>
-          Non analysé
-        </Text>
-      )}
-    </Card>
+      <Text
+        style={[
+          TABULAR_NUMS,
+          {
+            fontSize: 21,
+            fontWeight: '800',
+            color: COLORS.text,
+            marginTop: 2,
+          },
+        ]}
+      >
+        {stats?.precision != null
+          ? `${stats.precision.toFixed(1).replace('.', ',')} %`
+          : '—'}
+      </Text>
+      <Text
+        style={[
+          TABULAR_NUMS,
+          { fontSize: 11.5, color: COLORS.textMuted, marginTop: 2 },
+        ]}
+      >
+        ACPL {stats?.acpl != null ? Math.round(stats.acpl) : '—'} ·{' '}
+        {stats?.gaffes ?? 0} gaffe(s) · {stats?.erreurs ?? 0} err.
+      </Text>
+    </View>
   );
 }
 
@@ -464,7 +327,6 @@ export default function ChessGameViewerScreen() {
   const [activeTab, setActiveTab] = useState<GameSubTab>('board');
   const [flipped, setFlipped] = useState(false);
   const [plyIdx, setPlyIdx] = useState(0);
-  const [isPlaying, setIsPlaying] = useState(false);
 
   const initializedGameRef = useRef<string | null>(null);
   const prevSnapshotsLenRef = useRef<number>(0);
@@ -534,13 +396,11 @@ export default function ChessGameViewerScreen() {
   );
   const maxPly = Math.max(0, snapshots.length - 1);
 
-  // Initialize flip & initial ply when game loads, and auto-advance on live moves
   useEffect(() => {
     if (!game) return;
     if (initializedGameRef.current !== game.id) {
       initializedGameRef.current = game.id;
       setFlipped(Boolean(game.noirs.francais && !game.blancs.francais));
-      setIsPlaying(false);
       setPlyIdx(spoilerActive ? 0 : Math.max(0, snapshots.length - 1));
       prevSnapshotsLenRef.current = snapshots.length;
       return;
@@ -559,29 +419,6 @@ export default function ChessGameViewerScreen() {
     }
     prevSnapshotsLenRef.current = snapshots.length;
   }, [game, snapshots.length, spoilerActive, maxPly, plyIdx]);
-
-  // Auto-play timer (900ms interval)
-  useEffect(() => {
-    if (!isPlaying) return;
-    if (plyIdx >= maxPly) {
-      setIsPlaying(false);
-      return;
-    }
-    const timer = setInterval(() => {
-      setPlyIdx((prev) => {
-        if (prev >= maxPly) {
-          setIsPlaying(false);
-          return prev;
-        }
-        const next = prev + 1;
-        if (next >= maxPly) {
-          setIsPlaying(false);
-        }
-        return next;
-      });
-    }, 900);
-    return () => clearInterval(timer);
-  }, [isPlaying, maxPly, plyIdx]);
 
   const safePly = Math.min(Math.max(0, plyIdx), maxPly);
   const currentSnapshot = snapshots[safePly] ?? snapshots[0];
@@ -621,34 +458,22 @@ export default function ChessGameViewerScreen() {
     return rows;
   }, [game?.coups]);
 
-  const boardSize = Math.max(220, Math.min(width - 64, 380));
+  const boardSize = Math.max(220, Math.min(width - 60, 408));
 
   const goToPly = useCallback(
     (target: number) => {
-      setIsPlaying(false);
       setPlyIdx(Math.min(Math.max(0, target), maxPly));
     },
     [maxPly],
   );
 
   const handleStepPrev = useCallback(() => {
-    setIsPlaying(false);
     setPlyIdx((prev) => Math.max(0, prev - 1));
   }, []);
 
   const handleStepNext = useCallback(() => {
-    setIsPlaying(false);
     setPlyIdx((prev) => Math.min(maxPly, prev + 1));
   }, [maxPly]);
-
-  const handleTogglePlay = useCallback(() => {
-    setIsPlaying((prev) => {
-      if (!prev && safePly >= maxPly) {
-        setPlyIdx(0);
-      }
-      return !prev;
-    });
-  }, [safePly, maxPly]);
 
   const handleBack = () => {
     if (router.canGoBack()) {
@@ -662,7 +487,7 @@ export default function ChessGameViewerScreen() {
     const url = `sporthub://chess/game/${encodeURIComponent(gameId)}`;
     const whiteName = game ? formatDisplayName(game.blancs.nom) : 'Blancs';
     const blackName = game ? formatDisplayName(game.noirs.nom) : 'Noirs';
-    const title = `${whiteName} vs ${blackName}`;
+    const title = `${whiteName} – ${blackName}`;
     try {
       await Share.share({
         title,
@@ -685,7 +510,6 @@ export default function ChessGameViewerScreen() {
   };
 
   const handleSelectPlyAndShowBoard = (ply: number) => {
-    setIsPlaying(false);
     setPlyIdx(Math.min(Math.max(0, ply), maxPly));
     setActiveTab('board');
   };
@@ -728,35 +552,41 @@ export default function ChessGameViewerScreen() {
     );
   }
 
+  const whiteName = formatDisplayName(game.blancs.nom);
+  const blackName = formatDisplayName(game.noirs.nom);
+  const headerTitle = spoilerActive
+    ? `${whiteName} – ${blackName}`
+    : `${whiteName} – ${blackName} (${formatResultLabel(game.resultat)})`;
+  const headerSubtitle = [tournament.nom, round?.nom ?? game.ronde]
+    .filter(Boolean)
+    .join(' · ');
+
   const topPlayer = flipped ? game.blancs : game.noirs;
-  const topSide: 'white' | 'black' = flipped ? 'white' : 'black';
   const topClock = flipped ? clocks.white : clocks.black;
 
   const bottomPlayer = flipped ? game.noirs : game.blancs;
-  const bottomSide: 'white' | 'black' = flipped ? 'black' : 'white';
   const bottomClock = flipped ? clocks.black : clocks.white;
 
   const currentMoveNum = safePly > 0 ? Math.ceil(safePly / 2) : 0;
   const isWhiteMove = safePly > 0 && safePly % 2 === 1;
-  const moveLabel =
-    currentMove && safePly > 0
-      ? `${currentMoveNum}${isWhiteMove ? '.' : '…'} ${currentMove.s}`
-      : 'Position initiale';
+  const evalText =
+    currentMove && (currentMove.e !== undefined || currentMove.m !== undefined)
+      ? formatEval(currentMove.e, currentMove.m)
+      : '';
 
   const turningPoints = game.analyse?.tournants ?? [];
   const isLiveGame = game.statut === 'en_cours';
-  const headerSubtitle = `${round?.nom ?? game.ronde}${
-    game.echiquier ? ` · Échiquier ${game.echiquier}` : ''
-  }`;
+  const srcLabel =
+    game.eval_source === 'stockfish' ? 'Stockfish (CI)' : 'Lichess';
 
   return (
     <SafeAreaView
       style={{ flex: 1, backgroundColor: COLORS.bg }}
       edges={['top', 'left', 'right']}
     >
-      {/* Compact ScreenHeader */}
+      {/* Header: White – Black (result) */}
       <ScreenHeader
-        title={tournament.nom}
+        title={headerTitle}
         subtitle={headerSubtitle}
         onBack={handleBack}
         accentColor={isLiveGame ? COLORS.live : COLORS.chess}
@@ -765,60 +595,62 @@ export default function ChessGameViewerScreen() {
           <>
             {isLiveGame ? <Badge label="DIRECT" variant="live" /> : null}
             {game.url_lichess ? (
-              <Pressable
+              <TouchableOpacity
                 onPress={handleOpenLichess}
                 hitSlop={8}
-                style={({ pressed }) => ({
+                activeOpacity={0.78}
+                style={{
                   width: 36,
                   height: 36,
                   borderRadius: RADIUS.md,
-                  backgroundColor: pressed
-                    ? COLORS.surfaceElevated
-                    : COLORS.surface,
+                  backgroundColor: COLORS.surface,
                   borderWidth: 1,
                   borderColor: COLORS.border,
                   alignItems: 'center',
                   justifyContent: 'center',
-                })}
+                }}
                 accessibilityLabel="Ouvrir sur Lichess"
               >
                 <ExternalLink size={15} color={COLORS.textSecondary} />
-              </Pressable>
+              </TouchableOpacity>
             ) : null}
-            <Pressable
+            <TouchableOpacity
               onPress={handleShare}
               hitSlop={8}
-              style={({ pressed }) => ({
+              activeOpacity={0.78}
+              style={{
                 width: 36,
                 height: 36,
                 borderRadius: RADIUS.md,
-                backgroundColor: pressed
-                  ? COLORS.surfaceElevated
-                  : COLORS.surface,
+                backgroundColor: COLORS.surface,
                 borderWidth: 1,
                 borderColor: COLORS.border,
                 alignItems: 'center',
                 justifyContent: 'center',
-              })}
+              }}
               accessibilityLabel="Partager la partie"
             >
               <Share2 size={15} color={COLORS.primary} />
-            </Pressable>
+            </TouchableOpacity>
           </>
         }
       />
 
-      {/* Underline TabsBar (#38BDF8) */}
+      {/* #38BDF8 underline TabsBar */}
       <TabsBar
         tabs={GAME_TABS}
         activeKey={activeTab}
         onChange={setActiveTab}
-        accentColor={COLORS.primary}
+        accentColor="#38BDF8"
       />
 
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{
+          paddingHorizontal: 14,
+          paddingTop: 12,
+          paddingBottom: 40,
+        }}
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
@@ -834,8 +666,7 @@ export default function ChessGameViewerScreen() {
         {spoilerBase ? (
           <View
             style={{
-              marginHorizontal: 14,
-              marginTop: 12,
+              marginBottom: 12,
               paddingHorizontal: 12,
               paddingVertical: 9,
               borderRadius: RADIUS.tile,
@@ -867,7 +698,7 @@ export default function ChessGameViewerScreen() {
                   : `Résultat : ${formatResultLabel(game.resultat)}`}
               </Text>
             </View>
-            <Pressable
+            <TouchableOpacity
               onPress={() => {
                 const nextRevealed = !revealed;
                 setRevealed(nextRevealed);
@@ -875,13 +706,13 @@ export default function ChessGameViewerScreen() {
                   setPlyIdx(maxPly);
                 }
               }}
-              style={({ pressed }) => ({
+              activeOpacity={0.78}
+              style={{
                 paddingHorizontal: 10,
                 paddingVertical: 5,
                 borderRadius: RADIUS.sm,
                 backgroundColor: COLORS.primary,
-                opacity: pressed ? 0.85 : 1,
-              })}
+              }}
             >
               <Text
                 style={{
@@ -890,19 +721,18 @@ export default function ChessGameViewerScreen() {
                   color: COLORS.onBright,
                 }}
               >
-                {spoilerActive ? 'Révéler le résultat' : 'Masquer'}
+                {spoilerActive ? 'Révéler' : 'Masquer'}
               </Text>
-            </Pressable>
+            </TouchableOpacity>
           </View>
         ) : null}
 
         {/* TAB 1: ÉCHIQUIER */}
         {activeTab === 'board' ? (
-          <View style={{ paddingHorizontal: 14, marginTop: 12, gap: 9 }}>
-            {/* Top player bar */}
-            <PlayerBar
+          <View>
+            {/* Top .player-strip */}
+            <PlayerStrip
               player={topPlayer}
-              side={topSide}
               clockSec={topClock}
               onPressPlayer={
                 topPlayer.fide_id
@@ -918,6 +748,7 @@ export default function ChessGameViewerScreen() {
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: 8,
+                marginVertical: 8,
               }}
             >
               <EvalBar
@@ -925,7 +756,7 @@ export default function ChessGameViewerScreen() {
                 mate={currentMove?.m}
                 flipped={flipped}
                 height={boardSize}
-                width={24}
+                width={22}
               />
               <ChessBoardSvg
                 grid={currentSnapshot.grid}
@@ -937,10 +768,9 @@ export default function ChessGameViewerScreen() {
               />
             </View>
 
-            {/* Bottom player bar */}
-            <PlayerBar
+            {/* Bottom .player-strip */}
+            <PlayerStrip
               player={bottomPlayer}
-              side={bottomSide}
               clockSec={bottomClock}
               onPressPlayer={
                 bottomPlayer.fide_id
@@ -949,380 +779,205 @@ export default function ChessGameViewerScreen() {
               }
             />
 
-            {/* Ply status + Result pill */}
+            {/* 5-button transport bar: ⏮ ◀ ▶ ⏭ ⇅ */}
             <View
               style={{
                 flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                paddingHorizontal: 12,
-                paddingVertical: 8,
-                borderRadius: RADIUS.tile,
-                backgroundColor: COLORS.surface,
+                gap: 6,
+                marginTop: 10,
+              }}
+            >
+              <TouchableOpacity
+                onPress={() => goToPly(0)}
+                disabled={safePly === 0}
+                activeOpacity={0.78}
+                style={{
+                  flex: 1,
+                  paddingVertical: 10,
+                  borderRadius: 10,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: '#151C28',
+                  borderWidth: 1,
+                  borderColor: '#263248',
+                  opacity: safePly === 0 ? 0.35 : 1,
+                }}
+                accessibilityLabel="Début"
+              >
+                <Text style={{ fontSize: 16, fontWeight: '700', color: COLORS.text }}>
+                  ⏮
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={handleStepPrev}
+                disabled={safePly === 0}
+                activeOpacity={0.78}
+                style={{
+                  flex: 1,
+                  paddingVertical: 10,
+                  borderRadius: 10,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: '#151C28',
+                  borderWidth: 1,
+                  borderColor: '#263248',
+                  opacity: safePly === 0 ? 0.35 : 1,
+                }}
+                accessibilityLabel="Précédent"
+              >
+                <Text style={{ fontSize: 16, fontWeight: '700', color: COLORS.text }}>
+                  ◀
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={handleStepNext}
+                disabled={safePly >= maxPly}
+                activeOpacity={0.78}
+                style={{
+                  flex: 1,
+                  paddingVertical: 10,
+                  borderRadius: 10,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: '#151C28',
+                  borderWidth: 1,
+                  borderColor: '#263248',
+                  opacity: safePly >= maxPly ? 0.35 : 1,
+                }}
+                accessibilityLabel="Suivant"
+              >
+                <Text style={{ fontSize: 16, fontWeight: '700', color: COLORS.text }}>
+                  ▶
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => goToPly(maxPly)}
+                disabled={safePly >= maxPly}
+                activeOpacity={0.78}
+                style={{
+                  flex: 1,
+                  paddingVertical: 10,
+                  borderRadius: 10,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: '#151C28',
+                  borderWidth: 1,
+                  borderColor: '#263248',
+                  opacity: safePly >= maxPly ? 0.35 : 1,
+                }}
+                accessibilityLabel="Fin"
+              >
+                <Text style={{ fontSize: 16, fontWeight: '700', color: COLORS.text }}>
+                  ⏭
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => setFlipped((prev) => !prev)}
+                activeOpacity={0.78}
+                style={{
+                  flex: 1,
+                  paddingVertical: 10,
+                  borderRadius: 10,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: '#151C28',
+                  borderWidth: 1,
+                  borderColor: '#263248',
+                }}
+                accessibilityLabel="Retourner"
+              >
+                <Text style={{ fontSize: 16, fontWeight: '700', color: COLORS.text }}>
+                  ⇅
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Single unified info card: current move + ECO + opening + summary */}
+            <View
+              style={{
+                marginTop: 12,
+                backgroundColor: '#151C28',
                 borderWidth: 1,
-                borderColor: COLORS.border,
+                borderColor: '#263248',
+                borderRadius: 14,
+                paddingVertical: 12,
+                paddingHorizontal: 14,
               }}
             >
               <View
                 style={{
                   flexDirection: 'row',
+                  justifyContent: 'space-between',
                   alignItems: 'center',
                   gap: 8,
-                  flex: 1,
                 }}
               >
-                <Text
-                  style={[
-                    TABULAR_NUMS,
-                    { fontSize: 12, color: COLORS.textMuted, fontWeight: '600' },
-                  ]}
-                >
-                  Coup {safePly} / {maxPly}
-                </Text>
-                <Text
-                  style={[
-                    TABULAR_NUMS,
-                    { fontSize: 13, fontWeight: '800', color: COLORS.text },
-                  ]}
-                >
-                  {moveLabel}
-                </Text>
-                {currentMove &&
-                (currentMove.e !== undefined || currentMove.m !== undefined) ? (
-                  <View
-                    style={{
-                      paddingHorizontal: 6,
-                      paddingVertical: 2,
-                      borderRadius: 6,
-                      backgroundColor: COLORS.surfaceElevated,
-                      borderWidth: 1,
-                      borderColor: COLORS.border,
-                    }}
+                {currentMove && safePly > 0 ? (
+                  <Text
+                    style={[
+                      TABULAR_NUMS,
+                      { fontSize: 13, color: COLORS.text, flex: 1 },
+                    ]}
                   >
-                    <Text
-                      style={[
-                        TABULAR_NUMS,
-                        {
-                          fontSize: 11,
-                          fontWeight: '700',
-                          color: COLORS.primary,
-                        },
-                      ]}
-                    >
-                      {formatEval(currentMove.e, currentMove.m)}
+                    Coup {currentMoveNum}
+                    {isWhiteMove ? '.' : '…'}{' '}
+                    <Text style={{ fontWeight: '800', color: COLORS.text }}>
+                      {currentMove.s}
                     </Text>
-                  </View>
+                    {evalText ? ` · ${evalText}` : ''}
+                  </Text>
+                ) : (
+                  <Text style={{ fontSize: 13, color: COLORS.text }}>
+                    Position initiale
+                  </Text>
+                )}
+
+                {game.eco ? (
+                  <Text
+                    style={[
+                      TABULAR_NUMS,
+                      { fontSize: 12.5, color: COLORS.textMuted },
+                    ]}
+                  >
+                    {game.eco}
+                  </Text>
                 ) : null}
               </View>
 
-              {!spoilerActive ? (
-                <ScorePill
-                  value={formatResultLabel(game.resultat)}
-                  live={isLiveGame}
-                  minWidth={48}
-                />
+              {game.ouverture ? (
+                <Text
+                  style={{
+                    marginTop: 4,
+                    fontSize: 11.5,
+                    color: COLORS.textMuted,
+                  }}
+                >
+                  {game.ouverture}
+                </Text>
               ) : null}
-            </View>
 
-            {/* Transport controls */}
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 7,
-              }}
-            >
-              <Pressable
-                onPress={() => goToPly(0)}
-                disabled={safePly === 0}
-                style={({ pressed }) => ({
-                  flex: 1,
-                  paddingVertical: 10,
-                  borderRadius: RADIUS.tile,
-                  alignItems: 'center',
-                  borderWidth: 1,
-                  backgroundColor: pressed
-                    ? COLORS.surfaceHover
-                    : COLORS.surface,
-                  borderColor: COLORS.border,
-                  opacity: safePly === 0 ? 0.35 : 1,
-                })}
-                accessibilityLabel="Début de la partie"
-              >
-                <SkipBack size={17} color={COLORS.text} />
-              </Pressable>
-
-              <Pressable
-                onPress={handleStepPrev}
-                disabled={safePly === 0}
-                style={({ pressed }) => ({
-                  flex: 1,
-                  paddingVertical: 10,
-                  borderRadius: RADIUS.tile,
-                  alignItems: 'center',
-                  borderWidth: 1,
-                  backgroundColor: pressed
-                    ? COLORS.surfaceHover
-                    : COLORS.surface,
-                  borderColor: COLORS.border,
-                  opacity: safePly === 0 ? 0.35 : 1,
-                })}
-                accessibilityLabel="Coup précédent"
-              >
-                <ChevronLeft size={19} color={COLORS.text} />
-              </Pressable>
-
-              <Pressable
-                onPress={handleTogglePlay}
-                disabled={maxPly === 0}
-                style={({ pressed }) => ({
-                  flex: 1,
-                  paddingVertical: 10,
-                  borderRadius: RADIUS.tile,
-                  alignItems: 'center',
-                  backgroundColor: COLORS.primary,
-                  borderWidth: 1,
-                  borderColor: COLORS.primary,
-                  opacity: maxPly === 0 ? 0.35 : pressed ? 0.85 : 1,
-                })}
-                accessibilityLabel={isPlaying ? 'Pause' : 'Lecture automatique'}
-              >
-                {isPlaying ? (
-                  <Pause size={17} color={COLORS.onBright} />
-                ) : (
-                  <Play size={17} color={COLORS.onBright} />
-                )}
-              </Pressable>
-
-              <Pressable
-                onPress={handleStepNext}
-                disabled={safePly >= maxPly}
-                style={({ pressed }) => ({
-                  flex: 1,
-                  paddingVertical: 10,
-                  borderRadius: RADIUS.tile,
-                  alignItems: 'center',
-                  borderWidth: 1,
-                  backgroundColor: pressed
-                    ? COLORS.surfaceHover
-                    : COLORS.surface,
-                  borderColor: COLORS.border,
-                  opacity: safePly >= maxPly ? 0.35 : 1,
-                })}
-                accessibilityLabel="Coup suivant"
-              >
-                <ChevronRight size={19} color={COLORS.text} />
-              </Pressable>
-
-              <Pressable
-                onPress={() => goToPly(maxPly)}
-                disabled={safePly >= maxPly}
-                style={({ pressed }) => ({
-                  flex: 1,
-                  paddingVertical: 10,
-                  borderRadius: RADIUS.tile,
-                  alignItems: 'center',
-                  borderWidth: 1,
-                  backgroundColor: pressed
-                    ? COLORS.surfaceHover
-                    : COLORS.surface,
-                  borderColor: COLORS.border,
-                  opacity: safePly >= maxPly ? 0.35 : 1,
-                })}
-                accessibilityLabel="Fin de la partie"
-              >
-                <SkipForward size={17} color={COLORS.text} />
-              </Pressable>
-
-              <Pressable
-                onPress={() => setFlipped((prev) => !prev)}
-                style={({ pressed }) => ({
-                  flex: 1,
-                  paddingVertical: 10,
-                  borderRadius: RADIUS.tile,
-                  alignItems: 'center',
-                  borderWidth: 1,
-                  backgroundColor: pressed
-                    ? COLORS.surfaceHover
-                    : COLORS.surface,
-                  borderColor: COLORS.border,
-                })}
-                accessibilityLabel="Retourner l'échiquier"
-              >
-                <ArrowUpDown size={17} color={COLORS.primary} />
-              </Pressable>
-            </View>
-
-            {/* Opening / ECO */}
-            {game.eco || game.ouverture ? (
-              <Card compact>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 8,
-                  }}
-                >
-                  <BookOpen size={14} color={COLORS.primary} />
-                  {game.eco ? (
-                    <View
-                      style={{
-                        paddingHorizontal: 6,
-                        paddingVertical: 2,
-                        borderRadius: 6,
-                        backgroundColor: COLORS.primarySoft,
-                        borderWidth: 1,
-                        borderColor: 'rgba(56, 189, 248, 0.35)',
-                      }}
-                    >
-                      <Text
-                        style={[
-                          TABULAR_NUMS,
-                          {
-                            fontSize: 11,
-                            fontWeight: '800',
-                            color: COLORS.primary,
-                          },
-                        ]}
-                      >
-                        {game.eco}
-                      </Text>
-                    </View>
-                  ) : null}
-                  <Text
-                    style={{
-                      fontSize: 12.5,
-                      color: COLORS.textSecondary,
-                      flex: 1,
-                    }}
-                    numberOfLines={2}
-                  >
-                    {game.ouverture || 'Ouverture'}
-                  </Text>
-                </View>
-              </Card>
-            ) : null}
-
-            {/* Turning points quick-jump pills */}
-            {turningPoints.length > 0 ? (
-              <View style={{ gap: 6, marginTop: 2 }}>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
-                >
-                  <Zap size={13} color={COLORS.elo} />
-                  <Text
-                    style={{
-                      fontSize: 11.5,
-                      fontWeight: '700',
-                      textTransform: 'uppercase',
-                      letterSpacing: 0.6,
-                      color: COLORS.textMuted,
-                    }}
-                  >
-                    Tournants clés
-                  </Text>
-                </View>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ gap: 7 }}
-                >
-                  {turningPoints.map((tp, idx) => {
-                    const style = getTurningPointStyle(tp.type);
-                    const isActive = safePly === tp.demi_coup;
-                    return (
-                      <Pressable
-                        key={`${tp.demi_coup}-${idx}`}
-                        onPress={() => goToPly(tp.demi_coup)}
-                        style={{
-                          backgroundColor: style.bg,
-                          borderColor: isActive ? COLORS.primary : style.border,
-                          borderWidth: isActive ? 1.5 : 1,
-                          paddingHorizontal: 10,
-                          paddingVertical: 5,
-                          borderRadius: RADIUS.pill,
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 6,
-                        }}
-                      >
-                        <Text
-                          style={[
-                            TABULAR_NUMS,
-                            {
-                              color: style.text,
-                              fontSize: 11.5,
-                              fontWeight: '800',
-                            },
-                          ]}
-                        >
-                          {tp.coup}
-                          {tp.camp === 'blancs' ? '.' : '…'}
-                          {tp.san}
-                        </Text>
-                        <Text
-                          style={[
-                            TABULAR_NUMS,
-                            { fontSize: 10.5, color: COLORS.textSecondary },
-                          ]}
-                        >
-                          {tp.eval}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
-              </View>
-            ) : null}
-
-            {/* Deterministic French summary card */}
-            {game.resume ? (
-              <Card compact>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 6,
-                    marginBottom: 8,
-                  }}
-                >
-                  <Sparkles size={14} color={COLORS.primary} />
-                  <Text
-                    style={{
-                      fontSize: 11.5,
-                      fontWeight: '700',
-                      textTransform: 'uppercase',
-                      letterSpacing: 0.6,
-                      color: COLORS.primary,
-                    }}
-                  >
-                    Résumé de la partie
-                  </Text>
-                </View>
-                {spoilerActive ? (
-                  <Pressable
+              {game.resume ? (
+                spoilerActive ? (
+                  <TouchableOpacity
                     onPress={() => setRevealed(true)}
-                    style={({ pressed }) => ({
-                      paddingVertical: 10,
-                      paddingHorizontal: 12,
-                      borderRadius: RADIUS.md,
-                      backgroundColor: pressed
-                        ? COLORS.surfaceHover
-                        : COLORS.surfaceElevated,
-                      borderWidth: 1,
-                      borderColor: COLORS.border,
+                    activeOpacity={0.78}
+                    style={{
+                      marginTop: 8,
+                      paddingVertical: 8,
+                      paddingHorizontal: 10,
+                      borderRadius: 8,
+                      backgroundColor: '#202B3D',
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      gap: 7,
-                    })}
+                      gap: 6,
+                    }}
                   >
-                    <EyeOff size={14} color={COLORS.warnText} />
+                    <EyeOff size={13} color={COLORS.warnText} />
                     <Text
                       style={{
                         fontSize: 12,
@@ -1332,544 +987,359 @@ export default function ChessGameViewerScreen() {
                     >
                       Résumé masqué — toucher pour révéler
                     </Text>
-                  </Pressable>
+                  </TouchableOpacity>
                 ) : (
                   <Text
                     style={{
+                      marginTop: 8,
                       fontSize: 13,
-                      lineHeight: 20,
+                      lineHeight: 19.5,
                       color: '#CBD5E1',
                     }}
                   >
                     {game.resume}
                   </Text>
-                )}
-              </Card>
-            ) : null}
+                )
+              ) : null}
+            </View>
           </View>
         ) : null}
 
         {/* TAB 2: ANALYSE */}
         {activeTab === 'analyse' ? (
-          <View style={{ paddingHorizontal: 14, marginTop: 12, gap: 12 }}>
-            {/* WinProbChart */}
-            <Card compact>
+          winCurve.length === 0 && !game.analyse ? (
+            <EmptyState
+              title="Aucune analyse moteur"
+              description="Aucune analyse moteur disponible pour cette partie."
+            />
+          ) : (
+            <View>
+              {/* 1. Chances de gain -> WinProbChart */}
+              <SecHead title="Chances de gain" rightText={srcLabel} first />
               <View
                 style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  marginBottom: 8,
+                  backgroundColor: '#151C28',
+                  borderWidth: 1,
+                  borderColor: '#263248',
+                  borderRadius: 12,
+                  padding: 10,
+                  marginBottom: 12,
                 }}
               >
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
-                >
-                  <Activity size={14} color={COLORS.primary} />
+                {winCurve.length > 0 ? (
+                  <WinProbChart
+                    curve={winCurve}
+                    turningPoints={turningPoints}
+                    currentPly={safePly}
+                    onSelectPly={handleSelectPlyAndShowBoard}
+                    height={130}
+                  />
+                ) : (
                   <Text
                     style={{
-                      fontSize: 11.5,
-                      fontWeight: '700',
-                      textTransform: 'uppercase',
-                      letterSpacing: 0.6,
-                      color: COLORS.text,
+                      fontSize: 12,
+                      color: COLORS.textMuted,
+                      textAlign: 'center',
+                      paddingVertical: 16,
                     }}
                   >
-                    Probabilité de gain
+                    Courbe d’évaluation indisponible.
                   </Text>
-                </View>
-                <Text style={{ fontSize: 11, color: COLORS.textMuted }}>
-                  Touchez pour sauter au coup
-                </Text>
+                )}
               </View>
-              {winCurve.length > 0 ? (
-                <WinProbChart
-                  curve={winCurve}
-                  turningPoints={turningPoints}
-                  currentPly={safePly}
-                  onSelectPly={handleSelectPlyAndShowBoard}
-                  height={120}
+
+              {/* 2. 2-col Accuracy / ACPL cards */}
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 4 }}>
+                <SideAccuracyCard
+                  label="Blancs"
+                  playerName={whiteName}
+                  stats={game.analyse?.blancs}
                 />
-              ) : (
-                <Text
-                  style={{
-                    fontSize: 12,
-                    color: COLORS.placeholder,
-                    paddingVertical: 16,
-                    textAlign: 'center',
-                  }}
-                >
-                  Aucune évaluation disponible pour cette partie.
-                </Text>
-              )}
-            </Card>
+                <SideAccuracyCard
+                  label="Noirs"
+                  playerName={blackName}
+                  stats={game.analyse?.noirs}
+                />
+              </View>
 
-            {/* Side-by-side accuracy & mistakes */}
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <SideAnalysisCard
-                label="Blancs"
-                playerName={formatDisplayName(game.blancs.nom)}
-                side="white"
-                stats={game.analyse?.blancs}
-              />
-              <SideAnalysisCard
-                label="Noirs"
-                playerName={formatDisplayName(game.noirs.nom)}
-                side="black"
-                stats={game.analyse?.noirs}
-              />
+              {/* 3. Tournants objectifs */}
+              {turningPoints.length > 0 ? (
+                <View>
+                  <SecHead title="Tournants objectifs" />
+                  <View style={{ gap: 10 }}>
+                    {turningPoints.map((tp, idx) => (
+                      <TouchableOpacity
+                        key={`${tp.demi_coup}-${idx}`}
+                        onPress={() =>
+                          handleSelectPlyAndShowBoard(tp.demi_coup)
+                        }
+                        activeOpacity={0.78}
+                        style={{
+                          backgroundColor: '#151C28',
+                          borderWidth: 1,
+                          borderColor: '#263248',
+                          borderRadius: 14,
+                          paddingVertical: 12,
+                          paddingHorizontal: 14,
+                        }}
+                      >
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: 8,
+                          }}
+                        >
+                          <Text
+                            style={[
+                              TABULAR_NUMS,
+                              {
+                                fontSize: 13.5,
+                                fontWeight: '700',
+                                color: COLORS.text,
+                              },
+                            ]}
+                          >
+                            Coup {tp.coup}
+                            {tp.camp === 'blancs' ? '.' : '…'} {tp.san}
+                          </Text>
+                          <Text
+                            style={[
+                              TABULAR_NUMS,
+                              {
+                                fontSize: 11.5,
+                                fontWeight: '800',
+                                color: getTurningPointColor(tp.type),
+                              },
+                            ]}
+                          >
+                            {tp.type} ({tp.eval})
+                          </Text>
+                        </View>
+                        <Text
+                          style={[
+                            TABULAR_NUMS,
+                            {
+                              marginTop: 3,
+                              fontSize: 11.5,
+                              color: COLORS.textMuted,
+                            },
+                          ]}
+                        >
+                          Chute de chances de gain : −
+                          {Math.abs(tp.delta_wp).toFixed(1).replace('.', ',')}{' '}
+                          pts
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+              ) : null}
+
+              {/* 4. Gestion du temps */}
+              {game.analyse?.temps ? (
+                <View>
+                  <SecHead title="Gestion du temps" />
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <View
+                      style={{
+                        flex: 1,
+                        backgroundColor: '#151C28',
+                        borderWidth: 1,
+                        borderColor: '#263248',
+                        borderRadius: 12,
+                        paddingVertical: 10,
+                        paddingHorizontal: 12,
+                      }}
+                    >
+                      <Text style={{ fontSize: 11.5, color: COLORS.textMuted }}>
+                        Plus longue réflexion (B)
+                      </Text>
+                      <Text
+                        style={[
+                          TABULAR_NUMS,
+                          {
+                            fontSize: 13,
+                            fontWeight: '700',
+                            color: COLORS.text,
+                            marginTop: 3,
+                          },
+                        ]}
+                      >
+                        {game.analyse.temps.plus_long?.blancs
+                          ? `${formatClock(
+                              game.analyse.temps.plus_long.blancs.sec,
+                            )} (${game.analyse.temps.plus_long.blancs.coup}. ${
+                              game.analyse.temps.plus_long.blancs.san
+                            })`
+                          : '—'}
+                      </Text>
+                    </View>
+
+                    <View
+                      style={{
+                        flex: 1,
+                        backgroundColor: '#151C28',
+                        borderWidth: 1,
+                        borderColor: '#263248',
+                        borderRadius: 12,
+                        paddingVertical: 10,
+                        paddingHorizontal: 12,
+                      }}
+                    >
+                      <Text style={{ fontSize: 11.5, color: COLORS.textMuted }}>
+                        Plus longue réflexion (N)
+                      </Text>
+                      <Text
+                        style={[
+                          TABULAR_NUMS,
+                          {
+                            fontSize: 13,
+                            fontWeight: '700',
+                            color: COLORS.text,
+                            marginTop: 3,
+                          },
+                        ]}
+                      >
+                        {game.analyse.temps.plus_long?.noirs
+                          ? `${formatClock(
+                              game.analyse.temps.plus_long.noirs.sec,
+                            )} (${game.analyse.temps.plus_long.noirs.coup}… ${
+                              game.analyse.temps.plus_long.noirs.san
+                            })`
+                          : '—'}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+              ) : null}
             </View>
+          )
+        ) : null}
 
-            {/* Time management card */}
-            {game.analyse?.temps ? (
-              <Card compact>
-                <View style={{ gap: 10 }}>
+        {/* TAB 3: COUPS — flat 3-column .moves-grid pill buttons, no outer table card */}
+        {activeTab === 'coups' ? (
+          fullMoveRows.length > 0 ? (
+            <View style={{ gap: 4 }}>
+              {fullMoveRows.map((row) => {
+                const whiteBadge = getQualityBadge(row.white?.k);
+                const blackBadge = getQualityBadge(row.black?.k);
+                const isWhiteCur = safePly === row.whitePly;
+                const isBlackCur = safePly === row.blackPly;
+
+                return (
                   <View
+                    key={row.moveNumber}
                     style={{
                       flexDirection: 'row',
                       alignItems: 'center',
-                      justifyContent: 'space-between',
+                      gap: 4,
                     }}
                   >
-                    <View
+                    {/* Move number: 36px right-aligned */}
+                    <Text
+                      style={[
+                        TABULAR_NUMS,
+                        {
+                          width: 36,
+                          textAlign: 'right',
+                          paddingVertical: 5,
+                          paddingHorizontal: 4,
+                          fontSize: 13,
+                          color: COLORS.textMuted,
+                        },
+                      ]}
+                    >
+                      {row.moveNumber}.
+                    </Text>
+
+                    {/* White move pill */}
+                    <TouchableOpacity
+                      onPress={() => handleSelectPlyAndShowBoard(row.whitePly)}
+                      activeOpacity={0.78}
                       style={{
+                        flex: 1,
                         flexDirection: 'row',
                         alignItems: 'center',
-                        gap: 6,
+                        justifyContent: 'space-between',
+                        gap: 4,
+                        backgroundColor: isWhiteCur ? '#202B3D' : '#151C28',
+                        borderWidth: 1,
+                        borderColor: isWhiteCur ? '#38BDF8' : 'transparent',
+                        borderRadius: 7,
+                        paddingVertical: 6,
+                        paddingHorizontal: 8,
                       }}
                     >
-                      <Clock size={14} color={COLORS.primary} />
-                      <Text
-                        style={{
-                          fontSize: 11.5,
-                          fontWeight: '700',
-                          textTransform: 'uppercase',
-                          letterSpacing: 0.6,
-                          color: COLORS.text,
-                        }}
-                      >
-                        Gestion du temps
-                      </Text>
-                    </View>
-                    {game.analyse.temps.increment > 0 ? (
                       <View
                         style={{
-                          paddingHorizontal: 8,
-                          paddingVertical: 2,
-                          borderRadius: RADIUS.pill,
-                          backgroundColor: COLORS.surfaceElevated,
-                          borderWidth: 1,
-                          borderColor: COLORS.border,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 4,
                         }}
                       >
                         <Text
                           style={[
                             TABULAR_NUMS,
                             {
-                              fontSize: 10.5,
-                              fontWeight: '700',
-                              color: COLORS.textSecondary,
+                              fontSize: 13.5,
+                              fontWeight: '600',
+                              color: COLORS.text,
                             },
                           ]}
                         >
-                          +{game.analyse.temps.increment}s / coup
+                          {row.white?.s ?? ''}
                         </Text>
-                      </View>
-                    ) : null}
-                  </View>
-
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <View
-                      style={{
-                        flex: 1,
-                        padding: 10,
-                        borderRadius: RADIUS.md,
-                        backgroundColor: COLORS.surfaceInset,
-                        borderWidth: 1,
-                        borderColor: COLORS.border,
-                      }}
-                    >
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          marginBottom: 4,
-                        }}
-                      >
-                        <Text
-                          style={{
-                            fontSize: 11,
-                            fontWeight: '700',
-                            color: COLORS.textSecondary,
-                          }}
-                        >
-                          Blancs
-                        </Text>
-                        {game.analyse.temps.zeitnot.blancs ? (
-                          <View
+                        {whiteBadge ? (
+                          <Text
                             style={{
-                              paddingHorizontal: 5,
-                              paddingVertical: 1.5,
-                              borderRadius: 4,
-                              backgroundColor: COLORS.liveSoft,
-                              borderWidth: 1,
-                              borderColor: COLORS.liveBorder,
+                              fontSize: 11,
+                              fontWeight: '800',
+                              color: whiteBadge.color,
                             }}
                           >
-                            <Text
-                              style={{
-                                fontSize: 9,
-                                fontWeight: '800',
-                                color: COLORS.liveText,
-                              }}
-                            >
-                              ZEITNOT
-                            </Text>
-                          </View>
+                            {whiteBadge.symbol}
+                          </Text>
                         ) : null}
                       </View>
-                      {game.analyse.temps.plus_long.blancs ? (
+                      {row.white &&
+                      (row.white.e !== undefined ||
+                        row.white.m !== undefined) ? (
                         <Text
-                          style={{
-                            fontSize: 12,
-                            color: COLORS.textSecondary,
-                            lineHeight: 17,
-                          }}
+                          style={[
+                            TABULAR_NUMS,
+                            {
+                              fontSize: 11,
+                              fontWeight: '500',
+                              color: COLORS.textMuted,
+                            },
+                          ]}
                         >
-                          Plus longue réflexion :{' '}
-                          <Text
-                            style={[
-                              TABULAR_NUMS,
-                              { fontWeight: '800', color: COLORS.primary },
-                            ]}
-                          >
-                            {formatThinkSeconds(
-                              game.analyse.temps.plus_long.blancs.sec,
-                            )}
-                          </Text>{' '}
-                          ({game.analyse.temps.plus_long.blancs.coup}.{' '}
-                          {game.analyse.temps.plus_long.blancs.san})
+                          {formatEval(row.white.e, row.white.m)}
                         </Text>
-                      ) : (
-                        <Text
-                          style={{ fontSize: 11.5, color: COLORS.placeholder }}
-                        >
-                          Données non disponibles
-                        </Text>
-                      )}
-                    </View>
+                      ) : null}
+                    </TouchableOpacity>
 
-                    <View
-                      style={{
-                        flex: 1,
-                        padding: 10,
-                        borderRadius: RADIUS.md,
-                        backgroundColor: COLORS.surfaceInset,
-                        borderWidth: 1,
-                        borderColor: COLORS.border,
-                      }}
-                    >
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          marginBottom: 4,
-                        }}
-                      >
-                        <Text
-                          style={{
-                            fontSize: 11,
-                            fontWeight: '700',
-                            color: COLORS.textSecondary,
-                          }}
-                        >
-                          Noirs
-                        </Text>
-                        {game.analyse.temps.zeitnot.noirs ? (
-                          <View
-                            style={{
-                              paddingHorizontal: 5,
-                              paddingVertical: 1.5,
-                              borderRadius: 4,
-                              backgroundColor: COLORS.liveSoft,
-                              borderWidth: 1,
-                              borderColor: COLORS.liveBorder,
-                            }}
-                          >
-                            <Text
-                              style={{
-                                fontSize: 9,
-                                fontWeight: '800',
-                                color: COLORS.liveText,
-                              }}
-                            >
-                              ZEITNOT
-                            </Text>
-                          </View>
-                        ) : null}
-                      </View>
-                      {game.analyse.temps.plus_long.noirs ? (
-                        <Text
-                          style={{
-                            fontSize: 12,
-                            color: COLORS.textSecondary,
-                            lineHeight: 17,
-                          }}
-                        >
-                          Plus longue réflexion :{' '}
-                          <Text
-                            style={[
-                              TABULAR_NUMS,
-                              { fontWeight: '800', color: COLORS.primary },
-                            ]}
-                          >
-                            {formatThinkSeconds(
-                              game.analyse.temps.plus_long.noirs.sec,
-                            )}
-                          </Text>{' '}
-                          ({game.analyse.temps.plus_long.noirs.coup}…{' '}
-                          {game.analyse.temps.plus_long.noirs.san})
-                        </Text>
-                      ) : (
-                        <Text
-                          style={{ fontSize: 11.5, color: COLORS.placeholder }}
-                        >
-                          Données non disponibles
-                        </Text>
-                      )}
-                    </View>
-                  </View>
-                </View>
-              </Card>
-            ) : null}
-
-            {/* Turning points detailed list */}
-            {turningPoints.length > 0 ? (
-              <View>
-                <SectionHeader
-                  title={`Tournants de la partie (${turningPoints.length})`}
-                  accentColor={COLORS.elo}
-                />
-                <View style={{ gap: 8 }}>
-                  {turningPoints.map((tp, idx) => {
-                    const style = getTurningPointStyle(tp.type);
-                    return (
-                      <Card
-                        key={`${tp.demi_coup}-${idx}`}
-                        onPress={() => handleSelectPlyAndShowBoard(tp.demi_coup)}
-                        compact
-                      >
-                        <View
-                          style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: 8,
-                          }}
-                        >
-                          <View
-                            style={{
-                              flexDirection: 'row',
-                              alignItems: 'center',
-                              gap: 10,
-                              flex: 1,
-                            }}
-                          >
-                            <View
-                              style={{
-                                backgroundColor: style.bg,
-                                borderColor: style.border,
-                                borderWidth: 1,
-                                paddingHorizontal: 8,
-                                paddingVertical: 4,
-                                borderRadius: RADIUS.sm,
-                              }}
-                            >
-                              <Text
-                                style={{
-                                  color: style.text,
-                                  fontSize: 11,
-                                  fontWeight: '700',
-                                }}
-                              >
-                                {style.label}
-                              </Text>
-                            </View>
-                            <View style={{ flex: 1 }}>
-                              <Text
-                                style={[
-                                  TABULAR_NUMS,
-                                  {
-                                    fontSize: 13.5,
-                                    fontWeight: '800',
-                                    color: COLORS.text,
-                                  },
-                                ]}
-                              >
-                                {tp.coup}
-                                {tp.camp === 'blancs' ? '.' : '…'} {tp.san}
-                              </Text>
-                              <Text
-                                style={[
-                                  TABULAR_NUMS,
-                                  {
-                                    fontSize: 11,
-                                    color: COLORS.textMuted,
-                                    marginTop: 1,
-                                  },
-                                ]}
-                              >
-                                {Math.round(tp.avant_wp)}% →{' '}
-                                {Math.round(tp.apres_wp)}% (Δ{' '}
-                                {tp.delta_wp > 0 ? '+' : ''}
-                                {Math.round(tp.delta_wp)}%)
-                              </Text>
-                            </View>
-                          </View>
-                          <View
-                            style={{
-                              paddingHorizontal: 8,
-                              paddingVertical: 4,
-                              borderRadius: RADIUS.sm,
-                              backgroundColor: COLORS.surfaceElevated,
-                              borderWidth: 1,
-                              borderColor: COLORS.border,
-                            }}
-                          >
-                            <Text
-                              style={[
-                                TABULAR_NUMS,
-                                {
-                                  fontSize: 12,
-                                  fontWeight: '700',
-                                  color: COLORS.primary,
-                                },
-                              ]}
-                            >
-                              {tp.eval}
-                            </Text>
-                          </View>
-                        </View>
-                      </Card>
-                    );
-                  })}
-                </View>
-              </View>
-            ) : null}
-          </View>
-        ) : null}
-
-        {/* TAB 3: COUPS */}
-        {activeTab === 'coups' ? (
-          <View style={{ paddingHorizontal: 14, marginTop: 12 }}>
-            {fullMoveRows.length > 0 ? (
-              <Card noPadding style={{ overflow: 'hidden' }}>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    paddingHorizontal: 12,
-                    paddingVertical: 8,
-                    backgroundColor: COLORS.surfaceElevated,
-                    borderBottomWidth: 1,
-                    borderBottomColor: COLORS.border,
-                  }}
-                >
-                  <Text
-                    style={{
-                      width: 36,
-                      fontSize: 10,
-                      fontWeight: '700',
-                      textTransform: 'uppercase',
-                      color: COLORS.textMuted,
-                    }}
-                  >
-                    #
-                  </Text>
-                  <Text
-                    style={{
-                      flex: 1,
-                      fontSize: 10,
-                      fontWeight: '700',
-                      textTransform: 'uppercase',
-                      color: COLORS.textMuted,
-                    }}
-                  >
-                    Blancs
-                  </Text>
-                  <Text
-                    style={{
-                      flex: 1,
-                      fontSize: 10,
-                      fontWeight: '700',
-                      textTransform: 'uppercase',
-                      color: COLORS.textMuted,
-                    }}
-                  >
-                    Noirs
-                  </Text>
-                </View>
-                {fullMoveRows.map((row, idx) => {
-                  const whiteBadge = getQualityBadge(row.white?.k);
-                  const blackBadge = getQualityBadge(row.black?.k);
-                  const isWhiteActive = safePly === row.whitePly;
-                  const isBlackActive = safePly === row.blackPly;
-                  const isLast = idx === fullMoveRows.length - 1;
-
-                  return (
-                    <View
-                      key={row.moveNumber}
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        borderBottomWidth: isLast ? 0 : 1,
-                        borderBottomColor: COLORS.borderSubtle,
-                        backgroundColor:
-                          row.moveNumber % 2 === 0
-                            ? COLORS.zebra
-                            : 'transparent',
-                      }}
-                    >
-                      <Text
-                        style={[
-                          TABULAR_NUMS,
-                          {
-                            width: 36,
-                            paddingLeft: 12,
-                            paddingVertical: 9,
-                            fontSize: 12,
-                            color: COLORS.placeholder,
-                            fontWeight: '600',
-                          },
-                        ]}
-                      >
-                        {row.moveNumber}.
-                      </Text>
-
-                      {/* White move */}
-                      <Pressable
+                    {/* Black move pill */}
+                    {row.black ? (
+                      <TouchableOpacity
                         onPress={() =>
-                          handleSelectPlyAndShowBoard(row.whitePly)
+                          handleSelectPlyAndShowBoard(row.blackPly)
                         }
+                        activeOpacity={0.78}
                         style={{
                           flex: 1,
                           flexDirection: 'row',
                           alignItems: 'center',
                           justifyContent: 'space-between',
-                          paddingHorizontal: 9,
-                          paddingVertical: 8,
-                          borderRadius: RADIUS.sm,
-                          marginVertical: 2,
-                          marginRight: 4,
-                          backgroundColor: isWhiteActive
-                            ? COLORS.primarySoft
-                            : 'transparent',
+                          gap: 4,
+                          backgroundColor: isBlackCur ? '#202B3D' : '#151C28',
+                          borderWidth: 1,
+                          borderColor: isBlackCur ? '#38BDF8' : 'transparent',
+                          borderRadius: 7,
+                          paddingVertical: 6,
+                          paddingHorizontal: 8,
                         }}
                       >
                         <View
@@ -1884,121 +1354,54 @@ export default function ChessGameViewerScreen() {
                               TABULAR_NUMS,
                               {
                                 fontSize: 13.5,
-                                fontWeight: isWhiteActive ? '800' : '600',
-                                color: isWhiteActive
-                                  ? COLORS.primary
-                                  : COLORS.text,
+                                fontWeight: '600',
+                                color: COLORS.text,
                               },
                             ]}
                           >
-                            {row.white?.s ?? ''}
+                            {row.black.s}
                           </Text>
-                          {whiteBadge ? (
+                          {blackBadge ? (
                             <Text
                               style={{
-                                color: whiteBadge.color,
-                                fontSize: 12,
+                                fontSize: 11,
                                 fontWeight: '800',
+                                color: blackBadge.color,
                               }}
                             >
-                              {whiteBadge.symbol}
+                              {blackBadge.symbol}
                             </Text>
                           ) : null}
                         </View>
-                        {row.white &&
-                        (row.white.e !== undefined ||
-                          row.white.m !== undefined) ? (
+                        {row.black.e !== undefined ||
+                        row.black.m !== undefined ? (
                           <Text
                             style={[
                               TABULAR_NUMS,
-                              { fontSize: 10.5, color: COLORS.textMuted },
+                              {
+                                fontSize: 11,
+                                fontWeight: '500',
+                                color: COLORS.textMuted,
+                              },
                             ]}
                           >
-                            {formatEval(row.white.e, row.white.m)}
+                            {formatEval(row.black.e, row.black.m)}
                           </Text>
                         ) : null}
-                      </Pressable>
-
-                      {/* Black move */}
-                      {row.black ? (
-                        <Pressable
-                          onPress={() =>
-                            handleSelectPlyAndShowBoard(row.blackPly)
-                          }
-                          style={{
-                            flex: 1,
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            paddingHorizontal: 9,
-                            paddingVertical: 8,
-                            borderRadius: RADIUS.sm,
-                            marginVertical: 2,
-                            marginRight: 6,
-                            backgroundColor: isBlackActive
-                              ? COLORS.primarySoft
-                              : 'transparent',
-                          }}
-                        >
-                          <View
-                            style={{
-                              flexDirection: 'row',
-                              alignItems: 'center',
-                              gap: 4,
-                            }}
-                          >
-                            <Text
-                              style={[
-                                TABULAR_NUMS,
-                                {
-                                  fontSize: 13.5,
-                                  fontWeight: isBlackActive ? '800' : '600',
-                                  color: isBlackActive
-                                    ? COLORS.primary
-                                    : COLORS.text,
-                                },
-                              ]}
-                            >
-                              {row.black.s}
-                            </Text>
-                            {blackBadge ? (
-                              <Text
-                                style={{
-                                  color: blackBadge.color,
-                                  fontSize: 12,
-                                  fontWeight: '800',
-                                }}
-                              >
-                                {blackBadge.symbol}
-                              </Text>
-                            ) : null}
-                          </View>
-                          {row.black.e !== undefined ||
-                          row.black.m !== undefined ? (
-                            <Text
-                              style={[
-                                TABULAR_NUMS,
-                                { fontSize: 10.5, color: COLORS.textMuted },
-                              ]}
-                            >
-                              {formatEval(row.black.e, row.black.m)}
-                            </Text>
-                          ) : null}
-                        </Pressable>
-                      ) : (
-                        <View style={{ flex: 1 }} />
-                      )}
-                    </View>
-                  );
-                })}
-              </Card>
-            ) : (
-              <EmptyState
-                title="Aucun coup enregistré"
-                description="Les coups de cette partie ne sont pas encore disponibles."
-              />
-            )}
-          </View>
+                      </TouchableOpacity>
+                    ) : (
+                      <View style={{ flex: 1 }} />
+                    )}
+                  </View>
+                );
+              })}
+            </View>
+          ) : (
+            <EmptyState
+              title="Aucun coup enregistré"
+              description="Les coups de cette partie ne sont pas encore disponibles."
+            />
+          )
         ) : null}
       </ScrollView>
     </SafeAreaView>

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 import { Bell, BellRing, Star } from 'lucide-react-native';
 
 import type { NotificationRuleCondition } from '@/portals';
@@ -147,24 +147,21 @@ export function FollowCyclingButton({
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       {/* Favorite Toggle Button */}
-      <Pressable
+      <TouchableOpacity
+        activeOpacity={0.78}
         onPress={() => void handleToggleFavorite()}
         disabled={isTogglingFav}
-        style={({ pressed }) => ({
+        style={{
           flexDirection: 'row',
           alignItems: 'center',
           borderRadius: RADIUS.pill,
           borderWidth: 1,
           paddingHorizontal: padH,
           paddingVertical: padV,
-          backgroundColor: favorited
-            ? COLORS.warnSoft
-            : pressed
-              ? COLORS.surfaceElevated
-              : COLORS.surface,
+          backgroundColor: favorited ? COLORS.warnSoft : COLORS.surface,
           borderColor: favorited ? 'rgba(245, 158, 11, 0.45)' : COLORS.border,
           opacity: isTogglingFav ? 0.6 : 1,
-        })}
+        }}
         accessibilityRole="button"
         accessibilityLabel={
           favorited ? `Ne plus suivre ${entityName}` : `Suivre ${entityName}`
@@ -185,28 +182,25 @@ export function FollowCyclingButton({
         >
           {favorited ? 'Suivi' : 'Suivre'}
         </Text>
-      </Pressable>
+      </TouchableOpacity>
 
       {/* Quick Alert Rule Button */}
       {canCreateAlert && (
-        <Pressable
+        <TouchableOpacity
+          activeOpacity={0.78}
           onPress={() => void handleToggleAlert()}
           disabled={isTogglingAlert || !effectiveRuleValue}
-          style={({ pressed }) => ({
+          style={{
             flexDirection: 'row',
             alignItems: 'center',
             borderRadius: RADIUS.pill,
             borderWidth: 1,
             paddingHorizontal: padH,
             paddingVertical: padV,
-            backgroundColor: alertActive
-              ? COLORS.winSoft
-              : pressed
-                ? COLORS.surfaceElevated
-                : COLORS.surface,
+            backgroundColor: alertActive ? COLORS.winSoft : COLORS.surface,
             borderColor: alertActive ? 'rgba(16, 185, 129, 0.45)' : COLORS.border,
             opacity: isTogglingAlert || !effectiveRuleValue ? 0.6 : 1,
-          })}
+          }}
           accessibilityRole="button"
           accessibilityLabel={
             alertActive
@@ -229,7 +223,7 @@ export function FollowCyclingButton({
           >
             {alertActive ? 'Alerte active' : 'Alerte'}
           </Text>
-        </Pressable>
+        </TouchableOpacity>
       )}
     </View>
   );

@@ -10,6 +10,7 @@ import {
   Switch,
   Text,
   TextInput,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -608,17 +609,17 @@ export default function NotificationsScreen() {
         subtitle="Règles composées par critères"
         bordered={false}
         rightSlot={
-          <Pressable
+          <TouchableOpacity
+            activeOpacity={0.78}
             onPress={openCreateModal}
-            style={({ pressed }) => ({
+            style={{
               flexDirection: 'row',
               alignItems: 'center',
               backgroundColor: COLORS.primary,
               paddingHorizontal: 11,
               paddingVertical: 7,
               borderRadius: RADIUS.md,
-              opacity: pressed ? 0.85 : 1,
-            })}
+            }}
           >
             <Plus size={14} color={COLORS.onBright} style={{ marginRight: 4 }} />
             <Text
@@ -630,7 +631,7 @@ export default function NotificationsScreen() {
             >
               Nouvelle
             </Text>
-          </Pressable>
+          </TouchableOpacity>
         }
       />
 
@@ -644,9 +645,10 @@ export default function NotificationsScreen() {
         {/* Compact Grouped DND & Push Status Card */}
         <Card noPadding style={{ marginBottom: 16, overflow: 'hidden' }}>
           {/* DND Row */}
-          <Pressable
+          <TouchableOpacity
+            activeOpacity={0.78}
             onPress={() => router.push('/(tabs)/settings')}
-            style={({ pressed }) => ({
+            style={{
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -655,8 +657,8 @@ export default function NotificationsScreen() {
               paddingVertical: 10,
               borderBottomWidth: 1,
               borderBottomColor: COLORS.borderSubtle,
-              backgroundColor: pressed ? COLORS.surfaceHover : 'transparent',
-            })}
+              backgroundColor: 'transparent',
+            }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 10 }}>
               <View
@@ -694,7 +696,7 @@ export default function NotificationsScreen() {
               />
               <ChevronRight size={15} color={COLORS.textMuted} />
             </View>
-          </Pressable>
+          </TouchableOpacity>
 
           {/* Push Status Row */}
           <View
@@ -740,12 +742,13 @@ export default function NotificationsScreen() {
             {pushToken ? (
               <Badge variant="success" label="Prêt" />
             ) : (
-              <Pressable
+              <TouchableOpacity
+                activeOpacity={0.78}
                 onPress={() => {
                   void handleActivatePush();
                 }}
                 disabled={isSyncingPush}
-                style={({ pressed }) => ({
+                style={{
                   backgroundColor: COLORS.primarySoft,
                   borderWidth: 1,
                   borderColor: 'rgba(56, 189, 248, 0.38)',
@@ -754,8 +757,8 @@ export default function NotificationsScreen() {
                   borderRadius: RADIUS.sm,
                   flexDirection: 'row',
                   alignItems: 'center',
-                  opacity: pressed || isSyncingPush ? 0.75 : 1,
-                })}
+                  opacity: isSyncingPush ? 0.75 : 1,
+                }}
               >
                 {isSyncingPush ? (
                   <ActivityIndicator size="small" color={COLORS.primary} />
@@ -764,7 +767,7 @@ export default function NotificationsScreen() {
                     Activer
                   </Text>
                 )}
-              </Pressable>
+              </TouchableOpacity>
             )}
           </View>
         </Card>
@@ -894,11 +897,12 @@ export default function NotificationsScreen() {
                           gap: 8,
                         }}
                       >
-                        <Pressable
+                        <TouchableOpacity
+                          activeOpacity={0.78}
                           onPress={() => {
                             void toggleRuleSpoilerFree(rule.id, !rule.spoilerFree);
                           }}
-                          style={({ pressed }) => ({
+                          style={{
                             flexDirection: 'row',
                             alignItems: 'center',
                             paddingHorizontal: 9,
@@ -907,13 +911,11 @@ export default function NotificationsScreen() {
                             borderWidth: 1,
                             backgroundColor: rule.spoilerFree
                               ? COLORS.warnSoft
-                              : pressed
-                                ? COLORS.surfaceHover
-                                : COLORS.surfaceElevated,
+                              : COLORS.surfaceElevated,
                             borderColor: rule.spoilerFree
                               ? 'rgba(245, 158, 11, 0.42)'
                               : COLORS.border,
-                          })}
+                          }}
                         >
                           {rule.spoilerFree ? (
                             <EyeOff
@@ -939,23 +941,22 @@ export default function NotificationsScreen() {
                           >
                             Sans Spoiler
                           </Text>
-                        </Pressable>
+                        </TouchableOpacity>
 
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <Pressable
+                          <TouchableOpacity
+                            activeOpacity={0.78}
                             onPress={() => openEditModal(rule)}
-                            style={({ pressed }) => ({
+                            style={{
                               flexDirection: 'row',
                               alignItems: 'center',
                               paddingHorizontal: 9,
                               paddingVertical: 5,
                               borderRadius: RADIUS.sm,
-                              backgroundColor: pressed
-                                ? COLORS.surfaceHover
-                                : COLORS.surfaceElevated,
+                              backgroundColor: COLORS.surfaceElevated,
                               borderWidth: 1,
                               borderColor: COLORS.border,
-                            })}
+                            }}
                           >
                             <Edit3
                               size={12}
@@ -965,11 +966,12 @@ export default function NotificationsScreen() {
                             <Text style={{ fontSize: 11.5, fontWeight: '600', color: COLORS.primary }}>
                               Modifier
                             </Text>
-                          </Pressable>
+                          </TouchableOpacity>
 
-                          <Pressable
+                          <TouchableOpacity
+                            activeOpacity={0.78}
                             onPress={() => handleConfirmDeleteRule(rule)}
-                            style={({ pressed }) => ({
+                            style={{
                               flexDirection: 'row',
                               alignItems: 'center',
                               paddingHorizontal: 9,
@@ -978,8 +980,7 @@ export default function NotificationsScreen() {
                               backgroundColor: COLORS.lossSoft,
                               borderWidth: 1,
                               borderColor: COLORS.liveBorder,
-                              opacity: pressed ? 0.8 : 1,
-                            })}
+                            }}
                           >
                             <Trash2
                               size={12}
@@ -989,7 +990,7 @@ export default function NotificationsScreen() {
                             <Text style={{ fontSize: 11.5, fontWeight: '600', color: COLORS.liveText }}>
                               Supprimer
                             </Text>
-                          </Pressable>
+                          </TouchableOpacity>
                         </View>
                       </View>
                     </Card>
@@ -1067,7 +1068,8 @@ export default function NotificationsScreen() {
                               {alreadyAdded ? (
                                 <Badge variant="success" label="Ajoutée" />
                               ) : (
-                                <Pressable
+                                <TouchableOpacity
+                                  activeOpacity={0.78}
                                   onPress={() => {
                                     void handleAddPreset(
                                       portal.id,
@@ -1076,15 +1078,15 @@ export default function NotificationsScreen() {
                                     );
                                   }}
                                   disabled={isAdding}
-                                  style={({ pressed }) => ({
+                                  style={{
                                     flexDirection: 'row',
                                     alignItems: 'center',
                                     backgroundColor: COLORS.primary,
                                     paddingHorizontal: 10,
                                     paddingVertical: 5,
                                     borderRadius: RADIUS.sm,
-                                    opacity: pressed || isAdding ? 0.8 : 1,
-                                  })}
+                                    opacity: isAdding ? 0.8 : 1,
+                                  }}
                                 >
                                   {isAdding ? (
                                     <ActivityIndicator
@@ -1109,7 +1111,7 @@ export default function NotificationsScreen() {
                                       </Text>
                                     </>
                                   )}
-                                </Pressable>
+                                </TouchableOpacity>
                               )}
                             </View>
 
@@ -1168,22 +1170,23 @@ export default function NotificationsScreen() {
               title="Alertes récentes"
               accentColor={COLORS.primary}
               rightSlot={
-                <Pressable
+                <TouchableOpacity
+                  activeOpacity={0.78}
                   onPress={() => {
                     void handleRefreshHistory();
                   }}
                   disabled={isRefreshingHistory}
-                  style={({ pressed }) => ({
+                  style={{
                     flexDirection: 'row',
                     alignItems: 'center',
-                    backgroundColor: pressed ? COLORS.surfaceHover : COLORS.surface,
+                    backgroundColor: COLORS.surface,
                     borderWidth: 1,
                     borderColor: COLORS.border,
                     paddingHorizontal: 10,
                     paddingVertical: 5,
                     borderRadius: RADIUS.sm,
                     opacity: isRefreshingHistory ? 0.75 : 1,
-                  })}
+                  }}
                 >
                   {isRefreshingHistory ? (
                     <ActivityIndicator
@@ -1201,7 +1204,7 @@ export default function NotificationsScreen() {
                   <Text style={{ fontSize: 11.5, fontWeight: '700', color: COLORS.primary }}>
                     Actualiser
                   </Text>
-                </Pressable>
+                </TouchableOpacity>
               }
             />
 
@@ -1298,41 +1301,43 @@ export default function NotificationsScreen() {
                 backgroundColor: COLORS.surface,
               }}
             >
-              <Pressable
+              <TouchableOpacity
+                activeOpacity={0.78}
                 onPress={closeModal}
                 hitSlop={8}
-                style={({ pressed }) => ({
+                style={{
                   width: 34,
                   height: 34,
                   borderRadius: RADIUS.sm,
-                  backgroundColor: pressed ? COLORS.surfaceHover : COLORS.surfaceElevated,
+                  backgroundColor: COLORS.surfaceElevated,
                   borderWidth: 1,
                   borderColor: COLORS.border,
                   alignItems: 'center',
                   justifyContent: 'center',
-                })}
+                }}
               >
                 <X size={17} color={COLORS.text} />
-              </Pressable>
+              </TouchableOpacity>
 
               <Text style={{ fontSize: 15.5, fontWeight: '700', color: COLORS.text }}>
                 {editingRuleId ? 'Modifier la règle' : 'Nouvelle règle'}
               </Text>
 
-              <Pressable
+              <TouchableOpacity
+                activeOpacity={0.78}
                 onPress={() => {
                   void handleSaveRule();
                 }}
                 disabled={isSaving}
-                style={({ pressed }) => ({
+                style={{
                   backgroundColor: COLORS.primary,
                   paddingHorizontal: 13,
                   paddingVertical: 7,
                   borderRadius: RADIUS.sm,
                   flexDirection: 'row',
                   alignItems: 'center',
-                  opacity: pressed || isSaving ? 0.8 : 1,
-                })}
+                  opacity: isSaving ? 0.8 : 1,
+                }}
               >
                 {isSaving ? (
                   <ActivityIndicator size="small" color={COLORS.onBright} />
@@ -1341,7 +1346,7 @@ export default function NotificationsScreen() {
                     Enregistrer
                   </Text>
                 )}
-              </Pressable>
+              </TouchableOpacity>
             </View>
 
             <ScrollView
@@ -1387,10 +1392,11 @@ export default function NotificationsScreen() {
                 {modalPortals.map((portal) => {
                   const selected = portal.id === draftSport;
                   return (
-                    <Pressable
+                    <TouchableOpacity
+                      activeOpacity={0.78}
                       key={portal.id}
                       onPress={() => handleSelectSport(portal.id)}
-                      style={({ pressed }) => ({
+                      style={{
                         flexDirection: 'row',
                         alignItems: 'center',
                         paddingHorizontal: 12,
@@ -1399,11 +1405,9 @@ export default function NotificationsScreen() {
                         borderWidth: 1,
                         backgroundColor: selected
                           ? `${portal.accentColor}22`
-                          : pressed
-                            ? COLORS.surfaceHover
-                            : COLORS.surface,
+                          : COLORS.surface,
                         borderColor: selected ? portal.accentColor : COLORS.border,
-                      })}
+                      }}
                     >
                       <PortalIcon
                         icon={portal.icon}
@@ -1420,7 +1424,7 @@ export default function NotificationsScreen() {
                       >
                         {portal.name}
                       </Text>
-                    </Pressable>
+                    </TouchableOpacity>
                   );
                 })}
               </View>
@@ -1453,10 +1457,11 @@ export default function NotificationsScreen() {
                     const selected = draftEvents.includes(ev.key);
                     const accent = currentPortal?.accentColor ?? COLORS.primary;
                     return (
-                      <Pressable
+                      <TouchableOpacity
+                        activeOpacity={0.78}
                         key={ev.key}
                         onPress={() => handleToggleEvent(ev.key)}
-                        style={({ pressed }) => ({
+                        style={{
                           flexDirection: 'row',
                           alignItems: 'center',
                           paddingHorizontal: 11,
@@ -1465,11 +1470,9 @@ export default function NotificationsScreen() {
                           borderWidth: 1,
                           backgroundColor: selected
                             ? `${accent}22`
-                            : pressed
-                              ? COLORS.surfaceHover
-                              : COLORS.surface,
+                            : COLORS.surface,
                           borderColor: selected ? accent : COLORS.border,
-                        })}
+                        }}
                       >
                         {selected && (
                           <Check
@@ -1487,7 +1490,7 @@ export default function NotificationsScreen() {
                         >
                           {ev.label}
                         </Text>
-                      </Pressable>
+                      </TouchableOpacity>
                     );
                   }
                 )}
@@ -1496,9 +1499,10 @@ export default function NotificationsScreen() {
               {/* 4. Combinator Selector */}
               <SectionHeader title="Logique des conditions" accentColor={COLORS.primary} />
               <View style={{ flexDirection: 'row', gap: 8, marginBottom: 18 }}>
-                <Pressable
+                <TouchableOpacity
+                  activeOpacity={0.78}
                   onPress={() => setDraftCombinator('all')}
-                  style={({ pressed }) => ({
+                  style={{
                     flex: 1,
                     paddingVertical: 10,
                     paddingHorizontal: 10,
@@ -1508,12 +1512,10 @@ export default function NotificationsScreen() {
                     backgroundColor:
                       draftCombinator === 'all'
                         ? COLORS.primarySoft
-                        : pressed
-                          ? COLORS.surfaceHover
-                          : COLORS.surface,
+                        : COLORS.surface,
                     borderColor:
                       draftCombinator === 'all' ? COLORS.primary : COLORS.border,
-                  })}
+                  }}
                 >
                   <Text
                     style={{
@@ -1527,11 +1529,12 @@ export default function NotificationsScreen() {
                   >
                     Toutes les conditions (ET)
                   </Text>
-                </Pressable>
+                </TouchableOpacity>
 
-                <Pressable
+                <TouchableOpacity
+                  activeOpacity={0.78}
                   onPress={() => setDraftCombinator('any')}
-                  style={({ pressed }) => ({
+                  style={{
                     flex: 1,
                     paddingVertical: 10,
                     paddingHorizontal: 10,
@@ -1541,12 +1544,10 @@ export default function NotificationsScreen() {
                     backgroundColor:
                       draftCombinator === 'any'
                         ? COLORS.primarySoft
-                        : pressed
-                          ? COLORS.surfaceHover
-                          : COLORS.surface,
+                        : COLORS.surface,
                     borderColor:
                       draftCombinator === 'any' ? COLORS.primary : COLORS.border,
-                  })}
+                  }}
                 >
                   <Text
                     style={{
@@ -1560,7 +1561,7 @@ export default function NotificationsScreen() {
                   >
                     Au moins une (OU)
                   </Text>
-                </Pressable>
+                </TouchableOpacity>
               </View>
 
               {/* 5. Dynamic Condition Builder */}
@@ -1568,24 +1569,25 @@ export default function NotificationsScreen() {
                 title="Critères de filtrage"
                 accentColor={COLORS.primary}
                 rightSlot={
-                  <Pressable
+                  <TouchableOpacity
+                    activeOpacity={0.78}
                     onPress={handleAddCondition}
-                    style={({ pressed }) => ({
+                    style={{
                       flexDirection: 'row',
                       alignItems: 'center',
-                      backgroundColor: pressed ? COLORS.surfaceHover : COLORS.surfaceElevated,
+                      backgroundColor: COLORS.surfaceElevated,
                       borderWidth: 1,
                       borderColor: COLORS.border,
                       paddingHorizontal: 10,
                       paddingVertical: 5,
                       borderRadius: RADIUS.sm,
-                    })}
+                    }}
                   >
                     <Plus size={12} color={COLORS.primary} style={{ marginRight: 4 }} />
                     <Text style={{ fontSize: 11.5, fontWeight: '700', color: COLORS.primary }}>
                       Ajouter
                     </Text>
-                  </Pressable>
+                  </TouchableOpacity>
                 }
               />
 

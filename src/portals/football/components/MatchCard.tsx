@@ -1,8 +1,8 @@
 import React from 'react';
-import { Text, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 
-import { Badge, Card, COLORS, RADIUS, ScorePill } from '@/ui';
-import type { FootballMatch, MatchGoal } from '../types';
+import { TABULAR_NUMS } from '@/ui';
+import type { FootballMatch } from '../types';
 import { TeamBadge } from './TeamBadge';
 
 export interface MatchCardProps {
@@ -11,6 +11,7 @@ export interface MatchCardProps {
   accentColor?: string;
   homeColor?: string;
   awayColor?: string;
+  highlightFrench?: boolean;
   spoilerHidden: boolean;
   onPress?: () => void;
 }
@@ -41,298 +42,305 @@ function getMatchDisplayState(match: FootballMatch): MatchDisplayState {
   return 'upcoming';
 }
 
-function getLiveBadgeLabel(status: string): string {
+function getLiveMetaLabel(status: string): string {
   const trimmed = status.trim();
   if (/^(\d+['+]?|mt|ht|mi-temps|prol)/i.test(trimmed)) {
     return trimmed;
   }
-  return 'En direct';
+  return 'Direct';
 }
 
-function formatGoalSummary(goal: MatchGoal): string {
-  const minute = goal.minute?.trim() || `${goal.base_minute}'`;
-  const normalizedKind = (goal.kind ?? '').toLowerCase();
-  const suffix =
-    normalizedKind === 'pen' ? ' (p)' : normalizedKind === 'csc' ? ' (csc)' : '';
-  return `${goal.scorer} ${minute}${suffix}`;
+function parsePenaltyScores(penalties?: string): { home: string; away: string } | null {
+  const raw = penalties?.trim();
+  if (!raw) return null;
+  const m = raw.match(/(\d+)\s*[-–:]\s*(\d+)/);
+  if (!m) return null;
+  return { home: m[1], away: m[2] };
 }
 
 export function MatchCard({
   match,
-  competitionLabel,
-  accentColor,
   homeColor,
   awayColor,
+  highlightFrench = true,
   spoilerHidden,
   onPress,
 }: MatchCardProps) {
   const displayState = getMatchDisplayState(match);
-  const roundLabel =
-    match.tour_court?.trim() ||
-    match.matchday_short?.trim() ||
-    match.matchday?.trim() ||
-    '';
+  const isLive = displayState === 'live';
+  const isUpcoming = displayState === 'upcoming';
 
   const homeScore = match.home_team.score;
   const awayScore = match.away_team.score;
-  const canDetermineWinner =
-    !spoilerHidden && displayState === 'finished' && homeScore !== null && awayScore !== null;
-  const homeWon =
-    canDetermineWinner && homeScore !== null && awayScore !== null && homeScore > awayScore;
-  const awayWon =
-    canDetermineWinner && homeScore !== null && awayScore !== null && awayScore > homeScore;
+  const hasScores = homeScore !== null && awayScore !== null;
+  const hideScore = spoilerHidden && !isUpcoming;
+
+  const penScores = !hideScore ? parsePenaltyScores(match.penalties) : null;
+  const hasPenaltiesText = !hideScore && Boolean(match.penalties?.trim());
+
+  const canDetermineWinner = !hideScore && displayState === 'finished' && hasScores;
+  let homeWon = false;
+  let awayWon = false;
+  if (canDetermineWinner && homeScore !== null && awayScore !== null) {
+    if (homeScore > awayScore) {
+      homeWon = true;
+    } else if (awayScore > homeScore) {
+      awayWon = true;
+    } else if (penScores) {
+      const ph = Number(penScores.home);
+      const pa = Number(penScores.away);
+      if (ph > pa) homeWon = true;
+      else if (pa > ph) awayWon = true;
+    }
+  }
+
+  const homeIsFrench = highlightFrench && Boolean(match.home_team.is_french);
+  const awayIsFrench = highlightFrench && Boolean(match.away_team.is_french);
 
   const resolvedHomeColor =
-    homeColor?.trim() || match.home_team.shirt_color?.trim() || COLORS.surfaceElevated;
+    homeColor?.trim() || match.home_team.shirt_color?.trim() || '#202B3D';
   const resolvedAwayColor =
-    awayColor?.trim() || match.away_team.shirt_color?.trim() || COLORS.surfaceElevated;
+    awayColor?.trim() || match.away_team.shirt_color?.trim() || '#202B3D';
 
-  const visibleGoals = !spoilerHidden && Array.isArray(match.goals) ? match.goals.slice(0, 3) : [];
-  const extraGoalsCount =
-    !spoilerHidden && Array.isArray(match.goals) && match.goals.length > 3
-      ? match.goals.length - 3
-      : 0;
-  const penaltiesLabel = !spoilerHidden ? match.penalties?.trim() : '';
-  const showFooter = visibleGoals.length > 0 || Boolean(penaltiesLabel);
+  const metaTopLabel = isLive
+    ? getLiveMetaLabel(match.status)
+    : isUpcoming
+      ? match.kickoff?.trim() || 'À venir'
+      : match.kickoff?.trim() || 'Terminé';
 
-  const compAccent = accentColor ?? COLORS.primary;
-  const leftStripeColor =
-    displayState === 'live'
-      ? COLORS.live
-      : match.is_french_match
-        ? COLORS.french
-        : compAccent;
+  const renderScoreText = (
+    score: number | null,
+    isWinner: boolean,
+    isLoser: boolean,
+    penValue?: string,
+    showGenericTab?: boolean,
+  ) => {
+    if (isUpcoming) {
+      return (
+        <Text
+          style={[
+            TABULAR_NUMS,
+            {
+              fontSize: 15,
+              fontWeight: '800',
+              color: '#64748B',
+              marginLeft: 8,
+            },
+          ]}
+        >
+          –
+        </Text>
+      );
+    }
 
-  const scoreValue =
-    displayState === 'upcoming'
-      ? match.kickoff?.trim() || '—'
-      : homeScore !== null && awayScore !== null
-        ? `${homeScore} - ${awayScore}`
-        : '- - -';
+    if (hideScore) {
+      return (
+        <Text
+          style={[
+            TABULAR_NUMS,
+            {
+              fontSize: 14,
+              fontWeight: '800',
+              color: '#64748B',
+              marginLeft: 8,
+            },
+          ]}
+        >
+          •
+        </Text>
+      );
+    }
+
+    const scoreColor = isLive ? '#FCA5A5' : isWinner ? '#FFFFFF' : isLoser ? '#94A3B8' : '#F1F5F9';
+
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', marginLeft: 8, gap: 4 }}>
+        {penValue ? (
+          <Text
+            style={[
+              TABULAR_NUMS,
+              {
+                fontSize: 11,
+                fontWeight: '600',
+                color: '#94A3B8',
+              },
+            ]}
+          >
+            ({penValue} tab)
+          </Text>
+        ) : showGenericTab ? (
+          <Text
+            style={{
+              fontSize: 10.5,
+              fontWeight: '600',
+              color: '#94A3B8',
+            }}
+          >
+            (tab)
+          </Text>
+        ) : null}
+        <Text
+          style={[
+            TABULAR_NUMS,
+            {
+              fontSize: 15,
+              fontWeight: '800',
+              color: scoreColor,
+            },
+          ]}
+        >
+          {score !== null ? String(score) : '–'}
+        </Text>
+      </View>
+    );
+  };
 
   return (
-    <Card
+    <TouchableOpacity
+      activeOpacity={0.78}
       onPress={onPress}
-      compact
-      accentColor={leftStripeColor}
-      highlightFrench={Boolean(match.is_french_match)}
+      disabled={!onPress}
       style={{
-        borderRadius: RADIUS.tile,
-        paddingVertical: 10,
-        paddingHorizontal: 12,
+        backgroundColor: '#151C28',
+        borderWidth: 1,
+        borderColor: '#263248',
+        borderRadius: 12,
+        paddingVertical: 11,
+        paddingHorizontal: 13,
+        flexDirection: 'row',
+        alignItems: 'center',
       }}
     >
-      {/* Top Meta Bar */}
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8,
-          marginBottom: 8,
-        }}
-      >
+      {/* Left: 2 clean team rows */}
+      <View style={{ flex: 1, minWidth: 0, paddingRight: 12, gap: 6 }}>
+        {/* Home team row */}
         <View
           style={{
             flexDirection: 'row',
+            justifyContent: 'space-between',
             alignItems: 'center',
-            flex: 1,
-            flexWrap: 'wrap',
-            gap: 5,
           }}
         >
-          {Boolean(competitionLabel?.trim()) && (
-            <Text
-              numberOfLines={1}
-              style={{
-                fontSize: 11,
-                fontWeight: '700',
-                color: compAccent,
-                letterSpacing: 0.2,
-              }}
-            >
-              {competitionLabel}
-            </Text>
-          )}
-          {Boolean(competitionLabel?.trim()) && Boolean(roundLabel) && (
-            <Text style={{ fontSize: 11, color: COLORS.placeholder }}>•</Text>
-          )}
-          {Boolean(roundLabel) && (
-            <Text
-              numberOfLines={1}
-              style={{
-                fontSize: 11,
-                fontWeight: '500',
-                color: COLORS.textMuted,
-                flexShrink: 1,
-              }}
-            >
-              {roundLabel}
-            </Text>
-          )}
-          {match.is_french_match && (
-            <View
-              style={{
-                paddingHorizontal: 5,
-                paddingVertical: 1,
-                borderRadius: RADIUS.pill,
-                backgroundColor: COLORS.frenchSoft,
-                borderWidth: 1,
-                borderColor: 'rgba(96, 165, 250, 0.35)',
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: 9.5,
-                  fontWeight: '800',
-                  color: COLORS.french,
-                  letterSpacing: 0.4,
-                }}
-              >
-                FR
-              </Text>
-            </View>
-          )}
-        </View>
-
-        {displayState === 'live' ? (
-          <Badge variant="live" label={getLiveBadgeLabel(match.status)} />
-        ) : displayState === 'finished' ? (
-          <Badge variant="finished" label="Terminé" />
-        ) : (
-          <Badge variant="upcoming" label={match.kickoff?.trim() || 'À venir'} />
-        )}
-      </View>
-
-      {/* Compact 2-Row Teams + Right ScorePill */}
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 10,
-        }}
-      >
-        <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
-          {/* Home Team */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', minWidth: 0 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              flex: 1,
+              minWidth: 0,
+              gap: 8,
+            }}
+          >
             <TeamBadge
               name={match.home_team.name}
               shortName={match.home_team.short}
               logo={match.home_team.logo}
               color={resolvedHomeColor}
-              size={22}
-              isFrench={match.home_team.is_french}
+              size={20}
+              isFrench={homeIsFrench}
             />
             <Text
               numberOfLines={1}
               style={{
-                marginLeft: 8,
                 fontSize: 14,
-                flex: 1,
-                fontWeight: homeWon ? '800' : awayWon ? '500' : '700',
-                color: homeWon
-                  ? COLORS.text
-                  : awayWon
-                    ? COLORS.textMuted
-                    : COLORS.text,
+                flexShrink: 1,
+                fontWeight: homeIsFrench || homeWon ? '700' : '500',
+                color: homeIsFrench ? '#60A5FA' : awayWon ? '#94A3B8' : '#F1F5F9',
               }}
             >
               {match.home_team.name}
             </Text>
           </View>
+          {renderScoreText(
+            homeScore,
+            homeWon,
+            awayWon,
+            penScores?.home,
+            !penScores && hasPenaltiesText && homeWon,
+          )}
+        </View>
 
-          {/* Away Team */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', minWidth: 0 }}>
+        {/* Away team row */}
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          }}
+        >
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              flex: 1,
+              minWidth: 0,
+              gap: 8,
+            }}
+          >
             <TeamBadge
               name={match.away_team.name}
               shortName={match.away_team.short}
               logo={match.away_team.logo}
               color={resolvedAwayColor}
-              size={22}
-              isFrench={match.away_team.is_french}
+              size={20}
+              isFrench={awayIsFrench}
             />
             <Text
               numberOfLines={1}
               style={{
-                marginLeft: 8,
                 fontSize: 14,
-                flex: 1,
-                fontWeight: awayWon ? '800' : homeWon ? '500' : '700',
-                color: awayWon
-                  ? COLORS.text
-                  : homeWon
-                    ? COLORS.textMuted
-                    : COLORS.text,
+                flexShrink: 1,
+                fontWeight: awayIsFrench || awayWon ? '700' : '500',
+                color: awayIsFrench ? '#60A5FA' : homeWon ? '#94A3B8' : '#F1F5F9',
               }}
             >
               {match.away_team.name}
             </Text>
           </View>
+          {renderScoreText(
+            awayScore,
+            awayWon,
+            homeWon,
+            penScores?.away,
+            !penScores && hasPenaltiesText && !homeWon,
+          )}
         </View>
-
-        <ScorePill
-          value={scoreValue}
-          live={displayState === 'live'}
-          spoilerHidden={displayState !== 'upcoming' && spoilerHidden}
-          minWidth={54}
-        />
       </View>
 
-      {/* Optional Footer: Scorers & Penalties */}
-      {showFooter && (
-        <View
+      {/* Right: .tile-meta */}
+      <View
+        style={{
+          borderLeftWidth: 1,
+          borderLeftColor: '#263248',
+          paddingLeft: 12,
+          minWidth: 66,
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 2,
+        }}
+      >
+        <Text
+          numberOfLines={1}
+          style={[
+            TABULAR_NUMS,
+            {
+              fontSize: 11,
+              fontWeight: isLive ? '700' : '500',
+              color: isLive ? '#FCA5A5' : '#94A3B8',
+            },
+          ]}
+        >
+          {metaTopLabel}
+        </Text>
+        <Text
           style={{
-            marginTop: 8,
-            paddingTop: 7,
-            borderTopWidth: 1,
-            borderTopColor: COLORS.borderSubtle,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 8,
+            fontSize: 11,
+            fontWeight: '700',
+            color: '#38BDF8',
           }}
         >
-          {visibleGoals.length > 0 ? (
-            <Text
-              numberOfLines={1}
-              style={{
-                fontSize: 11,
-                color: COLORS.textMuted,
-                flex: 1,
-              }}
-            >
-              {visibleGoals.map(formatGoalSummary).join(' · ')}
-              {extraGoalsCount > 0 ? ` +${extraGoalsCount}` : ''}
-            </Text>
-          ) : (
-            <View style={{ flex: 1 }} />
-          )}
-
-          {Boolean(penaltiesLabel) && (
-            <View
-              style={{
-                paddingHorizontal: 6,
-                paddingVertical: 2,
-                borderRadius: 6,
-                backgroundColor: COLORS.primarySoft,
-                borderWidth: 1,
-                borderColor: 'rgba(56, 189, 248, 0.35)',
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: 10,
-                  fontWeight: '700',
-                  color: COLORS.primary,
-                }}
-              >
-                TAB {penaltiesLabel}
-              </Text>
-            </View>
-          )}
-        </View>
-      )}
-    </Card>
+          Détails ›
+        </Text>
+      </View>
+    </TouchableOpacity>
   );
 }

@@ -1,16 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   RefreshControl,
   ScrollView,
   Text,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
-import { Calendar, MapPin } from 'lucide-react-native';
+import { ChevronDown, ChevronUp } from 'lucide-react-native';
 
 import {
   LEAGUE_CATALOG,
@@ -45,6 +45,8 @@ import type {
   FrenchClubFocus,
   InternationalCompetition,
   InternationalEdition,
+  MatchGoal,
+  MatchTeam,
   StandingRow,
   UpcomingMatchItem,
 } from '@/portals/football/types';
@@ -54,7 +56,6 @@ import {
   Card,
   COLORS,
   EmptyState,
-  FilterChips,
   RADIUS,
   ScorePill,
   ScreenHeader,
@@ -62,18 +63,13 @@ import {
   SpoilerText,
   TabsBar,
   TABULAR_NUMS,
+  type TabBarItem,
 } from '@/ui';
 
-type MainTab = 'europe' | 'leagues' | 'international';
-type EuropeSubTab = 'soirees' | 'standings' | 'programme';
-type LeagueSubTab = 'matches' | 'standings' | 'programme';
-type IntlSubTab = 'matches' | 'groups' | 'programme';
-type EuropeCompFilter = 'all' | EuropeCompKey;
-
-const EUROPE_COMP_KEYS: readonly EuropeCompKey[] = ['ucl', 'uel', 'uecl'];
+type MainSpace = 'europe' | 'leagues' | 'international';
 
 const EUROPE_COMP_LABELS: Record<EuropeCompKey, { short: string; full: string }> = {
-  ucl: { short: 'LDC', full: 'Ligue des champions' },
+  ucl: { short: 'LDC', full: 'Ligue des Champions' },
   uel: { short: 'UEL', full: 'Ligue Europa' },
   uecl: { short: 'UECL', full: 'Ligue Conférence' },
 };
@@ -84,21 +80,51 @@ const COMPETITION_ACCENTS: Record<string, string> = {
   uecl: '#34D399',
   fl1: '#FACC15',
   l1: '#FACC15',
-  'fra.1': '#FACC15',
-  epl: '#C084FC',
+  fl2: '#FB7185',
+  l2: '#FB7185',
   pl: '#C084FC',
-  'eng.1': '#C084FC',
-  laliga: '#F87171',
+  epl: '#C084FC',
   liga: '#F87171',
-  'esp.1': '#F87171',
+  laliga: '#F87171',
+  sa: '#22D3EE',
   seriea: '#22D3EE',
-  'ita.1': '#22D3EE',
+  bl: '#A3E635',
   bundesliga: '#A3E635',
-  'ger.1': '#A3E635',
+  por: '#4ADE80',
+  ned: '#FB923C',
+  bel: '#FDE047',
+  tur: '#F87171',
+  aut: '#FCA5A5',
+  gre: '#60A5FA',
+  nor: '#93C5FD',
   cdm: '#F472B6',
   euro: '#818CF8',
   ldn: '#2DD4BF',
+  cdmc: '#E0A96D',
+  ci: '#C4B5FD',
 };
+
+const LEAGUE_TAB_SHORT: Record<string, string> = {
+  fl1: 'Ligue 1',
+  fl2: 'Ligue 2',
+  pl: 'Premier L.',
+  liga: 'Liga',
+  sa: 'Serie A',
+  bl: 'Bundesliga',
+  por: 'Portugal',
+  ned: 'Pays-Bas',
+  bel: 'Belgique',
+  tur: 'Turquie',
+  gre: 'Grèce',
+  aut: 'Autriche',
+  nor: 'Norvège',
+};
+
+const DEFAULT_INTL_TABS: Array<{ code: string; label: string; accent: string }> = [
+  { code: 'cdm', label: 'Coupe du monde', accent: '#F472B6' },
+  { code: 'euro', label: 'Euro', accent: '#818CF8' },
+  { code: 'ldn', label: 'Ligue des nations', accent: '#2DD4BF' },
+];
 
 function getCompetitionAccent(code?: string): string {
   if (!code) return COLORS.primary;
@@ -138,9 +164,7 @@ function isEuropeCompKey(value: string): value is EuropeCompKey {
 
 function formatShortDate(dateStr: string): string {
   const parts = dateStr.trim().split('-');
-  if (parts.length !== 3) {
-    return dateStr;
-  }
+  if (parts.length !== 3) return dateStr;
   const day = Number.parseInt(parts[2], 10);
   const monthIndex = Number.parseInt(parts[1], 10) - 1;
   if (Number.isNaN(day) || monthIndex < 0 || monthIndex >= MONTHS_FR.length) {
@@ -196,7 +220,7 @@ function getZonePillInfo(
   }
   if (norm === 'elim' || norm.includes('rel')) {
     return {
-      label: 'Éliminé',
+      label: 'Zone élim.',
       bg: COLORS.lossSoft,
       border: 'rgba(239, 68, 68, 0.38)',
       text: COLORS.lossText,
@@ -210,166 +234,380 @@ function getZonePillInfo(
   };
 }
 
-interface IntlSelectionOption {
+function formatRankOrdinal(rank: number): string {
+  return rank === 1 ? '1er' : `${rank}e`;
+}
+
+function formatFocusGoalChip(goal: MatchGoal): string {
+  const rawMin = goal.minute?.trim() || (goal.base_minute ? `${goal.base_minute}'` : '');
+  const minLabel = rawMin ? (rawMin.endsWith("'") ? rawMin : `${rawMin}'`) : '';
+  const kind = (goal.kind ?? '').toLowerCase().trim();
+  const kindSuffix = kind === 'pen' ? ' p.' : kind === 'csc' ? ' csc' : '';
+  const detail = [minLabel, kindSuffix.trim()].filter(Boolean).join(' ');
+  return detail ? `⚽ ${goal.scorer} (${detail})` : `⚽ ${goal.scorer}`;
+}
+
+interface DropdownOption {
   key: string;
-  compCode: string;
-  comp: InternationalCompetition;
-  edition: InternationalEdition;
-  label: string;
+  title: string;
+  subtitle?: string;
+  countLabel: string;
 }
 
-interface UpcomingMatchCardProps {
-  item: UpcomingMatchItem;
-  competitionLabel?: string;
-  accentColor?: string;
+interface RoundDropdownProps {
+  selected: DropdownOption;
+  options: DropdownOption[];
+  accentColor: string;
+  isOpen: boolean;
+  onToggle: () => void;
+  onSelect: (key: string) => void;
+  rightSlot?: React.ReactNode;
 }
 
-function UpcomingMatchCard({
-  item,
-  competitionLabel,
-  accentColor = COLORS.primary,
-}: UpcomingMatchCardProps) {
-  const { dateLabel, timeLabel } = formatKickoff(item.debut, item.date);
-  const roundLabel =
-    item.tour_court?.trim() ||
-    item.tour?.trim() ||
-    item.stage?.trim() ||
-    item.phase?.trim() ||
-    (item.journee ? `J${item.journee}` : '');
+function RoundDropdownSelector({
+  selected,
+  options,
+  accentColor,
+  isOpen,
+  onToggle,
+  onSelect,
+  rightSlot,
+}: RoundDropdownProps) {
+  return (
+    <View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <TouchableOpacity
+          onPress={onToggle}
+          activeOpacity={0.78}
+          accessibilityRole="button"
+          accessibilityLabel="Sélectionner une journée ou un tour"
+          style={{
+            flex: 1,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            backgroundColor: isOpen ? '#1C2536' : '#151C28',
+            borderWidth: 1,
+            borderColor: '#263248',
+            borderLeftWidth: 4,
+            borderLeftColor: accentColor,
+            borderRadius: 12,
+            paddingVertical: 10,
+            paddingHorizontal: 13,
+            minHeight: 52,
+          }}
+        >
+          <View style={{ flex: 1, minWidth: 0, paddingRight: 10 }}>
+            <Text
+              numberOfLines={1}
+              style={[
+                TABULAR_NUMS,
+                { fontSize: 15, fontWeight: '800', color: '#F1F5F9' },
+              ]}
+            >
+              {selected.title}
+            </Text>
+            <Text
+              numberOfLines={1}
+              style={[
+                TABULAR_NUMS,
+                { fontSize: 12, color: '#94A3B8', marginTop: 1 },
+              ]}
+            >
+              {selected.subtitle
+                ? `${selected.subtitle} · ${selected.countLabel}`
+                : selected.countLabel}
+            </Text>
+          </View>
+          {isOpen ? (
+            <ChevronUp size={18} color="#94A3B8" />
+          ) : (
+            <ChevronDown size={18} color="#94A3B8" />
+          )}
+        </TouchableOpacity>
+        {rightSlot}
+      </View>
 
-  const homeName = item.home_team?.name || item.a_determiner?.[0] || 'À déterminer';
-  const awayName = item.away_team?.name || item.a_determiner?.[1] || 'À déterminer';
-  const homeShort = item.home_team?.short || 'TBD';
-  const awayShort = item.away_team?.short || 'TBD';
-  const isFrench = Boolean(item.home_team?.is_french || item.away_team?.is_french);
+      {isOpen && options.length > 0 && (
+        <View
+          style={{
+            marginTop: 6,
+            backgroundColor: '#151C28',
+            borderWidth: 1,
+            borderColor: '#263248',
+            borderRadius: 12,
+            overflow: 'hidden',
+          }}
+        >
+          {options.map((opt, idx) => {
+            const isActive = opt.key === selected.key;
+            return (
+              <TouchableOpacity
+                key={opt.key}
+                onPress={() => onSelect(opt.key)}
+                activeOpacity={0.78}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  paddingVertical: 11,
+                  paddingHorizontal: 14,
+                  backgroundColor: isActive ? `${accentColor}22` : 'transparent',
+                  borderBottomWidth: idx < options.length - 1 ? 1 : 0,
+                  borderBottomColor: '#263248',
+                }}
+              >
+                <View style={{ flex: 1, minWidth: 0, paddingRight: 8 }}>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      TABULAR_NUMS,
+                      {
+                        fontSize: 13.5,
+                        fontWeight: isActive ? '700' : '600',
+                        color: isActive ? accentColor : '#F1F5F9',
+                      },
+                    ]}
+                  >
+                    {opt.title}
+                  </Text>
+                  {Boolean(opt.subtitle) && (
+                    <Text
+                      numberOfLines={1}
+                      style={{ fontSize: 11.5, color: '#94A3B8', marginTop: 1 }}
+                    >
+                      {opt.subtitle}
+                    </Text>
+                  )}
+                </View>
+                <Text
+                  style={[
+                    TABULAR_NUMS,
+                    {
+                      fontSize: 12,
+                      fontWeight: '600',
+                      color: isActive ? accentColor : '#94A3B8',
+                    },
+                  ]}
+                >
+                  {opt.countLabel}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      )}
+    </View>
+  );
+}
 
-  const venueParts = [item.stade?.trim(), item.ville?.trim()].filter(Boolean);
-  const venueLabel = venueParts.join(' · ');
+interface UpcomingMatchesGroupCardProps {
+  items: UpcomingMatchItem[];
+  accentColor: string;
+  highlightFrench?: boolean;
+}
+
+function UpcomingMatchesGroupCard({
+  items,
+  accentColor,
+  highlightFrench = true,
+}: UpcomingMatchesGroupCardProps) {
+  const [expanded, setExpanded] = useState(false);
+  const INITIAL_LIMIT = 6;
+  const visibleItems = expanded ? items : items.slice(0, INITIAL_LIMIT);
+  const remaining = items.length - INITIAL_LIMIT;
 
   return (
     <Card
-      compact
-      accentColor={isFrench ? COLORS.french : accentColor}
-      highlightFrench={isFrench}
+      noPadding
       style={{
-        borderRadius: RADIUS.tile,
-        paddingVertical: 10,
-        paddingHorizontal: 12,
+        backgroundColor: '#151C28',
+        borderWidth: 1,
+        borderColor: '#263248',
+        borderLeftWidth: 4,
+        borderLeftColor: accentColor,
+        borderRadius: 14,
+        overflow: 'hidden',
       }}
     >
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8,
-          marginBottom: 8,
-        }}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, flexWrap: 'wrap', gap: 5 }}>
-          {Boolean(competitionLabel) && (
-            <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '700', color: accentColor }}>
-              {competitionLabel}
-            </Text>
-          )}
-          {Boolean(competitionLabel) && Boolean(roundLabel) && (
-            <Text style={{ fontSize: 11, color: COLORS.placeholder }}>•</Text>
-          )}
-          {Boolean(roundLabel) && (
-            <Text
-              numberOfLines={1}
-              style={{ fontSize: 11, fontWeight: '500', color: COLORS.textMuted, flexShrink: 1 }}
+      {visibleItems.map((item, idx) => {
+        const { dateLabel, timeLabel } = formatKickoff(item.debut, item.date);
+        const roundLabel =
+          item.tour_court?.trim() ||
+          item.tour?.trim() ||
+          item.stage?.trim() ||
+          item.phase?.trim() ||
+          (item.journee ? `J${item.journee}` : '');
+
+        const homeName = item.home_team?.name || item.a_determiner?.[0] || 'À déterminer';
+        const awayName = item.away_team?.name || item.a_determiner?.[1] || 'À déterminer';
+        const homeShort = item.home_team?.short || 'TBD';
+        const awayShort = item.away_team?.short || 'TBD';
+        const homeIsFr = highlightFrench && Boolean(item.home_team?.is_french);
+        const awayIsFr = highlightFrench && Boolean(item.away_team?.is_french);
+
+        const centerPill = timeLabel || dateLabel;
+        const metaLine = [timeLabel ? dateLabel : '', roundLabel].filter(Boolean).join(' · ');
+
+        return (
+          <View
+            key={item.id || `${idx}-${homeName}-${awayName}`}
+            style={{
+              paddingVertical: 10,
+              paddingHorizontal: 12,
+              borderTopWidth: idx === 0 ? 0 : 1,
+              borderTopColor: '#263248',
+            }}
+          >
+            {/* 3-column .acc-m row */}
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+              }}
             >
-              {roundLabel}
-            </Text>
-          )}
-        </View>
+              {/* Home team (right-aligned) */}
+              <View
+                style={{
+                  flex: 1,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'flex-end',
+                  gap: 6,
+                  minWidth: 0,
+                }}
+              >
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    fontSize: 13,
+                    flexShrink: 1,
+                    textAlign: 'right',
+                    fontWeight: homeIsFr ? '700' : item.home_team ? '600' : '400',
+                    fontStyle: item.home_team ? 'normal' : 'italic',
+                    color: homeIsFr
+                      ? '#60A5FA'
+                      : item.home_team
+                        ? '#F1F5F9'
+                        : '#94A3B8',
+                  }}
+                >
+                  {homeName}
+                </Text>
+                <TeamBadge
+                  name={homeName}
+                  shortName={homeShort}
+                  logo={item.home_team?.logo}
+                  color={item.home_team?.shirt_color || '#202B3D'}
+                  size={18}
+                  isFrench={homeIsFr}
+                />
+              </View>
 
-        <View
+              {/* Center kickoff/date pill */}
+              <View
+                style={{
+                  backgroundColor: '#202B3D',
+                  borderRadius: 8,
+                  paddingHorizontal: 9,
+                  paddingVertical: 3,
+                  minWidth: 52,
+                  alignItems: 'center',
+                }}
+              >
+                <Text
+                  style={[
+                    TABULAR_NUMS,
+                    {
+                      fontSize: 12,
+                      fontWeight: '700',
+                      color: '#F1F5F9',
+                    },
+                  ]}
+                >
+                  {centerPill}
+                </Text>
+              </View>
+
+              {/* Away team (left-aligned) */}
+              <View
+                style={{
+                  flex: 1,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'flex-start',
+                  gap: 6,
+                  minWidth: 0,
+                }}
+              >
+                <TeamBadge
+                  name={awayName}
+                  shortName={awayShort}
+                  logo={item.away_team?.logo}
+                  color={item.away_team?.shirt_color || '#202B3D'}
+                  size={18}
+                  isFrench={awayIsFr}
+                />
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    fontSize: 13,
+                    flexShrink: 1,
+                    textAlign: 'left',
+                    fontWeight: awayIsFr ? '700' : item.away_team ? '600' : '400',
+                    fontStyle: item.away_team ? 'normal' : 'italic',
+                    color: awayIsFr
+                      ? '#60A5FA'
+                      : item.away_team
+                        ? '#F1F5F9'
+                        : '#94A3B8',
+                  }}
+                >
+                  {awayName}
+                </Text>
+              </View>
+            </View>
+
+            {Boolean(metaLine) && (
+              <Text
+                numberOfLines={1}
+                style={[
+                  TABULAR_NUMS,
+                  {
+                    fontSize: 10.5,
+                    fontWeight: '600',
+                    color: '#94A3B8',
+                    textAlign: 'center',
+                    marginTop: 4,
+                  },
+                ]}
+              >
+                {metaLine}
+              </Text>
+            )}
+          </View>
+        );
+      })}
+
+      {remaining > 0 && (
+        <TouchableOpacity
+          activeOpacity={0.78}
+          onPress={() => setExpanded((prev) => !prev)}
           style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            backgroundColor: COLORS.primarySoft,
-            borderWidth: 1,
-            borderColor: 'rgba(56, 189, 248, 0.32)',
-            borderRadius: RADIUS.pill,
-            paddingHorizontal: 8,
-            paddingVertical: 3,
-          }}
-        >
-          <Calendar size={11} color={COLORS.primary} style={{ marginRight: 5 }} />
-          <Text style={[TABULAR_NUMS, { fontSize: 11, fontWeight: '700', color: COLORS.primary }]}>
-            {timeLabel ? `${dateLabel} · ${timeLabel}` : dateLabel}
-          </Text>
-        </View>
-      </View>
-
-      <View style={{ gap: 6 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <TeamBadge
-            name={homeName}
-            shortName={homeShort}
-            logo={item.home_team?.logo}
-            color={item.home_team?.shirt_color || COLORS.surfaceElevated}
-            size={22}
-            isFrench={item.home_team?.is_french}
-          />
-          <Text
-            numberOfLines={1}
-            style={{
-              marginLeft: 8,
-              fontSize: 14,
-              flex: 1,
-              fontWeight: item.home_team ? '700' : '400',
-              fontStyle: item.home_team ? 'normal' : 'italic',
-              color: item.home_team ? COLORS.text : COLORS.textMuted,
-            }}
-          >
-            {homeName}
-          </Text>
-        </View>
-
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <TeamBadge
-            name={awayName}
-            shortName={awayShort}
-            logo={item.away_team?.logo}
-            color={item.away_team?.shirt_color || COLORS.surfaceElevated}
-            size={22}
-            isFrench={item.away_team?.is_french}
-          />
-          <Text
-            numberOfLines={1}
-            style={{
-              marginLeft: 8,
-              fontSize: 14,
-              flex: 1,
-              fontWeight: item.away_team ? '700' : '400',
-              fontStyle: item.away_team ? 'normal' : 'italic',
-              color: item.away_team ? COLORS.text : COLORS.textMuted,
-            }}
-          >
-            {awayName}
-          </Text>
-        </View>
-      </View>
-
-      {Boolean(venueLabel) && (
-        <View
-          style={{
-            marginTop: 8,
-            paddingTop: 7,
+            minHeight: 42,
             borderTopWidth: 1,
-            borderTopColor: COLORS.borderSubtle,
-            flexDirection: 'row',
+            borderTopColor: '#263248',
             alignItems: 'center',
+            justifyContent: 'center',
           }}
         >
-          <MapPin size={12} color={COLORS.placeholder} style={{ marginRight: 5 }} />
-          <Text numberOfLines={1} style={{ fontSize: 11, color: COLORS.textMuted, flex: 1 }}>
-            {venueLabel}
+          <Text style={{ fontSize: 13, fontWeight: '700', color: accentColor }}>
+            {expanded
+              ? 'Réduire'
+              : `Voir ${remaining} autre${remaining > 1 ? 's' : ''} match${remaining > 1 ? 's' : ''}`}
           </Text>
-        </View>
+        </TouchableOpacity>
       )}
     </Card>
   );
@@ -378,6 +616,8 @@ function UpcomingMatchCard({
 interface FrenchClubFocusCardProps {
   focus: FrenchClubFocus;
   comp: EuropeCompKey;
+  homeColor: string;
+  awayColor: string;
   spoilerHidden: boolean;
   onPress: () => void;
 }
@@ -385,6 +625,8 @@ interface FrenchClubFocusCardProps {
 function FrenchClubFocusCard({
   focus,
   comp,
+  homeColor,
+  awayColor,
   spoilerHidden,
   onPress,
 }: FrenchClubFocusCardProps) {
@@ -395,6 +637,17 @@ function FrenchClubFocusCard({
       ? `${focus.home_team.score} - ${focus.away_team.score}`
       : focus.status || 'À venir';
 
+  const zonePillText =
+    focus.club_rank !== null && zoneInfo
+      ? `${formatRankOrdinal(focus.club_rank)} · ${zoneInfo.label}`
+      : focus.club_rank !== null
+        ? `#${focus.club_rank}`
+        : zoneInfo
+          ? zoneInfo.label
+          : null;
+
+  const visibleGoals = !spoilerHidden && Array.isArray(focus.goals) ? focus.goals : [];
+
   return (
     <Card
       highlightFrench
@@ -403,167 +656,225 @@ function FrenchClubFocusCard({
       onPress={onPress}
       style={{
         borderRadius: RADIUS.tile,
-        paddingVertical: 10,
-        paddingHorizontal: 12,
+        paddingVertical: 12,
+        paddingHorizontal: 13,
       }}
     >
+      {/* Header: club name in #60A5FA bold on left + zone pill on right */}
       <View
         style={{
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 8,
-          marginBottom: 8,
+          marginBottom: 10,
         }}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, gap: 7, minWidth: 0 }}>
           <Badge label={EUROPE_COMP_LABELS[comp].short} color={compColor} />
           <Text
             numberOfLines={1}
-            style={{ fontSize: 14, fontWeight: '700', color: COLORS.text, flexShrink: 1 }}
+            style={{ fontSize: 14.5, fontWeight: '800', color: '#60A5FA', flexShrink: 1 }}
           >
             {focus.club_name}
           </Text>
         </View>
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-          {focus.club_rank !== null && (
-            <View
-              style={{
-                paddingHorizontal: 7,
-                paddingVertical: 2,
-                borderRadius: RADIUS.pill,
-                backgroundColor: COLORS.surfaceElevated,
-                borderWidth: 1,
-                borderColor: COLORS.border,
-              }}
-            >
-              <Text
-                style={[
-                  TABULAR_NUMS,
-                  { fontSize: 10.5, fontWeight: '800', color: COLORS.textSecondary },
-                ]}
-              >
-                #{focus.club_rank}
-              </Text>
-            </View>
-          )}
-          {zoneInfo && (
-            <View
-              style={{
-                paddingHorizontal: 7,
-                paddingVertical: 2,
-                borderRadius: RADIUS.pill,
-                backgroundColor: zoneInfo.bg,
-                borderWidth: 1,
-                borderColor: zoneInfo.border,
-              }}
-            >
-              <Text style={{ fontSize: 10.5, fontWeight: '700', color: zoneInfo.text }}>
-                {zoneInfo.label}
-              </Text>
-            </View>
-          )}
-        </View>
-      </View>
-
-      {/* Inset Match Score Line */}
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          backgroundColor: COLORS.surfaceInset,
-          borderWidth: 1,
-          borderColor: COLORS.border,
-          borderRadius: RADIUS.md,
-          paddingHorizontal: 10,
-          paddingVertical: 7,
-          marginBottom: focus.ai_summary?.trim() ? 8 : 0,
-        }}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, minWidth: 0 }}>
-          <TeamBadge
-            name={focus.home_team.name}
-            shortName={focus.home_team.short}
-            logo={focus.home_team.logo}
-            color={focus.home_team.shirt_color}
-            size={20}
-            isFrench={focus.home_team.is_french}
-          />
-          <Text
-            numberOfLines={1}
+        {zonePillText && (
+          <View
             style={{
-              marginLeft: 7,
-              fontSize: 12.5,
-              fontWeight: '700',
-              color: COLORS.text,
-              flexShrink: 1,
+              paddingHorizontal: 8,
+              paddingVertical: 3,
+              borderRadius: RADIUS.pill,
+              backgroundColor: zoneInfo ? zoneInfo.bg : COLORS.surfaceElevated,
+              borderWidth: 1,
+              borderColor: zoneInfo ? zoneInfo.border : COLORS.border,
             }}
           >
-            {focus.home_team.short || focus.home_team.name}
-          </Text>
-        </View>
+            <Text
+              style={[
+                TABULAR_NUMS,
+                {
+                  fontSize: 10.5,
+                  fontWeight: '700',
+                  color: zoneInfo ? zoneInfo.text : COLORS.textSecondary,
+                },
+              ]}
+            >
+              {zonePillText}
+            </Text>
+          </View>
+        )}
+      </View>
 
-        <View style={{ paddingHorizontal: 8 }}>
-          <ScorePill value={scoreDisplay} spoilerHidden={spoilerHidden} minWidth={50} />
-        </View>
-
+      {/* Inset #0E1420 Scoreline Box with centered full team names + badges flanking ScorePill */}
+      <View
+        style={{
+          backgroundColor: '#0E1420',
+          borderWidth: 1,
+          borderColor: COLORS.border,
+          borderRadius: 10,
+          paddingVertical: 10,
+          paddingHorizontal: 12,
+        }}
+      >
         <View
           style={{
             flexDirection: 'row',
             alignItems: 'center',
-            justifyContent: 'flex-end',
-            flex: 1,
-            minWidth: 0,
+            justifyContent: 'center',
           }}
         >
-          <Text
-            numberOfLines={1}
+          <View
             style={{
-              marginRight: 7,
-              fontSize: 12.5,
-              fontWeight: '700',
-              color: COLORS.text,
-              flexShrink: 1,
-              textAlign: 'right',
+              flex: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'flex-end',
+              gap: 7,
+              minWidth: 0,
             }}
           >
-            {focus.away_team.short || focus.away_team.name}
-          </Text>
-          <TeamBadge
-            name={focus.away_team.name}
-            shortName={focus.away_team.short}
-            logo={focus.away_team.logo}
-            color={focus.away_team.shirt_color}
-            size={20}
-            isFrench={focus.away_team.is_french}
-          />
+            <Text
+              numberOfLines={2}
+              style={{
+                fontSize: 12.5,
+                fontWeight: '700',
+                color: COLORS.text,
+                flexShrink: 1,
+                textAlign: 'right',
+              }}
+            >
+              {focus.home_team.name}
+            </Text>
+            <TeamBadge
+              name={focus.home_team.name}
+              shortName={focus.home_team.short}
+              logo={focus.home_team.logo}
+              color={homeColor}
+              size={22}
+              isFrench={focus.home_team.is_french}
+            />
+          </View>
+
+          <View style={{ paddingHorizontal: 8 }}>
+            <ScorePill value={scoreDisplay} spoilerHidden={spoilerHidden} minWidth={52} />
+          </View>
+
+          <View
+            style={{
+              flex: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'flex-start',
+              gap: 7,
+              minWidth: 0,
+            }}
+          >
+            <TeamBadge
+              name={focus.away_team.name}
+              shortName={focus.away_team.short}
+              logo={focus.away_team.logo}
+              color={awayColor}
+              size={22}
+              isFrench={focus.away_team.is_french}
+            />
+            <Text
+              numberOfLines={2}
+              style={{
+                fontSize: 12.5,
+                fontWeight: '700',
+                color: COLORS.text,
+                flexShrink: 1,
+                textAlign: 'left',
+              }}
+            >
+              {focus.away_team.name}
+            </Text>
+          </View>
         </View>
       </View>
 
-      {/* AI Summary */}
+      {/* Thin 3px duo team-color bar (50% home / 50% away) */}
+      <View
+        style={{
+          flexDirection: 'row',
+          height: 3,
+          borderRadius: 2,
+          overflow: 'hidden',
+          marginTop: 6,
+        }}
+      >
+        <View style={{ flex: 1, backgroundColor: homeColor }} />
+        <View style={{ flex: 1, backgroundColor: awayColor }} />
+      </View>
+
+      {/* Goal chips row */}
+      {visibleGoals.length > 0 && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+          {visibleGoals.map((goal, idx) => (
+            <View
+              key={`${goal.scorer}-${goal.minute}-${idx}`}
+              style={{
+                backgroundColor: '#202B3D',
+                borderRadius: RADIUS.pill,
+                paddingHorizontal: 8,
+                paddingVertical: 3,
+                borderWidth: 1,
+                borderColor: 'rgba(148, 163, 184, 0.16)',
+              }}
+            >
+              <Text style={[TABULAR_NUMS, { fontSize: 11, fontWeight: '600', color: '#E2E8F0' }]}>
+                {formatFocusGoalChip(goal)}
+              </Text>
+            </View>
+          ))}
+        </View>
+      )}
+
+      {/* Clean AI Summary Box */}
       {Boolean(focus.ai_summary?.trim()) && (
         <View
           style={{
-            backgroundColor: 'rgba(56, 189, 248, 0.08)',
+            backgroundColor: 'rgba(15, 23, 42, 0.55)',
             borderWidth: 1,
-            borderColor: 'rgba(56, 189, 248, 0.22)',
+            borderColor: 'rgba(56, 189, 248, 0.16)',
             borderRadius: RADIUS.sm,
             paddingHorizontal: 10,
-            paddingVertical: 7,
+            paddingVertical: 8,
+            marginTop: 8,
           }}
         >
           <SpoilerText
             value={focus.ai_summary.trim()}
             hidden={spoilerHidden}
             placeholder="Résumé masqué — toucher pour révéler"
-            style={{ fontSize: 12, lineHeight: 17, color: '#DBEAFE' }}
+            style={{ fontSize: 12, lineHeight: 17.5, color: '#DBEAFE' }}
           />
         </View>
       )}
+
+      {/* Footer row */}
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'flex-end',
+          alignItems: 'center',
+          marginTop: 8,
+        }}
+      >
+        <Text style={{ fontSize: 11.5, fontWeight: '600', color: '#94A3B8' }}>
+          Fiche complète →
+        </Text>
+      </View>
     </Card>
   );
+}
+
+interface IntlCompEntry {
+  compCode: string;
+  comp: InternationalCompetition;
+  editions: InternationalEdition[];
 }
 
 export default function FootballHubScreen() {
@@ -591,25 +902,24 @@ export default function FootballHubScreen() {
     return ids;
   }, [footballFavorites]);
 
-  // --- Navigation / Filter State ---
-  const [activeTab, setActiveTab] = useState<MainTab>('europe');
+  // --- Navigation / Selection State ---
+  const [activeSpace, setActiveSpace] = useState<MainSpace>('europe');
 
   // Europe state
-  const [europeSubTab, setEuropeSubTab] = useState<EuropeSubTab>('soirees');
+  const [selectedEuropeComp, setSelectedEuropeComp] = useState<EuropeCompKey>('ucl');
   const [selectedEuropeDate, setSelectedEuropeDate] = useState<string | null>(null);
-  const [europeCompFilter, setEuropeCompFilter] = useState<EuropeCompFilter>('all');
-  const [europeStandingsComp, setEuropeStandingsComp] = useState<EuropeCompKey>('ucl');
+  const [europeDateDropdownOpen, setEuropeDateDropdownOpen] = useState(false);
 
   // Leagues state
-  const [leagueSubTab, setLeagueSubTab] = useState<LeagueSubTab>('matches');
   const [selectedLeague, setSelectedLeague] = useState<string>('fl1');
   const [selectedLeagueDate, setSelectedLeagueDate] = useState<string | null>(null);
+  const [leagueDateDropdownOpen, setLeagueDateDropdownOpen] = useState(false);
 
-  // Internationales state
-  const [intlSubTab, setIntlSubTab] = useState<IntlSubTab>('matches');
-  const [selectedIntlComp, setSelectedIntlComp] = useState<string | null>(null);
+  // Internationales / Sélections state
+  const [selectedIntlComp, setSelectedIntlComp] = useState<string>('cdm');
   const [selectedIntlEdition, setSelectedIntlEdition] = useState<number | null>(null);
   const [selectedIntlDate, setSelectedIntlDate] = useState<string | null>(null);
+  const [intlDateDropdownOpen, setIntlDateDropdownOpen] = useState(false);
 
   // Sync URL search params (deep links from Home / Universal Search)
   useEffect(() => {
@@ -622,14 +932,11 @@ export default function FootballHubScreen() {
     if (rawLeague) {
       const canonical = getLeagueMeta(rawLeague)?.code ?? rawLeague;
       if (isEuropeCompKey(canonical)) {
-        setActiveTab('europe');
-        setEuropeCompFilter(canonical);
-        setEuropeStandingsComp(canonical);
-        if (rawDate) {
-          setSelectedEuropeDate(rawDate);
-        }
+        setActiveSpace('europe');
+        setSelectedEuropeComp(canonical);
+        setSelectedEuropeDate(rawDate || null);
       } else {
-        setActiveTab('leagues');
+        setActiveSpace('leagues');
         setSelectedLeague(canonical);
         setSelectedLeagueDate(rawDate || null);
       }
@@ -637,7 +944,7 @@ export default function FootballHubScreen() {
     }
 
     if (rawComp) {
-      setActiveTab('international');
+      setActiveSpace('international');
       setSelectedIntlComp(rawComp);
       setSelectedIntlEdition(null);
       setSelectedIntlDate(rawDate || null);
@@ -645,7 +952,7 @@ export default function FootballHubScreen() {
     }
 
     if (rawTab === 'europe' || rawTab === 'leagues' || rawTab === 'international') {
-      setActiveTab(rawTab);
+      setActiveSpace(rawTab);
       if (rawDate) {
         if (rawTab === 'europe') setSelectedEuropeDate(rawDate);
         if (rawTab === 'leagues') setSelectedLeagueDate(rawDate);
@@ -655,13 +962,13 @@ export default function FootballHubScreen() {
   }, [params.tab, params.league, params.competition, params.date]);
 
   // ===========================================================================
-  // Tab 1: Coupes d'Europe Queries
+  // Space 1: Coupes d'Europe Queries
   // ===========================================================================
 
   const soireesIndexQuery = useQuery({
     queryKey: ['football', 'europe', 'soirees-index'],
     queryFn: fetchSoireesIndex,
-    enabled: activeTab === 'europe',
+    enabled: activeSpace === 'europe',
   });
 
   const europeClubsIndexQuery = useQuery({
@@ -683,35 +990,40 @@ export default function FootballHubScreen() {
     return list;
   }, [soireesIndexQuery.data]);
 
-  const visibleSoirees = useMemo(() => sortedSoirees.slice(0, 12), [sortedSoirees]);
+  const compSoirees = useMemo(() => {
+    const filtered = sortedSoirees.filter(
+      (entry) => (entry.competitions?.[selectedEuropeComp]?.matchs ?? 0) > 0,
+    );
+    return (filtered.length > 0 ? filtered : sortedSoirees).slice(0, 12);
+  }, [sortedSoirees, selectedEuropeComp]);
 
   const effectiveEuropeDate = useMemo(() => {
     if (selectedEuropeDate) {
       return selectedEuropeDate;
     }
-    return sortedSoirees[0]?.date ?? null;
-  }, [selectedEuropeDate, sortedSoirees]);
+    return compSoirees[0]?.date ?? sortedSoirees[0]?.date ?? null;
+  }, [selectedEuropeDate, compSoirees, sortedSoirees]);
 
   const soireeQuery = useQuery({
     queryKey: ['football', 'europe', 'soiree', effectiveEuropeDate],
     queryFn: () => fetchSoiree(effectiveEuropeDate!),
-    enabled: activeTab === 'europe' && Boolean(effectiveEuropeDate),
+    enabled: activeSpace === 'europe' && Boolean(effectiveEuropeDate),
   });
 
   const europeProgrammeQuery = useQuery({
     queryKey: ['football', 'europe', 'programme'],
     queryFn: fetchEuropeProgramme,
-    enabled: activeTab === 'europe' && europeSubTab === 'programme',
+    enabled: activeSpace === 'europe',
   });
 
   // ===========================================================================
-  // Tab 2: Championnats Queries
+  // Space 2: Championnats Queries
   // ===========================================================================
 
   const leagueSeasonsQuery = useQuery({
     queryKey: ['football', 'leagues', 'seasons'],
     queryFn: fetchLeagueSeasons,
-    enabled: activeTab === 'leagues',
+    enabled: activeSpace === 'leagues',
   });
 
   const activeLeagueSeason = leagueSeasonsQuery.data?.[selectedLeague] ?? null;
@@ -719,7 +1031,7 @@ export default function FootballHubScreen() {
   const leagueDayIndexQuery = useQuery({
     queryKey: ['football', 'leagues', 'day-index', selectedLeague, activeLeagueSeason],
     queryFn: () => fetchLeagueDayIndex(selectedLeague, activeLeagueSeason!),
-    enabled: activeTab === 'leagues' && Boolean(activeLeagueSeason),
+    enabled: activeSpace === 'leagues' && Boolean(activeLeagueSeason),
   });
 
   const sortedLeagueDays = useMemo(() => {
@@ -752,89 +1064,72 @@ export default function FootballHubScreen() {
     ],
     queryFn: () => fetchLeagueDay(selectedLeague, activeLeagueSeason!, effectiveLeagueDate!),
     enabled:
-      activeTab === 'leagues' &&
-      Boolean(activeLeagueSeason) &&
-      Boolean(effectiveLeagueDate) &&
-      leagueSubTab !== 'programme',
+      activeSpace === 'leagues' && Boolean(activeLeagueSeason) && Boolean(effectiveLeagueDate),
   });
 
   const leagueProgrammeQuery = useQuery({
     queryKey: ['football', 'leagues', 'programme', selectedLeague, activeLeagueSeason],
     queryFn: () => fetchLeagueProgramme(selectedLeague, activeLeagueSeason!),
-    enabled:
-      activeTab === 'leagues' &&
-      Boolean(activeLeagueSeason) &&
-      leagueSubTab === 'programme',
+    enabled: activeSpace === 'leagues' && Boolean(activeLeagueSeason),
   });
 
   // ===========================================================================
-  // Tab 3: Internationales Queries
+  // Space 3: Sélections / Internationales Queries
   // ===========================================================================
 
   const internationalesIndexQuery = useQuery({
     queryKey: ['football', 'international', 'index'],
     queryFn: fetchInternationalesIndex,
-    enabled: activeTab === 'international',
+    enabled: activeSpace === 'international',
   });
 
-  const intlOptions = useMemo<IntlSelectionOption[]>(() => {
+  const intlCompetitions = useMemo<IntlCompEntry[]>(() => {
     const comps = internationalesIndexQuery.data?.competitions;
     if (!comps) return [];
 
-    const entries = Object.entries(comps).sort(([, a], [, b]) => {
-      if (a.majeure !== b.majeure) {
-        return a.majeure ? -1 : 1;
-      }
-      const aMax = Math.max(0, ...a.editions.map((e) => e.edition));
-      const bMax = Math.max(0, ...b.editions.map((e) => e.edition));
-      return bMax - aMax;
-    });
-
-    const options: IntlSelectionOption[] = [];
-    for (const [compCode, comp] of entries) {
-      const sortedEditions = [...(comp.editions ?? [])].sort((a, b) => b.edition - a.edition);
-      for (const edition of sortedEditions) {
-        options.push({
-          key: `${compCode}:${edition.edition}`,
-          compCode,
-          comp,
-          edition,
-          label: `${comp.court || comp.nom} ${edition.edition}`,
-        });
-      }
-    }
-    return options;
+    const orderPriority: Record<string, number> = { cdm: 0, euro: 1, ldn: 2 };
+    return Object.entries(comps)
+      .sort(([codeA, a], [codeB, b]) => {
+        const pA = orderPriority[codeA] ?? (a.majeure ? 10 : 20);
+        const pB = orderPriority[codeB] ?? (b.majeure ? 10 : 20);
+        if (pA !== pB) return pA - pB;
+        return codeA.localeCompare(codeB);
+      })
+      .map(([compCode, comp]) => ({
+        compCode,
+        comp,
+        editions: [...(comp.editions ?? [])].sort((a, b) => b.edition - a.edition),
+      }))
+      .filter((entry) => entry.editions.length > 0);
   }, [internationalesIndexQuery.data]);
 
-  const activeIntlOption = useMemo<IntlSelectionOption | null>(() => {
-    if (intlOptions.length === 0) return null;
-    if (selectedIntlComp && selectedIntlEdition !== null) {
-      const exact = intlOptions.find(
-        (opt) => opt.compCode === selectedIntlComp && opt.edition.edition === selectedIntlEdition,
-      );
-      if (exact) return exact;
+  const activeIntlEntry = useMemo<IntlCompEntry | null>(() => {
+    if (intlCompetitions.length === 0) return null;
+    const found = intlCompetitions.find((c) => c.compCode === selectedIntlComp);
+    return found ?? intlCompetitions[0];
+  }, [intlCompetitions, selectedIntlComp]);
+
+  const activeIntlEdition = useMemo<InternationalEdition | null>(() => {
+    if (!activeIntlEntry) return null;
+    if (selectedIntlEdition !== null) {
+      const match = activeIntlEntry.editions.find((e) => e.edition === selectedIntlEdition);
+      if (match) return match;
     }
-    if (selectedIntlComp) {
-      const byComp = intlOptions.find((opt) => opt.compCode === selectedIntlComp);
-      if (byComp) return byComp;
-    }
-    return intlOptions[0];
-  }, [intlOptions, selectedIntlComp, selectedIntlEdition]);
+    return activeIntlEntry.editions[0] ?? null;
+  }, [activeIntlEntry, selectedIntlEdition]);
 
   const intlEditionIndexQuery = useQuery({
     queryKey: [
       'football',
       'international',
       'edition-index',
-      activeIntlOption?.compCode,
-      activeIntlOption?.edition.edition,
+      activeIntlEntry?.compCode,
+      activeIntlEdition?.edition,
     ],
     queryFn: () =>
-      fetchInternationalEditionIndex(
-        activeIntlOption!.compCode,
-        activeIntlOption!.edition.edition,
-      ),
-    enabled: activeTab === 'international' && Boolean(activeIntlOption),
+      fetchInternationalEditionIndex(activeIntlEntry!.compCode, activeIntlEdition!.edition),
+    enabled:
+      activeSpace === 'international' && Boolean(activeIntlEntry) && Boolean(activeIntlEdition),
   });
 
   const sortedIntlDays = useMemo(() => {
@@ -861,21 +1156,21 @@ export default function FootballHubScreen() {
       'football',
       'international',
       'day',
-      activeIntlOption?.compCode,
-      activeIntlOption?.edition.edition,
+      activeIntlEntry?.compCode,
+      activeIntlEdition?.edition,
       effectiveIntlDate,
     ],
     queryFn: () =>
       fetchInternationalDay(
-        activeIntlOption!.compCode,
-        activeIntlOption!.edition.edition,
+        activeIntlEntry!.compCode,
+        activeIntlEdition!.edition,
         effectiveIntlDate!,
       ),
     enabled:
-      activeTab === 'international' &&
-      Boolean(activeIntlOption) &&
-      Boolean(effectiveIntlDate) &&
-      intlSubTab === 'matches',
+      activeSpace === 'international' &&
+      Boolean(activeIntlEntry) &&
+      Boolean(activeIntlEdition) &&
+      Boolean(effectiveIntlDate),
   });
 
   const intlClassementsQuery = useQuery({
@@ -883,18 +1178,13 @@ export default function FootballHubScreen() {
       'football',
       'international',
       'classements',
-      activeIntlOption?.compCode,
-      activeIntlOption?.edition.edition,
+      activeIntlEntry?.compCode,
+      activeIntlEdition?.edition,
     ],
     queryFn: () =>
-      fetchInternationalClassements(
-        activeIntlOption!.compCode,
-        activeIntlOption!.edition.edition,
-      ),
+      fetchInternationalClassements(activeIntlEntry!.compCode, activeIntlEdition!.edition),
     enabled:
-      activeTab === 'international' &&
-      Boolean(activeIntlOption) &&
-      intlSubTab === 'groups',
+      activeSpace === 'international' && Boolean(activeIntlEntry) && Boolean(activeIntlEdition),
   });
 
   const intlProgrammeQuery = useQuery({
@@ -902,36 +1192,31 @@ export default function FootballHubScreen() {
       'football',
       'international',
       'programme',
-      activeIntlOption?.compCode,
-      activeIntlOption?.edition.edition,
+      activeIntlEntry?.compCode,
+      activeIntlEdition?.edition,
     ],
     queryFn: () =>
-      fetchInternationalProgramme(
-        activeIntlOption!.compCode,
-        activeIntlOption!.edition.edition,
-      ),
+      fetchInternationalProgramme(activeIntlEntry!.compCode, activeIntlEdition!.edition),
     enabled:
-      activeTab === 'international' &&
-      Boolean(activeIntlOption) &&
-      intlSubTab === 'programme',
+      activeSpace === 'international' && Boolean(activeIntlEntry) && Boolean(activeIntlEdition),
   });
 
   // ===========================================================================
   // Helpers
   // ===========================================================================
 
-  const getMatchCardColors = useCallback(
-    (match: FootballMatch) => {
-      const homeClub = clubsById.get(match.home_team.id);
-      const awayClub = clubsById.get(match.away_team.id);
+  const getTeamPairColors = useCallback(
+    (homeTeam: MatchTeam, awayTeam: MatchTeam) => {
+      const homeClub = clubsById.get(homeTeam.id);
+      const awayClub = clubsById.get(awayTeam.id);
       const resolved = resolveMatchColors(
         {
-          maillot: match.home_team.shirt_color,
+          maillot: homeTeam.shirt_color,
           principale: homeClub?.couleurs?.principale,
           secondaire: homeClub?.couleurs?.secondaire,
         },
         {
-          maillot: match.away_team.shirt_color,
+          maillot: awayTeam.shirt_color,
           principale: awayClub?.couleurs?.principale,
           secondaire: awayClub?.couleurs?.secondaire,
         },
@@ -944,17 +1229,22 @@ export default function FootballHubScreen() {
     [clubsById],
   );
 
+  const getMatchCardColors = useCallback(
+    (match: FootballMatch) => getTeamPairColors(match.home_team, match.away_team),
+    [getTeamPairColors],
+  );
+
   const isRefreshing =
-    (activeTab === 'europe' &&
+    (activeSpace === 'europe' &&
       (soireesIndexQuery.isRefetching ||
         soireeQuery.isRefetching ||
         europeProgrammeQuery.isRefetching)) ||
-    (activeTab === 'leagues' &&
+    (activeSpace === 'leagues' &&
       (leagueSeasonsQuery.isRefetching ||
         leagueDayIndexQuery.isRefetching ||
         leagueDayQuery.isRefetching ||
         leagueProgrammeQuery.isRefetching)) ||
-    (activeTab === 'international' &&
+    (activeSpace === 'international' &&
       (internationalesIndexQuery.isRefetching ||
         intlEditionIndexQuery.isRefetching ||
         intlDayQuery.isRefetching ||
@@ -962,54 +1252,50 @@ export default function FootballHubScreen() {
         intlProgrammeQuery.isRefetching));
 
   const handleRefresh = useCallback(() => {
-    if (activeTab === 'europe') {
+    if (activeSpace === 'europe') {
       void soireesIndexQuery.refetch();
       void europeClubsIndexQuery.refetch();
       if (effectiveEuropeDate) void soireeQuery.refetch();
-      if (europeSubTab === 'programme') void europeProgrammeQuery.refetch();
+      void europeProgrammeQuery.refetch();
       return;
     }
 
-    if (activeTab === 'leagues') {
+    if (activeSpace === 'leagues') {
       void leagueSeasonsQuery.refetch();
-      if (activeLeagueSeason) void leagueDayIndexQuery.refetch();
-      if (activeLeagueSeason && effectiveLeagueDate && leagueSubTab !== 'programme') {
-        void leagueDayQuery.refetch();
-      }
-      if (activeLeagueSeason && leagueSubTab === 'programme') {
+      if (activeLeagueSeason) {
+        void leagueDayIndexQuery.refetch();
+        if (effectiveLeagueDate) void leagueDayQuery.refetch();
         void leagueProgrammeQuery.refetch();
       }
       return;
     }
 
     void internationalesIndexQuery.refetch();
-    if (activeIntlOption) {
+    if (activeIntlEntry && activeIntlEdition) {
       void intlEditionIndexQuery.refetch();
-      if (intlSubTab === 'matches' && effectiveIntlDate) void intlDayQuery.refetch();
-      if (intlSubTab === 'groups') void intlClassementsQuery.refetch();
-      if (intlSubTab === 'programme') void intlProgrammeQuery.refetch();
+      if (effectiveIntlDate) void intlDayQuery.refetch();
+      void intlClassementsQuery.refetch();
+      void intlProgrammeQuery.refetch();
     }
   }, [
-    activeIntlOption,
+    activeIntlEdition,
+    activeIntlEntry,
     activeLeagueSeason,
-    activeTab,
+    activeSpace,
     effectiveEuropeDate,
     effectiveIntlDate,
     effectiveLeagueDate,
     europeClubsIndexQuery,
     europeProgrammeQuery,
-    europeSubTab,
     internationalesIndexQuery,
     intlClassementsQuery,
     intlDayQuery,
     intlEditionIndexQuery,
     intlProgrammeQuery,
-    intlSubTab,
     leagueDayIndexQuery,
     leagueDayQuery,
     leagueProgrammeQuery,
     leagueSeasonsQuery,
-    leagueSubTab,
     soireeQuery,
     soireesIndexQuery,
   ]);
@@ -1034,43 +1320,14 @@ export default function FootballHubScreen() {
   // Derived Data for Rendering
   // ===========================================================================
 
-  const activeEuropeComps = useMemo<EuropeCompKey[]>(() => {
-    if (europeCompFilter === 'all') {
-      return [...EUROPE_COMP_KEYS];
-    }
-    return [europeCompFilter];
-  }, [europeCompFilter]);
-
-  const europeFocusItems = useMemo(() => {
-    const items: Array<{ comp: EuropeCompKey; focus: FrenchClubFocus }> = [];
-    const competitions = soireeQuery.data?.competitions;
-    if (!competitions) return items;
-
-    for (const comp of activeEuropeComps) {
-      const block = competitions[comp];
-      for (const focus of block?.french_clubs_focus ?? []) {
-        items.push({ comp, focus });
-      }
-    }
-    return items;
-  }, [activeEuropeComps, soireeQuery.data]);
-
-  const europeMatches = useMemo(() => {
-    const items: Array<{ comp: EuropeCompKey; match: FootballMatch }> = [];
-    const competitions = soireeQuery.data?.competitions;
-    if (!competitions) return items;
-
-    for (const comp of activeEuropeComps) {
-      const block = competitions[comp];
-      for (const match of block?.matches ?? []) {
-        items.push({ comp, match });
-      }
-    }
-    return items;
-  }, [activeEuropeComps, soireeQuery.data]);
-
-  const europeStandingsBlock: CompetitionBlock | undefined =
-    soireeQuery.data?.competitions?.[europeStandingsComp];
+  const europeCompAccent = getCompetitionAccent(selectedEuropeComp);
+  const europeCompBlock: CompetitionBlock | undefined =
+    soireeQuery.data?.competitions?.[selectedEuropeComp];
+  const europeFocusItems: FrenchClubFocus[] = europeCompBlock?.french_clubs_focus ?? [];
+  const europeMatches: FootballMatch[] = europeCompBlock?.matches ?? [];
+  const europeStandings: StandingRow[] = europeCompBlock?.standings ?? [];
+  const europeUpcoming: UpcomingMatchItem[] =
+    europeProgrammeQuery.data?.competitions?.[selectedEuropeComp] ?? [];
 
   const selectedLeagueMeta = useMemo(
     () =>
@@ -1098,11 +1355,46 @@ export default function FootballHubScreen() {
 
   const activeIntlBlock = useMemo<CompetitionBlock | null>(() => {
     const comps = intlDayQuery.data?.competitions;
-    if (!comps || !activeIntlOption) return null;
-    if (comps[activeIntlOption.compCode]) return comps[activeIntlOption.compCode];
+    if (!comps || !activeIntlEntry) return null;
+    if (comps[activeIntlEntry.compCode]) return comps[activeIntlEntry.compCode];
     const firstKey = Object.keys(comps)[0];
     return firstKey ? comps[firstKey] : null;
-  }, [activeIntlOption, intlDayQuery.data]);
+  }, [activeIntlEntry, intlDayQuery.data]);
+
+  // Competition TabsBar items
+  const europeTabs = useMemo<TabBarItem<EuropeCompKey>[]>(
+    () => [
+      { key: 'ucl', label: 'Ligue des Champions', accentColor: '#38BDF8' },
+      { key: 'uel', label: 'Ligue Europa', accentColor: '#FB923C' },
+      { key: 'uecl', label: 'Ligue Conférence', accentColor: '#34D399' },
+    ],
+    [],
+  );
+
+  const leagueTabs = useMemo<TabBarItem<string>[]>(
+    () =>
+      LEAGUE_OPTIONS.map((league) => ({
+        key: league.code,
+        label: `${league.flag} ${LEAGUE_TAB_SHORT[league.code] ?? league.name}`,
+        accentColor: getCompetitionAccent(league.code),
+      })),
+    [],
+  );
+
+  const intlTabs = useMemo<TabBarItem<string>[]>(() => {
+    if (intlCompetitions.length === 0) {
+      return DEFAULT_INTL_TABS.map((item) => ({
+        key: item.code,
+        label: item.label,
+        accentColor: item.accent,
+      }));
+    }
+    return intlCompetitions.map(({ compCode, comp }) => ({
+      key: compCode,
+      label: comp.nom || comp.court,
+      accentColor: getCompetitionAccent(compCode),
+    }));
+  }, [intlCompetitions]);
 
   // ===========================================================================
   // Render Helpers
@@ -1115,530 +1407,399 @@ export default function FootballHubScreen() {
     </Card>
   );
 
-  const renderDateChip = ({
-    keyVal,
-    label,
-    sublabel,
-    tag,
-    active,
-    accent = COLORS.primary,
-    onPress,
-  }: {
-    keyVal: string;
-    label: string;
-    sublabel: string;
-    tag?: string | null;
-    active: boolean;
-    accent?: string;
-    onPress: () => void;
-  }) => (
-    <Pressable
-      key={keyVal}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        paddingHorizontal: 11,
-        paddingVertical: 7,
-        borderRadius: RADIUS.md,
-        borderWidth: 1,
-        backgroundColor: active
-          ? `${accent}20`
-          : pressed
-            ? COLORS.surfaceHover
-            : COLORS.surface,
-        borderColor: active ? `${accent}80` : COLORS.border,
-      })}
-    >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-        <Text
-          style={[
-            TABULAR_NUMS,
-            {
-              fontSize: 12,
-              fontWeight: '700',
-              color: active ? accent : COLORS.text,
-            },
-          ]}
-        >
-          {label}
-        </Text>
-        {tag ? (
-          <Text style={[TABULAR_NUMS, { fontSize: 10, fontWeight: '700', color: accent }]}>
-            {tag}
-          </Text>
-        ) : null}
-      </View>
-      <Text
-        numberOfLines={1}
-        style={[
-          TABULAR_NUMS,
-          {
-            fontSize: 10,
-            color: COLORS.textMuted,
-            marginTop: 2,
-            maxWidth: 110,
-          },
-        ]}
-      >
-        {sublabel}
-      </Text>
-    </Pressable>
-  );
-
   // ===========================================================================
-  // Tab Renderers
+  // Space 1: Coupes d'Europe (1:1 single-scroll parity with coupes-europe)
   // ===========================================================================
 
-  const renderEuropeTab = () => {
+  const renderEuropeSpace = () => {
     const isIndexLoading = soireesIndexQuery.isLoading && !soireesIndexQuery.data;
     const isSoireeLoading = soireeQuery.isLoading && !soireeQuery.data;
 
-    return (
-      <View style={{ gap: 12 }}>
-        {/* Sub-view filter chips */}
-        <FilterChips<EuropeSubTab>
-          options={[
-            { key: 'soirees', label: 'Soirées' },
-            { key: 'standings', label: 'Classements' },
-            { key: 'programme', label: 'Programme' },
-          ]}
-          activeKey={europeSubTab}
-          onChange={setEuropeSubTab}
-          accentColor={COLORS.primary}
-          contentPaddingHorizontal={0}
-        />
+    const dropdownOptions: DropdownOption[] = compSoirees.map((entry) => {
+      const compMeta = entry.competitions?.[selectedEuropeComp];
+      const count = compMeta?.matchs ?? entry.matchs;
+      const tour = compMeta?.tour?.trim();
+      return {
+        key: entry.date,
+        title: tour || `Soirée du ${formatShortDate(entry.date)}`,
+        subtitle: tour ? formatShortDate(entry.date) : undefined,
+        countLabel: `${count} ${count > 1 ? 'matchs' : 'match'}`,
+      };
+    });
 
-        {europeSubTab === 'soirees' && (
-          <View style={{ gap: 12 }}>
-            {/* Date strip */}
-            {visibleSoirees.length > 0 && (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: 6 }}
-              >
-                {visibleSoirees.map((entry) =>
-                  renderDateChip({
-                    keyVal: entry.date,
-                    label: formatShortDate(entry.date),
-                    sublabel: `${entry.matchs} ${entry.matchs > 1 ? 'matchs' : 'match'}`,
-                    active: entry.date === effectiveEuropeDate,
-                    onPress: () => setSelectedEuropeDate(entry.date),
-                  }),
-                )}
-              </ScrollView>
+    const selectedDropdownOption =
+      dropdownOptions.find((opt) => opt.key === effectiveEuropeDate) ??
+      dropdownOptions[0] ??
+      null;
+
+    return (
+      <View style={{ gap: 20 }}>
+        {/* 1. .tour-btn collapsible dropdown selector */}
+        {selectedDropdownOption && (
+          <RoundDropdownSelector
+            selected={selectedDropdownOption}
+            options={dropdownOptions}
+            accentColor={europeCompAccent}
+            isOpen={europeDateDropdownOpen}
+            onToggle={() => setEuropeDateDropdownOpen((prev) => !prev)}
+            onSelect={(date) => {
+              setSelectedEuropeDate(date);
+              setEuropeDateDropdownOpen(false);
+            }}
+          />
+        )}
+
+        {isIndexLoading || isSoireeLoading ? (
+          renderLoadingCard(`Chargement de ${EUROPE_COMP_LABELS[selectedEuropeComp].full}...`)
+        ) : !soireeQuery.data ? (
+          <EmptyState
+            title="Soirée indisponible"
+            description="Impossible de charger les matchs européens pour cette date."
+          />
+        ) : (
+          <>
+            {/* 2. 🇫🇷 FOCUS CLUBS FRANÇAIS */}
+            {europeFocusItems.length > 0 && (
+              <View>
+                <SectionHeader
+                  title="🇫🇷 Focus clubs français"
+                  accentColor={COLORS.french}
+                  rightSlot={
+                    <Text
+                      style={[
+                        TABULAR_NUMS,
+                        { fontSize: 12, fontWeight: '700', color: COLORS.textMuted },
+                      ]}
+                    >
+                      {europeFocusItems.length}
+                    </Text>
+                  }
+                />
+                <View style={{ gap: 10 }}>
+                  {europeFocusItems.map((focus) => {
+                    const focusColors = getTeamPairColors(focus.home_team, focus.away_team);
+                    return (
+                      <FrenchClubFocusCard
+                        key={`${selectedEuropeComp}-${focus.match_id}-${focus.club_id}`}
+                        focus={focus}
+                        comp={selectedEuropeComp}
+                        homeColor={focusColors.homeColor}
+                        awayColor={focusColors.awayColor}
+                        spoilerHidden={spoilerHidden}
+                        onPress={() =>
+                          router.push(
+                            buildMatchDeepLink({
+                              matchId: focus.match_id,
+                              source: 'europe',
+                              date: effectiveEuropeDate ?? undefined,
+                              comp: selectedEuropeComp,
+                            }) as Href,
+                          )
+                        }
+                      />
+                    );
+                  })}
+                </View>
+              </View>
             )}
 
-            {/* Competition filter chips with exact accents */}
-            <FilterChips<EuropeCompFilter>
-              options={[
-                { key: 'all', label: 'Toutes', accentColor: COLORS.primary },
-                { key: 'ucl', label: 'LDC', accentColor: COMPETITION_ACCENTS.ucl },
-                { key: 'uel', label: 'UEL', accentColor: COMPETITION_ACCENTS.uel },
-                { key: 'uecl', label: 'UECL', accentColor: COMPETITION_ACCENTS.uecl },
-              ]}
-              activeKey={europeCompFilter}
-              onChange={setEuropeCompFilter}
-              contentPaddingHorizontal={0}
-            />
-
-            {isIndexLoading || isSoireeLoading ? (
-              renderLoadingCard('Chargement de la soirée européenne...')
-            ) : !soireeQuery.data ? (
-              <EmptyState
-                title="Soirée indisponible"
-                description="Impossible de charger les matchs européens pour cette date."
+            {/* 3. RÉSULTATS */}
+            <View>
+              <SectionHeader
+                title="Résultats"
+                accentColor={europeCompAccent}
+                rightSlot={
+                  <Text
+                    style={[
+                      TABULAR_NUMS,
+                      { fontSize: 12, fontWeight: '600', color: COLORS.textMuted },
+                    ]}
+                  >
+                    {europeMatches.length}{' '}
+                    {europeMatches.length > 1 ? 'matchs' : 'match'}
+                  </Text>
+                }
               />
-            ) : (
-              <View style={{ gap: 16 }}>
-                {/* French Clubs Focus */}
-                {europeFocusItems.length > 0 && (
-                  <View>
-                    <SectionHeader
-                      title="Focus clubs français"
-                      accentColor={COLORS.french}
-                      rightSlot={
-                        <Text
-                          style={[
-                            TABULAR_NUMS,
-                            { fontSize: 12, fontWeight: '700', color: COLORS.textMuted },
-                          ]}
-                        >
-                          {europeFocusItems.length}
-                        </Text>
-                      }
-                    />
-                    <View style={{ gap: 8 }}>
-                      {europeFocusItems.map(({ comp, focus }) => (
-                        <FrenchClubFocusCard
-                          key={`${comp}-${focus.match_id}-${focus.club_id}`}
-                          focus={focus}
-                          comp={comp}
-                          spoilerHidden={spoilerHidden}
-                          onPress={() =>
-                            router.push(
-                              buildMatchDeepLink({
-                                matchId: focus.match_id,
-                                source: 'europe',
-                                date: effectiveEuropeDate ?? undefined,
-                                comp,
-                              }) as Href,
-                            )
-                          }
-                        />
-                      ))}
-                    </View>
-                  </View>
-                )}
 
-                {/* Matches list */}
-                <View>
-                  <SectionHeader
-                    title="Matchs"
-                    accentColor={
-                      europeCompFilter === 'all'
-                        ? COLORS.primary
-                        : getCompetitionAccent(europeCompFilter)
-                    }
-                    rightSlot={
+              {europeMatches.length === 0 ? (
+                <EmptyState
+                  title="Aucun match sur cette soirée"
+                  description={`Aucune rencontre de ${EUROPE_COMP_LABELS[selectedEuropeComp].full} à cette date.`}
+                />
+              ) : (
+                <View style={{ gap: 8 }}>
+                  {europeMatches.map((match) => {
+                    const colors = getMatchCardColors(match);
+                    return (
+                      <MatchCard
+                        key={`${selectedEuropeComp}-${match.match_id}`}
+                        match={match}
+                        accentColor={europeCompAccent}
+                        homeColor={colors.homeColor}
+                        awayColor={colors.awayColor}
+                        highlightFrench
+                        spoilerHidden={spoilerHidden}
+                        onPress={() =>
+                          router.push(
+                            buildMatchDeepLink({
+                              matchId: match.match_id,
+                              source: 'europe',
+                              date: effectiveEuropeDate ?? undefined,
+                              comp: selectedEuropeComp,
+                            }) as Href,
+                          )
+                        }
+                      />
+                    );
+                  })}
+                </View>
+              )}
+            </View>
+
+            {/* 4. CLASSEMENT (directly below results!) */}
+            {europeStandings.length > 0 && (
+              <View>
+                <SectionHeader
+                  title="Classement"
+                  accentColor={europeCompAccent}
+                  rightSlot={
+                    effectiveEuropeDate ? (
                       <Text
                         style={[
                           TABULAR_NUMS,
                           { fontSize: 12, fontWeight: '600', color: COLORS.textMuted },
                         ]}
                       >
-                        {europeMatches.length}{' '}
-                        {europeMatches.length > 1 ? 'rencontres' : 'rencontre'}
+                        {europeStandings.length} clubs
                       </Text>
-                    }
-                  />
-
-                  {europeMatches.length === 0 ? (
-                    <EmptyState
-                      title="Aucun match pour ce filtre"
-                      description="Sélectionnez une autre compétition ou une autre date de soirée."
-                    />
-                  ) : (
-                    <View style={{ gap: 8 }}>
-                      {europeMatches.map(({ comp, match }) => {
-                        const colors = getMatchCardColors(match);
-                        return (
-                          <MatchCard
-                            key={`${comp}-${match.match_id}`}
-                            match={match}
-                            competitionLabel={EUROPE_COMP_LABELS[comp].short}
-                            accentColor={getCompetitionAccent(comp)}
-                            homeColor={colors.homeColor}
-                            awayColor={colors.awayColor}
-                            spoilerHidden={spoilerHidden}
-                            onPress={() =>
-                              router.push(
-                                buildMatchDeepLink({
-                                  matchId: match.match_id,
-                                  source: 'europe',
-                                  date: effectiveEuropeDate ?? undefined,
-                                  comp,
-                                }) as Href,
-                              )
-                            }
-                          />
-                        );
-                      })}
-                    </View>
-                  )}
-                </View>
+                    ) : undefined
+                  }
+                />
+                <StandingsTable
+                  rows={europeStandings}
+                  highlightFrench
+                  favoriteTeamIds={favoriteTeamIds}
+                  onSelectTeam={(row: StandingRow) => navigateToClub(row.team_id)}
+                />
               </View>
             )}
-          </View>
-        )}
 
-        {europeSubTab === 'standings' && (
-          <View style={{ gap: 12 }}>
-            <FilterChips<EuropeCompKey>
-              options={EUROPE_COMP_KEYS.map((comp) => ({
-                key: comp,
-                label: EUROPE_COMP_LABELS[comp].short,
-                accentColor: getCompetitionAccent(comp),
-              }))}
-              activeKey={europeStandingsComp}
-              onChange={setEuropeStandingsComp}
-              contentPaddingHorizontal={0}
-            />
-
-            {isIndexLoading || isSoireeLoading ? (
-              renderLoadingCard('Chargement du classement...')
-            ) : !europeStandingsBlock?.standings || europeStandingsBlock.standings.length === 0 ? (
-              <EmptyState
-                title="Classement indisponible"
-                description={`Aucun classement trouvé pour ${EUROPE_COMP_LABELS[europeStandingsComp].full}.`}
-              />
-            ) : (
-              <StandingsTable
-                rows={europeStandingsBlock.standings}
-                title={EUROPE_COMP_LABELS[europeStandingsComp].full}
-                subtitle={
-                  effectiveEuropeDate
-                    ? `Au ${formatShortDate(effectiveEuropeDate)}`
-                    : undefined
-                }
-                favoriteTeamIds={favoriteTeamIds}
-                onSelectTeam={(row: StandingRow) => navigateToClub(row.team_id)}
-              />
+            {/* 5. PROCHAINS MATCHS (compact 3-column .acc-m rows inside grouped Card) */}
+            {europeUpcoming.length > 0 && (
+              <View>
+                <SectionHeader
+                  title="Prochains matchs"
+                  accentColor={europeCompAccent}
+                  rightSlot={
+                    <Text
+                      style={[
+                        TABULAR_NUMS,
+                        { fontSize: 12, fontWeight: '600', color: COLORS.textMuted },
+                      ]}
+                    >
+                      {europeUpcoming.length}
+                    </Text>
+                  }
+                />
+                <UpcomingMatchesGroupCard
+                  items={europeUpcoming}
+                  accentColor={europeCompAccent}
+                  highlightFrench
+                />
+              </View>
             )}
-          </View>
-        )}
-
-        {europeSubTab === 'programme' && (
-          <View style={{ gap: 14 }}>
-            {europeProgrammeQuery.isLoading && !europeProgrammeQuery.data ? (
-              renderLoadingCard('Chargement du programme européen...')
-            ) : !europeProgrammeQuery.data ? (
-              <EmptyState
-                title="Programme indisponible"
-                description="Aucun match européen à venir n'a pu être chargé."
-              />
-            ) : (
-              (() => {
-                const groups = EUROPE_COMP_KEYS.map((comp) => ({
-                  comp,
-                  matches: europeProgrammeQuery.data?.competitions?.[comp] ?? [],
-                })).filter((group) => group.matches.length > 0);
-
-                if (groups.length === 0) {
-                  return (
-                    <EmptyState
-                      title="Aucun match à venir"
-                      description="Le calendrier européen à venir est actuellement vide."
-                    />
-                  );
-                }
-
-                return (
-                  <View style={{ gap: 16 }}>
-                    {groups.map((group) => {
-                      const compColor = getCompetitionAccent(group.comp);
-                      return (
-                        <View key={group.comp}>
-                          <SectionHeader
-                            title={EUROPE_COMP_LABELS[group.comp].full}
-                            accentColor={compColor}
-                            rightSlot={
-                              <Badge
-                                label={EUROPE_COMP_LABELS[group.comp].short}
-                                color={compColor}
-                              />
-                            }
-                          />
-                          <View style={{ gap: 8 }}>
-                            {group.matches.map((item) => (
-                              <UpcomingMatchCard
-                                key={`${group.comp}-${item.id}`}
-                                item={item}
-                                competitionLabel={EUROPE_COMP_LABELS[group.comp].short}
-                                accentColor={compColor}
-                              />
-                            ))}
-                          </View>
-                        </View>
-                      );
-                    })}
-                  </View>
-                );
-              })()
-            )}
-          </View>
+          </>
         )}
       </View>
     );
   };
 
-  const renderLeaguesTab = () => {
+  // ===========================================================================
+  // Space 2: Championnats (1:1 single-scroll parity)
+  // ===========================================================================
+
+  const renderLeaguesSpace = () => {
     const isSeasonsLoading = leagueSeasonsQuery.isLoading && !leagueSeasonsQuery.data;
     const isIndexLoading = leagueDayIndexQuery.isLoading && !leagueDayIndexQuery.data;
     const isDayLoading = leagueDayQuery.isLoading && !leagueDayQuery.data;
 
+    const dropdownOptions: DropdownOption[] = visibleLeagueDays.map((entry) => {
+      const journee =
+        entry.journees && entry.journees.length > 0 ? `Journée ${entry.journees[0]}` : null;
+      return {
+        key: entry.date,
+        title: journee || formatShortDate(entry.date),
+        subtitle: journee ? formatShortDate(entry.date) : undefined,
+        countLabel: `${entry.matchs} ${entry.matchs > 1 ? 'matchs' : 'match'}`,
+      };
+    });
+
+    const selectedDropdownOption =
+      dropdownOptions.find((opt) => opt.key === effectiveLeagueDate) ??
+      dropdownOptions[0] ??
+      null;
+
+    const leagueMatches = activeLeagueBlock?.matches ?? [];
+    const leagueStandings = activeLeagueBlock?.standings ?? [];
+    const leagueUpcoming = leagueProgrammeQuery.data?.matchs ?? [];
+
     return (
-      <View style={{ gap: 12 }}>
-        {/* Horizontal league selector */}
-        <FilterChips<string>
-          options={LEAGUE_OPTIONS.map((league) => ({
-            key: league.code,
-            label: `${league.flag} ${league.name}`,
-            accentColor: getCompetitionAccent(league.code),
-          }))}
-          activeKey={selectedLeague}
-          onChange={(code) => {
-            setSelectedLeague(code);
-            setSelectedLeagueDate(null);
-          }}
-          contentPaddingHorizontal={0}
-        />
-
-        {/* Compact league bar + FollowEntityButton */}
-        <Card
-          compact
-          accentColor={activeLeagueAccent}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 8,
-            paddingVertical: 9,
-            paddingHorizontal: 12,
-          }}
-        >
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '700', color: COLORS.text }}>
-              {selectedLeagueMeta.flag} {selectedLeagueMeta.name}
-            </Text>
-            <Text
-              numberOfLines={1}
-              style={{ fontSize: 11, color: COLORS.textMuted, marginTop: 1 }}
-            >
-              {activeLeagueSeason ? `Saison ${activeLeagueSeason}` : selectedLeagueMeta.country}
-            </Text>
-          </View>
-
-          <FollowEntityButton
-            entityType="league"
-            entityId={selectedLeague}
-            entityName={selectedLeagueMeta.name}
-            ruleField="competition"
-            ruleValue={selectedLeague}
-            compact
+      <View style={{ gap: 20 }}>
+        {/* 1. .tour-btn collapsible dropdown selector + compact Follow button */}
+        {selectedDropdownOption ? (
+          <RoundDropdownSelector
+            selected={selectedDropdownOption}
+            options={dropdownOptions}
+            accentColor={activeLeagueAccent}
+            isOpen={leagueDateDropdownOpen}
+            onToggle={() => setLeagueDateDropdownOpen((prev) => !prev)}
+            onSelect={(date) => {
+              setSelectedLeagueDate(date);
+              setLeagueDateDropdownOpen(false);
+            }}
+            rightSlot={
+              <FollowEntityButton
+                entityType="league"
+                entityId={selectedLeague}
+                entityName={selectedLeagueMeta.name}
+                ruleField="competition"
+                ruleValue={selectedLeague}
+                compact
+              />
+            }
           />
-        </Card>
-
-        {/* Sub-view filter chips */}
-        <FilterChips<LeagueSubTab>
-          options={[
-            { key: 'matches', label: 'Matchs' },
-            { key: 'standings', label: 'Classement' },
-            { key: 'programme', label: 'Programme' },
-          ]}
-          activeKey={leagueSubTab}
-          onChange={setLeagueSubTab}
-          accentColor={activeLeagueAccent}
-          contentPaddingHorizontal={0}
-        />
-
-        {leagueSubTab === 'matches' && (
-          <View style={{ gap: 12 }}>
-            {visibleLeagueDays.length > 0 && (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: 6 }}
-              >
-                {visibleLeagueDays.map((entry) => {
-                  const journeeLabel =
-                    entry.journees && entry.journees.length > 0
-                      ? `J${entry.journees[0]}`
-                      : null;
-                  return renderDateChip({
-                    keyVal: entry.date,
-                    label: formatShortDate(entry.date),
-                    tag: journeeLabel,
-                    sublabel: `${entry.matchs} ${entry.matchs > 1 ? 'matchs' : 'match'}`,
-                    active: entry.date === effectiveLeagueDate,
-                    accent: activeLeagueAccent,
-                    onPress: () => setSelectedLeagueDate(entry.date),
-                  });
-                })}
-              </ScrollView>
-            )}
-
-            {isSeasonsLoading || isIndexLoading || isDayLoading ? (
-              renderLoadingCard(`Chargement de ${selectedLeagueMeta.name}...`)
-            ) : !activeLeagueBlock || activeLeagueBlock.matches.length === 0 ? (
-              <EmptyState
-                title="Aucun match trouvé"
-                description={`Aucune rencontre disponible pour ${selectedLeagueMeta.name} sur cette journée.`}
-              />
-            ) : (
-              <View style={{ gap: 8 }}>
-                {activeLeagueBlock.matches.map((match) => {
-                  const colors = getMatchCardColors(match);
-                  return (
-                    <MatchCard
-                      key={match.match_id}
-                      match={match}
-                      competitionLabel={selectedLeagueMeta.shortName}
-                      accentColor={activeLeagueAccent}
-                      homeColor={colors.homeColor}
-                      awayColor={colors.awayColor}
-                      spoilerHidden={spoilerHidden}
-                      onPress={() =>
-                        router.push(
-                          buildMatchDeepLink({
-                            matchId: match.match_id,
-                            source: 'league',
-                            league: selectedLeague,
-                            season: activeLeagueSeason ?? undefined,
-                            date: effectiveLeagueDate ?? undefined,
-                          }) as Href,
-                        )
-                      }
-                    />
-                  );
-                })}
-              </View>
-            )}
+        ) : (
+          <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
+            <FollowEntityButton
+              entityType="league"
+              entityId={selectedLeague}
+              entityName={selectedLeagueMeta.name}
+              ruleField="competition"
+              ruleValue={selectedLeague}
+              compact
+            />
           </View>
         )}
 
-        {leagueSubTab === 'standings' && (
-          <View>
-            {isSeasonsLoading || isIndexLoading || isDayLoading ? (
-              renderLoadingCard('Chargement du classement...')
-            ) : !activeLeagueBlock?.standings || activeLeagueBlock.standings.length === 0 ? (
-              <EmptyState
-                title="Classement indisponible"
-                description={`Le classement de ${selectedLeagueMeta.name} n'est pas disponible pour le moment.`}
-              />
-            ) : (
-              <StandingsTable
-                rows={activeLeagueBlock.standings}
-                title={selectedLeagueMeta.name}
-                subtitle={
-                  activeLeagueBlock.matchday_label ||
-                  (effectiveLeagueDate ? `Au ${formatShortDate(effectiveLeagueDate)}` : undefined)
+        {isSeasonsLoading || isIndexLoading || isDayLoading ? (
+          renderLoadingCard(`Chargement de ${selectedLeagueMeta.name}...`)
+        ) : (
+          <>
+            {/* 2. RÉSULTATS */}
+            <View>
+              <SectionHeader
+                title="Résultats"
+                accentColor={activeLeagueAccent}
+                rightSlot={
+                  <Text
+                    style={[
+                      TABULAR_NUMS,
+                      { fontSize: 12, fontWeight: '600', color: COLORS.textMuted },
+                    ]}
+                  >
+                    {leagueMatches.length} {leagueMatches.length > 1 ? 'matchs' : 'match'}
+                  </Text>
                 }
-                favoriteTeamIds={favoriteTeamIds}
-                onSelectTeam={(row: StandingRow) => navigateToClub(row.team_id)}
               />
-            )}
-          </View>
-        )}
 
-        {leagueSubTab === 'programme' && (
-          <View>
-            {isSeasonsLoading ||
-            (leagueProgrammeQuery.isLoading && !leagueProgrammeQuery.data) ? (
-              renderLoadingCard('Chargement du programme...')
-            ) : !leagueProgrammeQuery.data || leagueProgrammeQuery.data.matchs.length === 0 ? (
-              <EmptyState
-                title="Aucun match à venir"
-                description={`Aucun match programmé prochainement en ${selectedLeagueMeta.name}.`}
-              />
-            ) : (
-              <View style={{ gap: 8 }}>
-                {leagueProgrammeQuery.data.matchs.map((item) => (
-                  <UpcomingMatchCard
-                    key={item.id}
-                    item={item}
-                    competitionLabel={selectedLeagueMeta.shortName}
-                    accentColor={activeLeagueAccent}
-                  />
-                ))}
+              {leagueMatches.length === 0 ? (
+                <EmptyState
+                  title="Aucun match trouvé"
+                  description={`Aucune rencontre disponible pour ${selectedLeagueMeta.name} sur cette journée.`}
+                />
+              ) : (
+                <View style={{ gap: 8 }}>
+                  {leagueMatches.map((match) => {
+                    const colors = getMatchCardColors(match);
+                    return (
+                      <MatchCard
+                        key={match.match_id}
+                        match={match}
+                        accentColor={activeLeagueAccent}
+                        homeColor={colors.homeColor}
+                        awayColor={colors.awayColor}
+                        highlightFrench={false}
+                        spoilerHidden={spoilerHidden}
+                        onPress={() =>
+                          router.push(
+                            buildMatchDeepLink({
+                              matchId: match.match_id,
+                              source: 'league',
+                              league: selectedLeague,
+                              season: activeLeagueSeason ?? undefined,
+                              date: effectiveLeagueDate ?? undefined,
+                            }) as Href,
+                          )
+                        }
+                      />
+                    );
+                  })}
+                </View>
+              )}
+            </View>
+
+            {/* 3. CLASSEMENT (directly below results!) */}
+            {leagueStandings.length > 0 && (
+              <View>
+                <SectionHeader
+                  title="Classement"
+                  accentColor={activeLeagueAccent}
+                  rightSlot={
+                    <Text
+                      style={[
+                        TABULAR_NUMS,
+                        { fontSize: 12, fontWeight: '600', color: COLORS.textMuted },
+                      ]}
+                    >
+                      {activeLeagueBlock?.matchday_label ||
+                        (activeLeagueSeason ? `Saison ${activeLeagueSeason}` : '')}
+                    </Text>
+                  }
+                />
+                <StandingsTable
+                  rows={leagueStandings}
+                  highlightFrench={false}
+                  favoriteTeamIds={favoriteTeamIds}
+                  onSelectTeam={(row: StandingRow) => navigateToClub(row.team_id)}
+                />
               </View>
             )}
-          </View>
+
+            {/* 4. PROCHAINS MATCHS */}
+            {leagueUpcoming.length > 0 && (
+              <View>
+                <SectionHeader
+                  title="Prochains matchs"
+                  accentColor={activeLeagueAccent}
+                  rightSlot={
+                    <Text
+                      style={[
+                        TABULAR_NUMS,
+                        { fontSize: 12, fontWeight: '600', color: COLORS.textMuted },
+                      ]}
+                    >
+                      {leagueUpcoming.length}
+                    </Text>
+                  }
+                />
+                <UpcomingMatchesGroupCard
+                  items={leagueUpcoming}
+                  accentColor={activeLeagueAccent}
+                  highlightFrench={false}
+                />
+              </View>
+            )}
+          </>
         )}
       </View>
     );
   };
 
-  const renderInternationalTab = () => {
+  // ===========================================================================
+  // Space 3: Sélections / Internationales (1:1 single-scroll parity)
+  // ===========================================================================
+
+  const renderInternationalSpace = () => {
     const isIndexLoading =
       internationalesIndexQuery.isLoading && !internationalesIndexQuery.data;
 
@@ -1646,7 +1807,7 @@ export default function FootballHubScreen() {
       return renderLoadingCard('Chargement des compétitions internationales...');
     }
 
-    if (!activeIntlOption) {
+    if (!activeIntlEntry || !activeIntlEdition) {
       return (
         <EmptyState
           title="Compétitions indisponibles"
@@ -1655,196 +1816,235 @@ export default function FootballHubScreen() {
       );
     }
 
-    const isSelectionsComp = activeIntlOption.comp.famille === 'selections';
-    const intlAccent = getCompetitionAccent(activeIntlOption.compCode);
+    const isSelectionsComp = activeIntlEntry.comp.famille === 'selections';
+    const intlAccent = getCompetitionAccent(activeIntlEntry.compCode);
+    const intlMatches = activeIntlBlock?.matches ?? [];
+    const intlGroups = intlClassementsQuery.data?.groupes ?? [];
+    const intlUpcoming = intlProgrammeQuery.data?.matchs ?? [];
+
+    const dropdownOptions: DropdownOption[] = visibleIntlDays.map((entry) => {
+      const roundTag = entry.tours?.[0] || entry.phases?.[0] || null;
+      return {
+        key: entry.date,
+        title: roundTag || formatShortDate(entry.date),
+        subtitle: roundTag ? formatShortDate(entry.date) : undefined,
+        countLabel: `${entry.matchs} ${entry.matchs > 1 ? 'matchs' : 'match'}`,
+      };
+    });
+
+    const selectedDropdownOption =
+      dropdownOptions.find((opt) => opt.key === effectiveIntlDate) ??
+      dropdownOptions[0] ??
+      null;
+
+    const isDayLoading =
+      (intlEditionIndexQuery.isLoading && !intlEditionIndexQuery.data) ||
+      (intlDayQuery.isLoading && !intlDayQuery.data);
 
     return (
-      <View style={{ gap: 12 }}>
-        {/* Competition + Edition selector chips */}
-        <FilterChips<string>
-          options={intlOptions.map((option) => ({
-            key: option.key,
-            label: option.label,
-            accentColor: getCompetitionAccent(option.compCode),
-          }))}
-          activeKey={activeIntlOption.key}
-          onChange={(selectedKey) => {
-            const found = intlOptions.find((o) => o.key === selectedKey);
-            if (!found) return;
-            setSelectedIntlComp(found.compCode);
-            setSelectedIntlEdition(found.edition.edition);
-            setSelectedIntlDate(null);
-          }}
-          contentPaddingHorizontal={0}
-        />
+      <View style={{ gap: 20 }}>
+        {/* Edition switcher pills if multiple editions exist */}
+        {activeIntlEntry.editions.length > 1 && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 6 }}
+          >
+            {activeIntlEntry.editions.map((ed) => {
+              const isActive = ed.edition === activeIntlEdition.edition;
+              return (
+                <TouchableOpacity
+                  key={ed.edition}
+                  activeOpacity={0.78}
+                  onPress={() => {
+                    setSelectedIntlEdition(ed.edition);
+                    setSelectedIntlDate(null);
+                    setIntlDateDropdownOpen(false);
+                  }}
+                  style={{
+                    paddingHorizontal: 11,
+                    paddingVertical: 5,
+                    borderRadius: RADIUS.pill,
+                    borderWidth: 1,
+                    backgroundColor: isActive ? `${intlAccent}24` : '#151C28',
+                    borderColor: isActive ? intlAccent : '#263248',
+                  }}
+                >
+                  <Text
+                    style={[
+                      TABULAR_NUMS,
+                      {
+                        fontSize: 12,
+                        fontWeight: '700',
+                        color: isActive ? intlAccent : '#94A3B8',
+                      },
+                    ]}
+                  >
+                    {ed.libelle || String(ed.edition)}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
 
-        {/* Compact International Competition Bar + FollowEntityButton */}
-        <Card
-          compact
-          accentColor={intlAccent}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 8,
-            paddingVertical: 9,
-            paddingHorizontal: 12,
-          }}
-        >
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '700', color: COLORS.text }}>
-              {activeIntlOption.comp.nom}
-            </Text>
-            <Text
-              numberOfLines={1}
-              style={{ fontSize: 11, color: COLORS.textMuted, marginTop: 1 }}
-            >
-              {activeIntlOption.edition.libelle || `Édition ${activeIntlOption.edition.edition}`}
-            </Text>
-          </View>
-
-          <FollowEntityButton
-            entityType="competition"
-            entityId={activeIntlOption.compCode}
-            entityName={activeIntlOption.comp.nom}
-            ruleField="competition"
-            ruleValue={activeIntlOption.compCode}
-            compact
+        {/* 1. .tour-btn collapsible dropdown selector + Follow button */}
+        {selectedDropdownOption ? (
+          <RoundDropdownSelector
+            selected={selectedDropdownOption}
+            options={dropdownOptions}
+            accentColor={intlAccent}
+            isOpen={intlDateDropdownOpen}
+            onToggle={() => setIntlDateDropdownOpen((prev) => !prev)}
+            onSelect={(date) => {
+              setSelectedIntlDate(date);
+              setIntlDateDropdownOpen(false);
+            }}
+            rightSlot={
+              <FollowEntityButton
+                entityType="competition"
+                entityId={activeIntlEntry.compCode}
+                entityName={activeIntlEntry.comp.nom}
+                ruleField="competition"
+                ruleValue={activeIntlEntry.compCode}
+                compact
+              />
+            }
           />
-        </Card>
+        ) : (
+          <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
+            <FollowEntityButton
+              entityType="competition"
+              entityId={activeIntlEntry.compCode}
+              entityName={activeIntlEntry.comp.nom}
+              ruleField="competition"
+              ruleValue={activeIntlEntry.compCode}
+              compact
+            />
+          </View>
+        )}
 
-        {/* Sub-view filter chips */}
-        <FilterChips<IntlSubTab>
-          options={[
-            { key: 'matches', label: 'Matchs' },
-            { key: 'groups', label: 'Groupes' },
-            { key: 'programme', label: 'Programme' },
-          ]}
-          activeKey={intlSubTab}
-          onChange={setIntlSubTab}
-          accentColor={intlAccent}
-          contentPaddingHorizontal={0}
-        />
-
-        {intlSubTab === 'matches' && (
-          <View style={{ gap: 12 }}>
-            {visibleIntlDays.length > 0 && (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: 6 }}
-              >
-                {visibleIntlDays.map((entry) => {
-                  const roundTag = entry.tours?.[0] || entry.phases?.[0] || null;
-                  return renderDateChip({
-                    keyVal: entry.date,
-                    label: formatShortDate(entry.date),
-                    sublabel: roundTag
-                      ? `${roundTag} · ${entry.matchs} m.`
-                      : `${entry.matchs} matchs`,
-                    active: entry.date === effectiveIntlDate,
-                    accent: intlAccent,
-                    onPress: () => setSelectedIntlDate(entry.date),
-                  });
-                })}
-              </ScrollView>
-            )}
-
-            {(intlEditionIndexQuery.isLoading && !intlEditionIndexQuery.data) ||
-            (intlDayQuery.isLoading && !intlDayQuery.data) ? (
-              renderLoadingCard(`Chargement de ${activeIntlOption.label}...`)
-            ) : !activeIntlBlock || activeIntlBlock.matches.length === 0 ? (
-              <EmptyState
-                title="Aucun match joué"
-                description={`Aucune rencontre enregistrée pour ${activeIntlOption.label}. Consultez l'onglet Programme pour les matchs à venir.`}
+        {isDayLoading ? (
+          renderLoadingCard(`Chargement de ${activeIntlEntry.comp.nom}...`)
+        ) : (
+          <>
+            {/* 2. RÉSULTATS */}
+            <View>
+              <SectionHeader
+                title="Résultats"
+                accentColor={intlAccent}
+                rightSlot={
+                  <Text
+                    style={[
+                      TABULAR_NUMS,
+                      { fontSize: 12, fontWeight: '600', color: COLORS.textMuted },
+                    ]}
+                  >
+                    {intlMatches.length} {intlMatches.length > 1 ? 'matchs' : 'match'}
+                  </Text>
+                }
               />
-            ) : (
-              <View style={{ gap: 8 }}>
-                {activeIntlBlock.matches.map((match) => {
-                  const colors = getMatchCardColors(match);
-                  return (
-                    <MatchCard
-                      key={match.match_id}
-                      match={match}
-                      competitionLabel={activeIntlOption.comp.court || activeIntlOption.comp.nom}
-                      accentColor={intlAccent}
-                      homeColor={colors.homeColor}
-                      awayColor={colors.awayColor}
-                      spoilerHidden={spoilerHidden}
-                      onPress={() =>
-                        router.push(
-                          buildMatchDeepLink({
-                            matchId: match.match_id,
-                            source: 'international',
-                            comp: activeIntlOption.compCode,
-                            edition: activeIntlOption.edition.edition,
-                            date: effectiveIntlDate ?? undefined,
-                          }) as Href,
-                        )
-                      }
+
+              {intlMatches.length === 0 ? (
+                <EmptyState
+                  title="Aucun match joué"
+                  description={`Aucune rencontre enregistrée pour ${activeIntlEntry.comp.nom} ${activeIntlEdition.edition}.`}
+                />
+              ) : (
+                <View style={{ gap: 8 }}>
+                  {intlMatches.map((match) => {
+                    const colors = getMatchCardColors(match);
+                    return (
+                      <MatchCard
+                        key={match.match_id}
+                        match={match}
+                        accentColor={intlAccent}
+                        homeColor={colors.homeColor}
+                        awayColor={colors.awayColor}
+                        highlightFrench
+                        spoilerHidden={spoilerHidden}
+                        onPress={() =>
+                          router.push(
+                            buildMatchDeepLink({
+                              matchId: match.match_id,
+                              source: 'international',
+                              comp: activeIntlEntry.compCode,
+                              edition: activeIntlEdition.edition,
+                              date: effectiveIntlDate ?? undefined,
+                            }) as Href,
+                          )
+                        }
+                      />
+                    );
+                  })}
+                </View>
+              )}
+            </View>
+
+            {/* 3. CLASSEMENT (groupes) */}
+            {intlGroups.length > 0 && (
+              <View>
+                <SectionHeader
+                  title="Classement"
+                  accentColor={intlAccent}
+                  rightSlot={
+                    <Text
+                      style={[
+                        TABULAR_NUMS,
+                        { fontSize: 12, fontWeight: '600', color: COLORS.textMuted },
+                      ]}
+                    >
+                      {intlGroups.length} {intlGroups.length > 1 ? 'groupes' : 'groupe'}
+                    </Text>
+                  }
+                />
+                <View style={{ gap: 14 }}>
+                  {intlGroups.map((group) => (
+                    <StandingsTable
+                      key={group.id}
+                      rows={group.lignes}
+                      title={group.nom}
+                      subtitle={group.phase || undefined}
+                      highlightFrench
+                      favoriteTeamIds={favoriteTeamIds}
+                      onSelectTeam={(row: StandingRow) => {
+                        if (isSelectionsComp) {
+                          navigateToSelection(row.country || row.team_id);
+                        } else {
+                          navigateToClub(row.team_id);
+                        }
+                      }}
                     />
-                  );
-                })}
+                  ))}
+                </View>
               </View>
             )}
-          </View>
-        )}
 
-        {intlSubTab === 'groups' && (
-          <View>
-            {intlClassementsQuery.isLoading && !intlClassementsQuery.data ? (
-              renderLoadingCard('Chargement des groupes...')
-            ) : !intlClassementsQuery.data?.groupes ||
-              intlClassementsQuery.data.groupes.length === 0 ? (
-              <EmptyState
-                title="Pas de phase de groupes"
-                description={`${activeIntlOption.label} ne dispose pas de classements de groupes (compétition à élimination directe ou non débutée).`}
-              />
-            ) : (
-              <View style={{ gap: 12 }}>
-                {intlClassementsQuery.data.groupes.map((group) => (
-                  <StandingsTable
-                    key={group.id}
-                    rows={group.lignes}
-                    title={group.nom}
-                    subtitle={group.phase || undefined}
-                    favoriteTeamIds={favoriteTeamIds}
-                    onSelectTeam={(row: StandingRow) => {
-                      if (isSelectionsComp) {
-                        navigateToSelection(row.country || row.team_id);
-                      } else {
-                        navigateToClub(row.team_id);
-                      }
-                    }}
-                  />
-                ))}
+            {/* 4. PROCHAINS MATCHS */}
+            {intlUpcoming.length > 0 && (
+              <View>
+                <SectionHeader
+                  title="Prochains matchs"
+                  accentColor={intlAccent}
+                  rightSlot={
+                    <Text
+                      style={[
+                        TABULAR_NUMS,
+                        { fontSize: 12, fontWeight: '600', color: COLORS.textMuted },
+                      ]}
+                    >
+                      {intlUpcoming.length}
+                    </Text>
+                  }
+                />
+                <UpcomingMatchesGroupCard
+                  items={intlUpcoming}
+                  accentColor={intlAccent}
+                  highlightFrench
+                />
               </View>
             )}
-          </View>
-        )}
-
-        {intlSubTab === 'programme' && (
-          <View>
-            {intlProgrammeQuery.isLoading && !intlProgrammeQuery.data ? (
-              renderLoadingCard('Chargement du programme...')
-            ) : !intlProgrammeQuery.data || intlProgrammeQuery.data.matchs.length === 0 ? (
-              <EmptyState
-                title="Aucun match à venir"
-                description={`Le programme à venir pour ${activeIntlOption.label} est vide.`}
-              />
-            ) : (
-              <View style={{ gap: 8 }}>
-                {intlProgrammeQuery.data.matchs.map((item) => (
-                  <UpcomingMatchCard
-                    key={item.id}
-                    item={item}
-                    competitionLabel={activeIntlOption.comp.court || activeIntlOption.comp.nom}
-                    accentColor={intlAccent}
-                  />
-                ))}
-              </View>
-            )}
-          </View>
+          </>
         )}
       </View>
     );
@@ -1865,19 +2065,99 @@ export default function FootballHubScreen() {
         }
       />
 
-      <TabsBar<MainTab>
-        tabs={[
-          { key: 'europe', label: "Coupes d'Europe", accentColor: COMPETITION_ACCENTS.ucl },
-          { key: 'leagues', label: 'Championnats', accentColor: activeLeagueAccent },
-          { key: 'international', label: 'Internationales', accentColor: COMPETITION_ACCENTS.euro },
-        ]}
-        activeKey={activeTab}
-        onChange={setActiveTab}
-        accentColor={COLORS.primary}
-      />
+      {/* Compact top space switcher pill bar */}
+      <View
+        style={{
+          flexDirection: 'row',
+          gap: 6,
+          paddingHorizontal: 14,
+          paddingBottom: 6,
+          backgroundColor: COLORS.bg,
+        }}
+      >
+        {(
+          [
+            { key: 'europe', label: 'Coupes', accent: '#38BDF8' },
+            { key: 'leagues', label: 'Championnats', accent: activeLeagueAccent },
+            { key: 'international', label: 'Sélections', accent: '#818CF8' },
+          ] as Array<{ key: MainSpace; label: string; accent: string }>
+        ).map((space) => {
+          const isActive = activeSpace === space.key;
+          return (
+            <TouchableOpacity
+              key={space.key}
+              activeOpacity={0.78}
+              onPress={() => setActiveSpace(space.key)}
+              style={{
+                flex: 1,
+                paddingVertical: 6,
+                paddingHorizontal: 8,
+                borderRadius: RADIUS.pill,
+                borderWidth: 1,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: isActive ? `${space.accent}20` : '#151C28',
+                borderColor: isActive ? `${space.accent}88` : '#263248',
+              }}
+            >
+              <Text
+                numberOfLines={1}
+                style={{
+                  fontSize: 12,
+                  fontWeight: isActive ? '700' : '600',
+                  color: isActive ? space.accent : '#94A3B8',
+                }}
+              >
+                {space.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      {/* Competition TabsBar immediately below space switcher (3px colored underline) */}
+      {activeSpace === 'europe' && (
+        <TabsBar<EuropeCompKey>
+          tabs={europeTabs}
+          activeKey={selectedEuropeComp}
+          onChange={(comp) => {
+            setSelectedEuropeComp(comp);
+            setSelectedEuropeDate(null);
+            setEuropeDateDropdownOpen(false);
+          }}
+          scrollable
+        />
+      )}
+
+      {activeSpace === 'leagues' && (
+        <TabsBar<string>
+          tabs={leagueTabs}
+          activeKey={selectedLeague}
+          onChange={(code) => {
+            setSelectedLeague(code);
+            setSelectedLeagueDate(null);
+            setLeagueDateDropdownOpen(false);
+          }}
+          scrollable
+        />
+      )}
+
+      {activeSpace === 'international' && (
+        <TabsBar<string>
+          tabs={intlTabs}
+          activeKey={activeIntlEntry?.compCode ?? selectedIntlComp}
+          onChange={(code) => {
+            setSelectedIntlComp(code);
+            setSelectedIntlEdition(null);
+            setSelectedIntlDate(null);
+            setIntlDateDropdownOpen(false);
+          }}
+          scrollable
+        />
+      )}
 
       <ScrollView
-        contentContainerStyle={{ padding: 14, paddingBottom: 36 }}
+        contentContainerStyle={{ padding: 14, paddingBottom: 40 }}
         refreshControl={
           <RefreshControl
             refreshing={isRefreshing}
@@ -1886,9 +2166,9 @@ export default function FootballHubScreen() {
           />
         }
       >
-        {activeTab === 'europe' && renderEuropeTab()}
-        {activeTab === 'leagues' && renderLeaguesTab()}
-        {activeTab === 'international' && renderInternationalTab()}
+        {activeSpace === 'europe' && renderEuropeSpace()}
+        {activeSpace === 'leagues' && renderLeaguesSpace()}
+        {activeSpace === 'international' && renderInternationalSpace()}
       </ScrollView>
     </SafeAreaView>
   );

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 
 import { COLORS, TABULAR_NUMS } from './theme';
 
@@ -21,7 +21,7 @@ export interface TabsBarProps<T extends string = string> {
 
 /**
  * Underline TabsBar matching coupes-europe (.tabs-bar) & Echecs (.sheet-tabs):
- * compact 40px height, crisp 2.5px colored bottom border on active tab, optional red live dot.
+ * compact 42px height, crisp 3px colored bottom border on active tab, optional red live dot.
  */
 export function TabsBar<T extends string = string>({
   tabs,
@@ -35,20 +35,21 @@ export function TabsBar<T extends string = string>({
     const activeColor = tab.accentColor ?? accentColor;
 
     return (
-      <Pressable
+      <TouchableOpacity
         key={tab.key}
+        activeOpacity={0.75}
         onPress={() => onChange(tab.key)}
-        style={({ pressed }) => ({
+        style={{
           flex: scrollable ? undefined : 1,
-          minHeight: 40,
-          paddingHorizontal: scrollable ? 14 : 6,
+          minHeight: 42,
+          paddingHorizontal: scrollable ? 14 : 8,
+          paddingVertical: 10,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
-          borderBottomWidth: 2.5,
+          borderBottomWidth: 3,
           borderBottomColor: isActive ? activeColor : 'transparent',
-          backgroundColor: pressed ? COLORS.surfaceHover : 'transparent',
-        })}
+        }}
       >
         {tab.live ? (
           <View
@@ -66,7 +67,7 @@ export function TabsBar<T extends string = string>({
           style={{
             fontSize: 13,
             fontWeight: isActive ? '700' : '600',
-            color: isActive ? COLORS.text : COLORS.textMuted,
+            color: isActive ? activeColor : COLORS.textMuted,
           }}
         >
           {tab.label}
@@ -86,7 +87,7 @@ export function TabsBar<T extends string = string>({
             {tab.badge}
           </Text>
         ) : null}
-      </Pressable>
+      </TouchableOpacity>
     );
   };
 

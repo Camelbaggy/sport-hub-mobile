@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
+import { TouchableOpacity, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { COLORS, RADIUS } from './theme';
 
@@ -8,7 +8,7 @@ export interface CardProps {
   className?: string;
   style?: StyleProp<ViewStyle>;
   onPress?: () => void;
-  /** Optional 3.5px dashboard-style left accent stripe (competition, category, French, live). */
+  /** Optional 4px dashboard-style left accent stripe (competition, category, French, live). */
   accentColor?: string;
   /** Compact density matching web dashboard tiles (12px padding vs 14px). */
   compact?: boolean;
@@ -44,17 +44,14 @@ export function Card({
 
   if (onPress) {
     return (
-      <Pressable
+      <TouchableOpacity
+        activeOpacity={0.78}
         onPress={onPress}
-        style={({ pressed }) => [
-          baseStyle,
-          pressed ? { backgroundColor: COLORS.surfaceHover } : undefined,
-          style,
-        ]}
+        style={[baseStyle, style]}
         className={className}
       >
         {children}
-      </Pressable>
+      </TouchableOpacity>
     );
   }
 

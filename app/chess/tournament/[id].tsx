@@ -1,29 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Linking,
-  Pressable,
   RefreshControl,
   ScrollView,
   Share,
   Text,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Calendar,
-  Clock,
-  ExternalLink,
-  Eye,
-  EyeOff,
-  Flag,
-  MapPin,
-  Radio,
-  Share2,
-  Users,
-} from 'lucide-react-native';
+import { Eye, EyeOff, Share2 } from 'lucide-react-native';
 
 import {
   buildGameDeepLink,
@@ -35,97 +23,37 @@ import {
   getCategoryMeta,
 } from '@/portals/chess/api';
 import {
-  ChessCategoryBadge,
   FollowChessButton,
   GameRowCard,
   TitleBadge,
 } from '@/portals/chess/components';
 import type {
   ChessGame,
+  ChessGameResult,
+  ChessPlayerInGame,
   ChessRound,
   ChessStandingEntry,
   ChessTournamentDetail,
-  ChessTournamentStatus,
 } from '@/portals/chess/types';
 import { usePreferences } from '@/store/preferences';
 import {
-  Card,
   COLORS,
   EmptyState,
-  FilterChips,
-  type FilterChipOption,
   RADIUS,
+  ScorePill,
   ScreenHeader,
-  SectionHeader,
-  TabsBar,
-  type TabBarItem,
   TABULAR_NUMS,
 } from '@/ui';
-
-type TournamentTab = 'rondes' | 'classement' | 'francais';
 
 function paramStr(val: string | string[] | undefined): string {
   if (Array.isArray(val)) return val[0]?.trim() ?? '';
   return val?.trim() ?? '';
 }
 
-function formatDateRange(debut?: string, fin?: string): string {
-  const fmt = (iso?: string): string => {
-    if (!iso) return '';
-    const d = iso.slice(0, 10).split('-');
-    if (d.length !== 3) return iso;
-    return `${d[2]}/${d[1]}/${d[0]}`;
-  };
-  const start = fmt(debut);
-  const end = fmt(fin);
-  if (start && end && start !== end) return `${start} – ${end}`;
-  return start || end || '';
-}
-
-function formatScore(score: number | null | undefined): string {
-  if (score === null || score === undefined || !Number.isFinite(score)) {
-    return '—';
-  }
-  const rounded = Math.round(score * 10) / 10;
-  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
-}
-
-function formatRankDisplay(rank: number): string {
-  if (rank === 1) return '🥇';
-  if (rank === 2) return '🥈';
-  if (rank === 3) return '🥉';
-  return `#${rank}`;
-}
-
-function getStatusBadge(
-  statut: ChessTournamentStatus,
-  isLive: boolean,
-): { label: string; bg: string; border: string; text: string; pulse: boolean } {
-  if (statut === 'en_cours') {
-    return {
-      label: isLive ? 'En direct' : 'En cours',
-      bg: COLORS.winSoft,
-      border: 'rgba(16, 185, 129, 0.42)',
-      text: COLORS.winText,
-      pulse: true,
-    };
-  }
-  if (statut === 'termine') {
-    return {
-      label: 'Terminé',
-      bg: COLORS.surfaceElevated,
-      border: COLORS.border,
-      text: COLORS.textMuted,
-      pulse: false,
-    };
-  }
-  return {
-    label: 'À venir',
-    bg: COLORS.primarySoft,
-    border: 'rgba(56, 189, 248, 0.38)',
-    text: COLORS.primary,
-    pulse: false,
-  };
+function formatResultLabel(result: ChessGameResult): string {
+  if (result === '1/2-1/2') return '½-½';
+  if (result === '*') return 'LIVE';
+  return result;
 }
 
 function pickDefaultRoundId(
@@ -138,12 +66,66 @@ function pickDefaultRoundId(
   }
   const ongoing = rondes.find((r) => r.statut === 'en_cours');
   if (ongoing) return ongoing.id;
-  for (let i = rondes.length - 1; i >= 0; i--) {
-    if (Array.isArray(rondes[i].parties) && rondes[i].parties.length > 0) {
-      return rondes[i].id;
-    }
-  }
-  return rondes[rondes.length - 1]?.id ?? null;
+  const finished = rondes.filter((r) => r.statut === 'terminee');
+  if (finished.length > 0) return finished[finished.length - 1].id;
+  return rondes[0]?.id ?? null;
+}
+
+function SecHead({ title }: { title: string }) {
+  return (
+    <View style={{ marginTop: 18, marginBottom: 10 }}>
+      <Text
+        style={{
+          fontSize: 13.5,
+          fontWeight: '700',
+          textTransform: 'uppercase',
+          letterSpacing: 0.55,
+          color: COLORS.textMuted,
+        }}
+      >
+        {title}
+      </Text>
+    </View>
+  );
+}
+
+function FocusPlayerLine({
+  player,
+  side,
+}: {
+  player: ChessPlayerInGame;
+  side: 'white' | 'black';
+}) {
+  const flag = flagCodeToEmoji(player.drapeau || player.fed);
+  const displayName = formatDisplayName(player.nom);
+
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 }}>
+      <View
+        style={{
+          width: 9,
+          height: 9,
+          borderRadius: 2,
+          borderWidth: 1,
+          backgroundColor: side === 'white' ? '#F8FAFC' : '#1E293B',
+          borderColor: '#475569',
+        }}
+      />
+      {flag ? <Text style={{ fontSize: 12 }}>{flag}</Text> : null}
+      <TitleBadge title={player.titre} compact />
+      <Text
+        style={{
+          flex: 1,
+          fontSize: 14,
+          fontWeight: '600',
+          color: COLORS.text,
+        }}
+        numberOfLines={1}
+      >
+        {displayName}
+      </Text>
+    </View>
+  );
 }
 
 export default function ChessTournamentDetailScreen() {
@@ -151,13 +133,11 @@ export default function ChessTournamentDetailScreen() {
   const params = useLocalSearchParams<{
     id: string;
     roundId?: string;
-    tab?: string;
     live?: string;
   }>();
 
   const tournamentId = paramStr(params.id);
   const paramRoundId = paramStr(params.roundId);
-  const paramTab = paramStr(params.tab);
   const isLiveParam = paramStr(params.live) === '1';
 
   const { isSpoilerHidden } = usePreferences();
@@ -166,17 +146,7 @@ export default function ChessTournamentDetailScreen() {
   const spoilerActive = spoilerBase && !spoilerRevealed;
 
   const [selectedRoundId, setSelectedRoundId] = useState<string>(paramRoundId);
-  const [activeTab, setActiveTab] = useState<TournamentTab | null>(() => {
-    if (
-      paramTab === 'rondes' ||
-      paramTab === 'classement' ||
-      paramTab === 'francais'
-    ) {
-      return paramTab;
-    }
-    return null;
-  });
-  const [frenchOnly, setFrenchOnly] = useState(false);
+  const [roundMenuOpen, setRoundMenuOpen] = useState(false);
 
   const {
     data: tournament,
@@ -221,7 +191,6 @@ export default function ChessTournamentDetailScreen() {
     [tournament?.classement],
   );
 
-  // Resolve active round
   const effectiveRoundId = useMemo(() => {
     if (selectedRoundId && rondes.some((r) => r.id === selectedRoundId)) {
       return selectedRoundId;
@@ -236,57 +205,21 @@ export default function ChessTournamentDetailScreen() {
   }, [selectedRoundId, effectiveRoundId]);
 
   const activeRound = useMemo(
-    () => rondes.find((r) => r.id === effectiveRoundId) ?? null,
+    () => rondes.find((r) => r.id === effectiveRoundId) ?? rondes[0] ?? null,
     [rondes, effectiveRoundId],
   );
 
-  const frenchStandings = useMemo(
-    () => classement.filter((row) => row.francais),
-    [classement],
+  const reversedRounds = useMemo(() => [...rondes].reverse(), [rondes]);
+
+  const roundGames = useMemo<ChessGame[]>(
+    () => (Array.isArray(activeRound?.parties) ? activeRound.parties : []),
+    [activeRound?.parties],
   );
 
-  const allFrenchGames = useMemo(() => {
-    const list: Array<{ game: ChessGame; round: ChessRound }> = [];
-    for (const round of rondes) {
-      const games = Array.isArray(round.parties) ? round.parties : [];
-      for (const game of games) {
-        if (
-          game.est_francais ||
-          game.blancs?.francais ||
-          game.noirs?.francais
-        ) {
-          list.push({ game, round });
-        }
-      }
-    }
-    return list;
-  }, [rondes]);
-
-  const hasFrenchTab =
-    (tournament?.nb_francais ?? 0) > 0 ||
-    frenchStandings.length > 0 ||
-    allFrenchGames.length > 0;
-
-  const effectiveTab: TournamentTab = useMemo(() => {
-    if (activeTab === 'francais' && !hasFrenchTab) {
-      return rondes.length > 0 ? 'rondes' : 'classement';
-    }
-    if (activeTab) return activeTab;
-    if (tournament?.isArchiveOnly || rondes.length === 0) {
-      return 'classement';
-    }
-    return 'rondes';
-  }, [activeTab, hasFrenchTab, rondes.length, tournament?.isArchiveOnly]);
-
-  const displayedRoundGames = useMemo(() => {
-    const games = Array.isArray(activeRound?.parties)
-      ? activeRound.parties
-      : [];
-    if (!frenchOnly) return games;
-    return games.filter(
-      (g) => g.est_francais || g.blancs?.francais || g.noirs?.francais,
-    );
-  }, [activeRound?.parties, frenchOnly]);
+  const focusFrenchGames = useMemo<ChessGame[]>(
+    () => roundGames.filter((p) => p.est_francais && Boolean(p.resume)),
+    [roundGames],
+  );
 
   const handleBack = () => {
     if (router.canGoBack()) {
@@ -308,11 +241,6 @@ export default function ChessTournamentDetailScreen() {
     } catch {
       // User cancelled share sheet
     }
-  };
-
-  const handleOpenLichess = () => {
-    if (!tournament?.url_lichess) return;
-    Linking.openURL(tournament.url_lichess).catch(() => {});
   };
 
   const handlePlayerPress = (fideId?: string | null) => {
@@ -337,137 +265,117 @@ export default function ChessTournamentDetailScreen() {
     const flag = flagCodeToEmoji(row.drapeau || row.fed);
     const displayName = formatDisplayName(row.nom);
     const hasLink = Boolean(row.fide_id && row.fide_id.trim().length > 0);
-    const diff = row.diff_elo;
-    const diffColor =
-      diff !== null && diff !== undefined
-        ? diff > 0
-          ? COLORS.winText
-          : diff < 0
-            ? COLORS.lossText
-            : COLORS.textMuted
-        : COLORS.placeholder;
-    const diffLabel =
-      diff !== null && diff !== undefined
-        ? `${diff > 0 ? '+' : ''}${diff}`
-        : '—';
 
     return (
-      <Pressable
+      <TouchableOpacity
         key={`${row.fide_id || row.nom}-${row.rang}-${index}`}
         onPress={hasLink ? () => handlePlayerPress(row.fide_id) : undefined}
         disabled={!hasLink}
-        style={({ pressed }) => ({
+        activeOpacity={0.78}
+        style={{
           flexDirection: 'row',
           alignItems: 'center',
-          paddingHorizontal: 12,
-          paddingVertical: 10,
+          paddingHorizontal: 10,
+          paddingVertical: 9,
+          backgroundColor: '#151C28',
           borderBottomWidth: isLast ? 0 : 1,
-          borderBottomColor: COLORS.borderSubtle,
+          borderBottomColor: 'rgba(38, 50, 72, 0.55)',
           borderLeftWidth: row.francais ? 3 : 0,
-          borderLeftColor: row.francais ? COLORS.french : 'transparent',
-          backgroundColor:
-            pressed && hasLink
-              ? COLORS.surfaceHover
-              : row.francais
-                ? '#162033'
-                : index % 2 === 1
-                  ? COLORS.zebra
-                  : 'transparent',
-        })}
+          borderLeftColor: row.francais ? '#60A5FA' : 'transparent',
+        }}
       >
-        <View style={{ width: 34, alignItems: 'center' }}>
+        {/* # */}
+        <Text
+          style={[
+            TABULAR_NUMS,
+            {
+              width: 28,
+              fontSize: 12.5,
+              color: COLORS.text,
+            },
+          ]}
+          numberOfLines={1}
+        >
+          {row.rang}
+        </Text>
+
+        {/* Joueur */}
+        <View
+          style={{
+            flex: 1,
+            minWidth: 0,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 5,
+            paddingRight: 6,
+          }}
+        >
+          {flag ? <Text style={{ fontSize: 12 }}>{flag}</Text> : null}
+          <TitleBadge title={row.titre} compact />
           <Text
-            style={[
-              TABULAR_NUMS,
-              {
-                fontSize: row.rang <= 3 ? 14 : 12,
-                fontWeight: '800',
-                color: row.rang <= 3 ? COLORS.gold : COLORS.textMuted,
-              },
-            ]}
+            style={{
+              flex: 1,
+              fontSize: 12.5,
+              fontWeight: '500',
+              color: COLORS.text,
+            }}
+            numberOfLines={1}
           >
-            {formatRankDisplay(row.rang)}
+            {displayName}
           </Text>
         </View>
 
-        <View style={{ flex: 1, paddingRight: 8, minWidth: 0 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-            {flag ? <Text style={{ fontSize: 12 }}>{flag}</Text> : null}
-            <TitleBadge title={row.titre} compact />
-            <Text
-              style={{
-                flex: 1,
-                fontSize: 13.5,
-                fontWeight: row.francais ? '700' : '600',
-                color: row.francais ? '#BFDBFE' : COLORS.text,
-              }}
-              numberOfLines={1}
-            >
-              {displayName}
-            </Text>
-          </View>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 8,
-              marginTop: 2,
-            }}
-          >
-            {row.elo != null ? (
-              <Text
-                style={[
-                  TABULAR_NUMS,
-                  { fontSize: 11, color: COLORS.textMuted },
-                ]}
-              >
-                Elo {row.elo}
-              </Text>
-            ) : null}
-            {row.perf != null ? (
-              <Text
-                style={[
-                  TABULAR_NUMS,
-                  { fontSize: 11, fontWeight: '600', color: COLORS.primary },
-                ]}
-              >
-                Perf {row.perf}
-              </Text>
-            ) : null}
-          </View>
-        </View>
+        {/* Elo */}
+        <Text
+          style={[
+            TABULAR_NUMS,
+            {
+              width: 44,
+              textAlign: 'right',
+              fontSize: 12.5,
+              color: COLORS.text,
+            },
+          ]}
+        >
+          {row.elo ?? '—'}
+        </Text>
 
-        <View style={{ width: 60, alignItems: 'flex-end' }}>
-          <Text
-            style={[
-              TABULAR_NUMS,
-              { fontSize: 13.5, fontWeight: '800', color: COLORS.text },
-            ]}
-          >
-            {formatScore(row.score)}
-            <Text
-              style={{
-                fontSize: 11,
-                fontWeight: '500',
-                color: COLORS.textMuted,
-              }}
-            >
+        {/* Pts */}
+        <Text
+          style={[
+            TABULAR_NUMS,
+            {
+              width: 48,
+              textAlign: 'right',
+              fontSize: 12.5,
+              fontWeight: '700',
+              color: COLORS.text,
+            },
+          ]}
+        >
+          {row.score != null ? String(row.score) : '—'}
+          {row.jouees ? (
+            <Text style={{ fontSize: 11, fontWeight: '400', color: COLORS.textMuted }}>
               /{row.jouees}
             </Text>
-          </Text>
-        </View>
+          ) : null}
+        </Text>
 
-        <View style={{ width: 46, alignItems: 'flex-end' }}>
-          <Text
-            style={[
-              TABULAR_NUMS,
-              { fontSize: 12, fontWeight: '700', color: diffColor },
-            ]}
-          >
-            {diffLabel}
-          </Text>
-        </View>
-      </Pressable>
+        {/* Perf */}
+        <Text
+          style={[
+            TABULAR_NUMS,
+            {
+              width: 44,
+              textAlign: 'right',
+              fontSize: 12.5,
+              color: COLORS.text,
+            },
+          ]}
+        >
+          {row.perf ?? '—'}
+        </Text>
+      </TouchableOpacity>
     );
   };
 
@@ -479,7 +387,9 @@ export default function ChessTournamentDetailScreen() {
           style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
         >
           <ActivityIndicator size="large" color={COLORS.primary} />
-          <Text style={{ fontSize: 12.5, color: COLORS.textMuted, marginTop: 12 }}>
+          <Text
+            style={{ fontSize: 12.5, color: COLORS.textMuted, marginTop: 12 }}
+          >
             Chargement du tournoi…
           </Text>
         </View>
@@ -508,144 +418,48 @@ export default function ChessTournamentDetailScreen() {
   }
 
   const categoryMeta = getCategoryMeta(tournament.categorie);
-  const statusBadge = getStatusBadge(
-    tournament.statut,
-    Boolean(tournament.isLiveMerged || isLiveParam),
-  );
-  const dateRange = formatDateRange(tournament.debut, tournament.fin);
-
-  const tabs: TabBarItem<TournamentTab>[] = [
-    ...(rondes.length > 0
-      ? [{ key: 'rondes' as const, label: 'Rondes & Parties', badge: rondes.length }]
-      : []),
-    { key: 'classement', label: 'Classement', badge: classement.length || undefined },
-    ...(hasFrenchTab
-      ? [
-          {
-            key: 'francais' as const,
-            label: '🇫🇷 Français',
-            accentColor: COLORS.french,
-          },
-        ]
-      : []),
-  ];
-
-  const roundChipOptions: FilterChipOption<string>[] = rondes.map((round) => ({
-    key: round.id,
-    label: round.statut === 'en_cours' ? `● ${round.nom}` : round.nom,
-    accentColor: round.statut === 'en_cours' ? COLORS.win : COLORS.primary,
-  }));
-
-  const tableHeader = (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        backgroundColor: COLORS.surfaceElevated,
-        borderBottomWidth: 1,
-        borderBottomColor: COLORS.border,
-      }}
-    >
-      <Text
-        style={{
-          width: 34,
-          fontSize: 10,
-          fontWeight: '700',
-          textTransform: 'uppercase',
-          letterSpacing: 0.6,
-          color: COLORS.textMuted,
-          textAlign: 'center',
-        }}
-      >
-        Rg
-      </Text>
-      <Text
-        style={{
-          flex: 1,
-          fontSize: 10,
-          fontWeight: '700',
-          textTransform: 'uppercase',
-          letterSpacing: 0.6,
-          color: COLORS.textMuted,
-        }}
-      >
-        Joueur
-      </Text>
-      <Text
-        style={{
-          width: 60,
-          fontSize: 10,
-          fontWeight: '700',
-          textTransform: 'uppercase',
-          letterSpacing: 0.6,
-          color: COLORS.textMuted,
-          textAlign: 'right',
-        }}
-      >
-        Pts
-      </Text>
-      <Text
-        style={{
-          width: 46,
-          fontSize: 10,
-          fontWeight: '700',
-          textTransform: 'uppercase',
-          letterSpacing: 0.6,
-          color: COLORS.textMuted,
-          textAlign: 'right',
-        }}
-      >
-        Δ Elo
-      </Text>
-    </View>
-  );
+  const isLive = Boolean(tournament.isLiveMerged || isLiveParam);
+  const cadenceLabel = tournament.cadence || tournament.cadence_fide;
+  const standingsSlice = classement.slice(0, 100);
 
   return (
     <SafeAreaView
       style={{ flex: 1, backgroundColor: COLORS.bg }}
       edges={['top', 'left', 'right']}
     >
-      {/* Compact ScreenHeader */}
       <ScreenHeader
         title={tournament.nom}
-        subtitle={[tournament.lieu, dateRange].filter(Boolean).join(' · ') || undefined}
         onBack={handleBack}
         accentColor={categoryMeta.color}
-        bordered={false}
         rightSlot={
-          <Pressable
+          <TouchableOpacity
             onPress={handleShare}
             hitSlop={8}
-            style={({ pressed }) => ({
+            activeOpacity={0.78}
+            style={{
               width: 36,
               height: 36,
               borderRadius: RADIUS.md,
-              backgroundColor: pressed ? COLORS.surfaceElevated : COLORS.surface,
+              backgroundColor: COLORS.surface,
               borderWidth: 1,
               borderColor: COLORS.border,
               alignItems: 'center',
               justifyContent: 'center',
-            })}
+            }}
             accessibilityLabel="Partager le tournoi"
           >
             <Share2 size={16} color={COLORS.primary} />
-          </Pressable>
+          </TouchableOpacity>
         }
-      />
-
-      {/* Underline TabsBar */}
-      <TabsBar
-        tabs={tabs}
-        activeKey={effectiveTab}
-        onChange={setActiveTab}
-        accentColor={COLORS.primary}
       />
 
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{
+          paddingHorizontal: 14,
+          paddingTop: 12,
+          paddingBottom: 44,
+        }}
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
@@ -661,8 +475,7 @@ export default function ChessTournamentDetailScreen() {
         {spoilerBase ? (
           <View
             style={{
-              marginHorizontal: 14,
-              marginTop: 12,
+              marginBottom: 12,
               paddingHorizontal: 12,
               paddingVertical: 10,
               borderRadius: RADIUS.tile,
@@ -688,23 +501,21 @@ export default function ChessTournamentDetailScreen() {
               ) : (
                 <Eye size={15} color={COLORS.winText} />
               )}
-              <Text
-                style={{ fontSize: 12, color: COLORS.text, flex: 1 }}
-              >
+              <Text style={{ fontSize: 12, color: COLORS.text, flex: 1 }}>
                 {spoilerActive
                   ? 'Mode anti-spoiler actif : résultats masqués'
                   : 'Résultats révélés pour cette session'}
               </Text>
             </View>
-            <Pressable
+            <TouchableOpacity
               onPress={() => setSpoilerRevealed((prev) => !prev)}
-              style={({ pressed }) => ({
+              activeOpacity={0.78}
+              style={{
                 paddingHorizontal: 10,
                 paddingVertical: 5,
                 borderRadius: RADIUS.sm,
                 backgroundColor: COLORS.primary,
-                opacity: pressed ? 0.85 : 1,
-              })}
+              }}
             >
               <Text
                 style={{
@@ -715,466 +526,471 @@ export default function ChessTournamentDetailScreen() {
               >
                 {spoilerActive ? 'Révéler' : 'Masquer'}
               </Text>
-            </Pressable>
+            </TouchableOpacity>
           </View>
         ) : null}
 
-        {/* Metadata & action card */}
-        <View style={{ marginHorizontal: 14, marginTop: 12 }}>
-          <Card accentColor={categoryMeta.color} compact>
-            <View style={{ gap: 10 }}>
-              {/* Badges row */}
+        {/* 1. Clean borderless .tour-hero */}
+        <View style={{ marginBottom: 12 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'flex-start',
+              justifyContent: 'space-between',
+              gap: 10,
+            }}
+          >
+            <Text
+              style={{
+                flex: 1,
+                fontSize: 18.5,
+                fontWeight: '800',
+                color: COLORS.text,
+                letterSpacing: -0.3,
+              }}
+            >
+              {tournament.nom}
+            </Text>
+            <FollowChessButton
+              entityType="tournament"
+              entityId={tournament.id}
+              entityName={tournament.nom}
+              ruleValue={tournament.categorie}
+              compact
+            />
+          </View>
+
+          <View
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: 8,
+              marginTop: 6,
+            }}
+          >
+            {isLive ? (
               <View
                 style={{
                   flexDirection: 'row',
-                  flexWrap: 'wrap',
                   alignItems: 'center',
-                  gap: 6,
+                  gap: 5,
+                  paddingHorizontal: 8,
+                  paddingVertical: 3,
+                  borderRadius: RADIUS.pill,
+                  backgroundColor: 'rgba(220, 38, 38, 0.18)',
+                  borderWidth: 1,
+                  borderColor: 'rgba(220, 38, 38, 0.4)',
                 }}
               >
-                <ChessCategoryBadge category={tournament.categorie} compact />
+                <View
+                  style={{
+                    width: 6,
+                    height: 6,
+                    borderRadius: 3,
+                    backgroundColor: '#EF4444',
+                  }}
+                />
+                <Text
+                  style={{ fontSize: 11, fontWeight: '700', color: '#FCA5A5' }}
+                >
+                  En direct · maj 30 s
+                </Text>
+              </View>
+            ) : null}
+
+            {tournament.isArchiveOnly ? (
+              <View
+                style={{
+                  borderRadius: 6,
+                  backgroundColor: '#202B3D',
+                  paddingHorizontal: 7,
+                  paddingVertical: 2.5,
+                }}
+              >
+                <Text style={{ fontSize: 11, color: COLORS.textMuted }}>
+                  Archive du circuit · Classement final
+                </Text>
+              </View>
+            ) : null}
+
+            {tournament.lieu ? (
+              <Text style={{ fontSize: 12.5, color: COLORS.textMuted }}>
+                📍 {tournament.lieu}
+              </Text>
+            ) : null}
+
+            {cadenceLabel ? (
+              <Text style={{ fontSize: 12.5, color: COLORS.textMuted }}>
+                ⏱ {cadenceLabel}
+              </Text>
+            ) : null}
+
+            {tournament.debut ? (
+              <Text
+                style={[
+                  TABULAR_NUMS,
+                  { fontSize: 12.5, color: COLORS.textMuted },
+                ]}
+              >
+                📅 {tournament.debut}
+                {tournament.fin ? ` → ${tournament.fin}` : ''}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+
+        {/* 2. Collapsible .ronde-btn dropdown */}
+        {activeRound ? (
+          <View style={{ marginBottom: 4 }}>
+            <TouchableOpacity
+              onPress={() => setRoundMenuOpen((prev) => !prev)}
+              activeOpacity={0.78}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                backgroundColor: '#151C28',
+                borderWidth: 1,
+                borderColor: '#263248',
+                borderRadius: 12,
+                paddingVertical: 10,
+                paddingHorizontal: 14,
+              }}
+            >
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text
+                  style={{
+                    fontSize: 14.5,
+                    fontWeight: '700',
+                    color: COLORS.text,
+                  }}
+                  numberOfLines={1}
+                >
+                  {activeRound.nom}
+                </Text>
+                <Text
+                  style={[
+                    TABULAR_NUMS,
+                    { fontSize: 12, color: COLORS.textMuted, marginTop: 1 },
+                  ]}
+                >
+                  {roundGames.length > 0
+                    ? `${roundGames.length} parties`
+                    : activeRound.statut === 'a_venir'
+                      ? 'À venir'
+                      : 'Aucune partie'}
+                </Text>
+              </View>
+              <Text
+                style={{
+                  fontSize: 15,
+                  color: COLORS.textMuted,
+                  marginLeft: 10,
+                }}
+              >
+                {roundMenuOpen ? '▴' : '▾'}
+              </Text>
+            </TouchableOpacity>
+
+            {roundMenuOpen && reversedRounds.length > 0 ? (
+              <View
+                style={{
+                  marginTop: 6,
+                  backgroundColor: '#151C28',
+                  borderWidth: 1,
+                  borderColor: '#263248',
+                  borderRadius: 12,
+                  overflow: 'hidden',
+                }}
+              >
+                {reversedRounds.map((r, idx) => {
+                  const isCurrent = r.id === activeRound.id;
+                  const isLast = idx === reversedRounds.length - 1;
+                  const statusLabel =
+                    r.statut === 'terminee'
+                      ? 'Terminée'
+                      : r.statut === 'en_cours'
+                        ? 'En cours'
+                        : 'À venir';
+                  const countLabel =
+                    r.parties && r.parties.length > 0
+                      ? ` · ${r.parties.length} parties`
+                      : '';
+                  return (
+                    <TouchableOpacity
+                      key={r.id}
+                      onPress={() => {
+                        setSelectedRoundId(r.id);
+                        setRoundMenuOpen(false);
+                      }}
+                      activeOpacity={0.78}
+                      style={{
+                        paddingVertical: 10,
+                        paddingHorizontal: 14,
+                        backgroundColor: isCurrent ? '#202B3D' : '#151C28',
+                        borderLeftWidth: 3,
+                        borderLeftColor: isCurrent ? '#38BDF8' : 'transparent',
+                        borderBottomWidth: isLast ? 0 : 1,
+                        borderBottomColor: 'rgba(38, 50, 72, 0.5)',
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 13.5,
+                          fontWeight: '700',
+                          color: COLORS.text,
+                        }}
+                      >
+                        {r.nom}
+                      </Text>
+                      <Text
+                        style={[
+                          TABULAR_NUMS,
+                          { fontSize: 11.5, color: COLORS.textMuted, marginTop: 2 },
+                        ]}
+                      >
+                        {statusLabel}
+                        {countLabel}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            ) : null}
+
+            {/* 3. Focus Français summary cards */}
+            {!spoilerActive && focusFrenchGames.length > 0 ? (
+              <View>
+                <SecHead title="Focus Français" />
+                <View style={{ gap: 10 }}>
+                  {focusFrenchGames.map((p) => (
+                    <TouchableOpacity
+                      key={`focus-${p.id}`}
+                      onPress={() => handleGamePress(p.id, activeRound.id)}
+                      activeOpacity={0.78}
+                      style={{
+                        backgroundColor: '#151C28',
+                        borderWidth: 1,
+                        borderColor: '#263248',
+                        borderLeftWidth: 3,
+                        borderLeftColor: '#60A5FA',
+                        borderRadius: 14,
+                        paddingVertical: 12,
+                        paddingHorizontal: 14,
+                      }}
+                    >
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: 8,
+                        }}
+                      >
+                        <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                          <FocusPlayerLine player={p.blancs} side="white" />
+                          <FocusPlayerLine player={p.noirs} side="black" />
+                        </View>
+                        <ScorePill
+                          value={formatResultLabel(p.resultat)}
+                          live={p.statut === 'en_cours'}
+                          minWidth={48}
+                        />
+                      </View>
+                      {p.resume ? (
+                        <Text
+                          style={{
+                            marginTop: 8,
+                            fontSize: 13,
+                            lineHeight: 19.5,
+                            color: '#CBD5E1',
+                          }}
+                        >
+                          {p.resume}
+                        </Text>
+                      ) : null}
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            {/* 4. Parties · ronde */}
+            <SecHead title={`Parties · ${activeRound.nom}`} />
+            {roundGames.length === 0 ? (
+              <View style={{ paddingVertical: 22, alignItems: 'center' }}>
+                <Text style={{ fontSize: 13, color: COLORS.textMuted }}>
+                  {activeRound.statut === 'a_venir'
+                    ? 'Ronde programmée à venir.'
+                    : 'Aucune partie publiée pour cette ronde.'}
+                </Text>
+              </View>
+            ) : (
+              <View style={{ gap: 8 }}>
+                {roundGames.map((game) => (
+                  <GameRowCard
+                    key={game.id}
+                    game={game}
+                    spoilerHidden={spoilerActive}
+                    onPress={() => handleGamePress(game.id, activeRound.id)}
+                  />
+                ))}
+              </View>
+            )}
+          </View>
+        ) : null}
+
+        {/* 5. Classement (N) — 5-column table (# | Joueur | Elo | Pts | Perf) */}
+        {classement.length > 0 ? (
+          <View>
+            <SecHead title={`Classement (${classement.length})`} />
+            {spoilerActive ? (
+              <View
+                style={{
+                  backgroundColor: '#151C28',
+                  borderWidth: 1,
+                  borderColor: '#263248',
+                  borderRadius: 14,
+                  padding: 16,
+                  alignItems: 'center',
+                }}
+              >
+                <EyeOff size={22} color={COLORS.warnText} />
+                <Text
+                  style={{
+                    fontSize: 13.5,
+                    fontWeight: '700',
+                    color: COLORS.text,
+                    marginTop: 8,
+                    textAlign: 'center',
+                  }}
+                >
+                  Classement masqué (Mode anti-spoiler)
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setSpoilerRevealed(true)}
+                  activeOpacity={0.78}
+                  style={{
+                    marginTop: 12,
+                    paddingHorizontal: 14,
+                    paddingVertical: 8,
+                    borderRadius: RADIUS.md,
+                    backgroundColor: COLORS.primary,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12.5,
+                      fontWeight: '700',
+                      color: COLORS.onBright,
+                    }}
+                  >
+                    Révéler le classement
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <View
+                style={{
+                  backgroundColor: '#151C28',
+                  borderWidth: 1,
+                  borderColor: '#263248',
+                  borderRadius: 14,
+                  overflow: 'hidden',
+                }}
+              >
+                {/* 5-col Table Header */}
                 <View
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
-                    gap: 5,
-                    paddingHorizontal: 8,
-                    paddingVertical: 2.5,
-                    borderRadius: RADIUS.pill,
-                    borderWidth: 1,
-                    backgroundColor: statusBadge.bg,
-                    borderColor: statusBadge.border,
+                    paddingHorizontal: 10,
+                    paddingVertical: 9,
+                    borderBottomWidth: 1,
+                    borderBottomColor: '#263248',
                   }}
                 >
-                  {statusBadge.pulse ? (
-                    <Radio size={10} color={statusBadge.text} />
-                  ) : null}
                   <Text
                     style={{
-                      color: statusBadge.text,
+                      width: 28,
                       fontSize: 10.5,
                       fontWeight: '700',
                       textTransform: 'uppercase',
                       letterSpacing: 0.4,
-                    }}
-                  >
-                    {statusBadge.label}
-                  </Text>
-                </View>
-                {tournament.nb_joueurs ? (
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 4,
-                      paddingHorizontal: 8,
-                      paddingVertical: 2.5,
-                      borderRadius: RADIUS.pill,
-                      backgroundColor: COLORS.surfaceElevated,
-                      borderWidth: 1,
-                      borderColor: COLORS.border,
-                    }}
-                  >
-                    <Users size={11} color={COLORS.textMuted} />
-                    <Text
-                      style={[
-                        TABULAR_NUMS,
-                        { fontSize: 11, color: COLORS.textSecondary },
-                      ]}
-                    >
-                      {tournament.nb_joueurs} joueurs
-                    </Text>
-                  </View>
-                ) : null}
-                {tournament.nb_francais > 0 ? (
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 4,
-                      paddingHorizontal: 8,
-                      paddingVertical: 2.5,
-                      borderRadius: RADIUS.pill,
-                      backgroundColor: COLORS.frenchSoft,
-                      borderWidth: 1,
-                      borderColor: 'rgba(96, 165, 250, 0.38)',
-                    }}
-                  >
-                    <Text
-                      style={[
-                        TABULAR_NUMS,
-                        { fontSize: 11, fontWeight: '700', color: COLORS.french },
-                      ]}
-                    >
-                      🇫🇷 {tournament.nb_francais}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-
-              {/* Location / dates / cadence */}
-              {(tournament.lieu ||
-                dateRange ||
-                tournament.cadence ||
-                tournament.cadence_fide) && (
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    flexWrap: 'wrap',
-                    columnGap: 14,
-                    rowGap: 5,
-                  }}
-                >
-                  {tournament.lieu ? (
-                    <View
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
-                    >
-                      <MapPin size={12} color={COLORS.textMuted} />
-                      <Text style={{ fontSize: 12, color: COLORS.textSecondary }}>
-                        {tournament.lieu}
-                      </Text>
-                    </View>
-                  ) : null}
-                  {dateRange ? (
-                    <View
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
-                    >
-                      <Calendar size={12} color={COLORS.textMuted} />
-                      <Text
-                        style={[
-                          TABULAR_NUMS,
-                          { fontSize: 12, color: COLORS.textSecondary },
-                        ]}
-                      >
-                        {dateRange}
-                      </Text>
-                    </View>
-                  ) : null}
-                  {tournament.cadence || tournament.cadence_fide ? (
-                    <View
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
-                    >
-                      <Clock size={12} color={COLORS.textMuted} />
-                      <Text style={{ fontSize: 12, color: COLORS.textSecondary }}>
-                        {tournament.cadence || tournament.cadence_fide}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
-              )}
-
-              {/* Actions */}
-              <View
-                style={{
-                  paddingTop: 8,
-                  borderTopWidth: 1,
-                  borderTopColor: COLORS.borderSubtle,
-                  flexDirection: 'row',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 8,
-                }}
-              >
-                <FollowChessButton
-                  entityType="tournament"
-                  entityId={tournament.id}
-                  entityName={tournament.nom}
-                  ruleValue={tournament.categorie}
-                  compact
-                />
-                {tournament.url_lichess ? (
-                  <Pressable
-                    onPress={handleOpenLichess}
-                    style={({ pressed }) => ({
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 5,
-                      paddingHorizontal: 11,
-                      paddingVertical: 6,
-                      borderRadius: RADIUS.pill,
-                      backgroundColor: pressed
-                        ? COLORS.surfaceHover
-                        : COLORS.surfaceElevated,
-                      borderWidth: 1,
-                      borderColor: COLORS.border,
-                    })}
-                  >
-                    <ExternalLink size={12} color={COLORS.primary} />
-                    <Text
-                      style={{
-                        fontSize: 12,
-                        fontWeight: '700',
-                        color: COLORS.primary,
-                      }}
-                    >
-                      Lichess
-                    </Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            </View>
-          </Card>
-        </View>
-
-        {/* Tab 1: Rondes & Parties */}
-        {effectiveTab === 'rondes' ? (
-          <View style={{ marginTop: 14 }}>
-            {rondes.length > 0 ? (
-              <>
-                <FilterChips
-                  options={roundChipOptions}
-                  activeKey={effectiveRoundId ?? ''}
-                  onChange={setSelectedRoundId}
-                  accentColor={COLORS.primary}
-                />
-
-                <View
-                  style={{
-                    marginHorizontal: 14,
-                    marginTop: 12,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                  }}
-                >
-                  <Text
-                    style={[
-                      TABULAR_NUMS,
-                      {
-                        fontSize: 12,
-                        fontWeight: '600',
-                        color: COLORS.textMuted,
-                      },
-                    ]}
-                  >
-                    {activeRound?.nom ?? 'Ronde'} · {displayedRoundGames.length}{' '}
-                    {displayedRoundGames.length > 1 ? 'parties' : 'partie'}
-                  </Text>
-                  <Pressable
-                    onPress={() => setFrenchOnly((prev) => !prev)}
-                    style={({ pressed }) => ({
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 5,
-                      paddingHorizontal: 10,
-                      paddingVertical: 5,
-                      borderRadius: RADIUS.pill,
-                      borderWidth: 1,
-                      backgroundColor: frenchOnly
-                        ? COLORS.frenchSoft
-                        : pressed
-                          ? COLORS.surfaceHover
-                          : COLORS.surface,
-                      borderColor: frenchOnly
-                        ? 'rgba(96, 165, 250, 0.55)'
-                        : COLORS.border,
-                    })}
-                  >
-                    <Flag
-                      size={11}
-                      color={frenchOnly ? COLORS.french : COLORS.textMuted}
-                    />
-                    <Text
-                      style={{
-                        fontSize: 11.5,
-                        fontWeight: '700',
-                        color: frenchOnly ? COLORS.french : COLORS.textSecondary,
-                      }}
-                    >
-                      Français uniquement
-                    </Text>
-                  </Pressable>
-                </View>
-
-                <View style={{ marginHorizontal: 14, marginTop: 10, gap: 9 }}>
-                  {displayedRoundGames.length > 0 && activeRound ? (
-                    displayedRoundGames.map((game) => (
-                      <GameRowCard
-                        key={game.id}
-                        game={game}
-                        spoilerHidden={spoilerActive}
-                        showBoardNumber
-                        onPress={() => handleGamePress(game.id, activeRound.id)}
-                      />
-                    ))
-                  ) : (
-                    <EmptyState
-                      title={
-                        frenchOnly
-                          ? 'Aucune partie française'
-                          : 'Aucune partie disponible'
-                      }
-                      description={
-                        frenchOnly
-                          ? 'Aucun joueur français n’est engagé dans cette ronde.'
-                          : 'Les parties de cette ronde ne sont pas encore publiées.'
-                      }
-                    />
-                  )}
-                </View>
-              </>
-            ) : (
-              <View style={{ marginHorizontal: 14 }}>
-                <EmptyState
-                  title="Aucune ronde disponible"
-                  description="Ce tournoi est issu des archives : consultez le classement final."
-                />
-              </View>
-            )}
-          </View>
-        ) : null}
-
-        {/* Tab 2: Classement */}
-        {effectiveTab === 'classement' ? (
-          <View style={{ marginHorizontal: 14, marginTop: 14 }}>
-            {spoilerActive ? (
-              <Card>
-                <View style={{ alignItems: 'center', paddingVertical: 14 }}>
-                  <EyeOff size={24} color={COLORS.warnText} />
-                  <Text
-                    style={{
-                      fontSize: 14,
-                      fontWeight: '700',
-                      color: COLORS.text,
-                      marginTop: 10,
-                      textAlign: 'center',
-                    }}
-                  >
-                    Classement masqué (Mode anti-spoiler)
-                  </Text>
-                  <Text
-                    style={{
-                      fontSize: 12.5,
                       color: COLORS.textMuted,
-                      marginTop: 4,
-                      textAlign: 'center',
                     }}
                   >
-                    Touchez le bouton ci-dessous pour afficher le classement.
+                    #
                   </Text>
-                  <Pressable
-                    onPress={() => setSpoilerRevealed(true)}
-                    style={({ pressed }) => ({
-                      marginTop: 14,
-                      paddingHorizontal: 16,
-                      paddingVertical: 9,
-                      borderRadius: RADIUS.md,
-                      backgroundColor: COLORS.primary,
-                      opacity: pressed ? 0.85 : 1,
-                    })}
+                  <Text
+                    style={{
+                      flex: 1,
+                      fontSize: 10.5,
+                      fontWeight: '700',
+                      textTransform: 'uppercase',
+                      letterSpacing: 0.4,
+                      color: COLORS.textMuted,
+                    }}
                   >
-                    <Text
-                      style={{
-                        fontSize: 12.5,
-                        fontWeight: '700',
-                        color: COLORS.onBright,
-                      }}
-                    >
-                      Révéler le classement
-                    </Text>
-                  </Pressable>
+                    Joueur
+                  </Text>
+                  <Text
+                    style={{
+                      width: 44,
+                      textAlign: 'right',
+                      fontSize: 10.5,
+                      fontWeight: '700',
+                      textTransform: 'uppercase',
+                      letterSpacing: 0.4,
+                      color: COLORS.textMuted,
+                    }}
+                  >
+                    Elo
+                  </Text>
+                  <Text
+                    style={{
+                      width: 48,
+                      textAlign: 'right',
+                      fontSize: 10.5,
+                      fontWeight: '700',
+                      textTransform: 'uppercase',
+                      letterSpacing: 0.4,
+                      color: COLORS.textMuted,
+                    }}
+                  >
+                    Pts
+                  </Text>
+                  <Text
+                    style={{
+                      width: 44,
+                      textAlign: 'right',
+                      fontSize: 10.5,
+                      fontWeight: '700',
+                      textTransform: 'uppercase',
+                      letterSpacing: 0.4,
+                      color: COLORS.textMuted,
+                    }}
+                  >
+                    Perf
+                  </Text>
                 </View>
-              </Card>
-            ) : classement.length > 0 ? (
-              <Card noPadding style={{ overflow: 'hidden' }}>
-                {tableHeader}
-                {classement.map((row, idx) =>
-                  renderStandingRow(row, idx, idx === classement.length - 1),
-                )}
-              </Card>
-            ) : (
-              <EmptyState
-                title="Classement indisponible"
-                description="Le classement de ce tournoi n’a pas encore été publié."
-              />
-            )}
-          </View>
-        ) : null}
 
-        {/* Tab 3: Français */}
-        {effectiveTab === 'francais' ? (
-          <View style={{ marginHorizontal: 14, marginTop: 14, gap: 18 }}>
-            {frenchStandings.length > 0 ? (
-              <View>
-                <SectionHeader
-                  title={`Classement des Français (${frenchStandings.length})`}
-                  accentColor={COLORS.french}
-                />
-                {spoilerActive ? (
-                  <Card onPress={() => setSpoilerRevealed(true)} compact>
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 8,
-                        paddingVertical: 6,
-                      }}
-                    >
-                      <EyeOff size={15} color={COLORS.warnText} />
-                      <Text
-                        style={{
-                          fontSize: 12.5,
-                          fontWeight: '600',
-                          color: COLORS.textSecondary,
-                        }}
-                      >
-                        Classement masqué — toucher pour révéler
-                      </Text>
-                    </View>
-                  </Card>
-                ) : (
-                  <Card noPadding style={{ overflow: 'hidden' }}>
-                    {tableHeader}
-                    {frenchStandings.map((row, idx) =>
-                      renderStandingRow(
-                        row,
-                        idx,
-                        idx === frenchStandings.length - 1,
-                      ),
-                    )}
-                  </Card>
+                {standingsSlice.map((row, idx) =>
+                  renderStandingRow(
+                    row,
+                    idx,
+                    idx === standingsSlice.length - 1,
+                  ),
                 )}
               </View>
-            ) : null}
-
-            <View>
-              <SectionHeader
-                title={`Parties des Français (${allFrenchGames.length})`}
-                accentColor={COLORS.french}
-              />
-              {allFrenchGames.length > 0 ? (
-                <View style={{ gap: 10 }}>
-                  {allFrenchGames.map(({ game, round }) => (
-                    <View key={`${round.id}-${game.id}`} style={{ gap: 4 }}>
-                      <Text
-                        style={{
-                          fontSize: 11,
-                          fontWeight: '700',
-                          color: COLORS.primary,
-                          paddingHorizontal: 2,
-                        }}
-                      >
-                        {round.nom}
-                      </Text>
-                      <GameRowCard
-                        game={game}
-                        spoilerHidden={spoilerActive}
-                        showBoardNumber
-                        onPress={() => handleGamePress(game.id, round.id)}
-                      />
-                    </View>
-                  ))}
-                </View>
-              ) : (
-                <EmptyState
-                  title="Aucune partie française"
-                  description="Aucune partie impliquant un joueur français n’est enregistrée."
-                />
-              )}
-            </View>
+            )}
           </View>
+        ) : !activeRound ? (
+          <EmptyState
+            title="Aucune donnée disponible"
+            description="Ce tournoi ne contient pas encore de parties ou de classement."
+          />
         ) : null}
       </ScrollView>
     </SafeAreaView>

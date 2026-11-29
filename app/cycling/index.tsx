@@ -1,25 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   RefreshControl,
   ScrollView,
   Text,
   TextInput,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import {
-  Calendar,
   ChevronDown,
   ChevronRight,
   ChevronUp,
   EyeOff,
   Search,
-  Sparkles,
-  Trophy,
   X,
 } from 'lucide-react-native';
 
@@ -49,7 +46,6 @@ import type {
 import { normalizeText } from '@/portals/http';
 import { usePreferences } from '@/store';
 import {
-  Badge,
   COLORS,
   Card,
   EmptyState,
@@ -64,35 +60,32 @@ import {
   type TabBarItem,
 } from '@/ui';
 
-const ACCENT = COLORS.cycling;
-const CALENDAR_PAGE_SIZE = 40;
+const ACCENT = '#6AA9FF';
+const ACCENT_SOFT = 'rgba(106, 169, 255, 0.16)';
+const SEG_BG = '#18202E';
+const SEG_ACTIVE = '#151C28';
+const OK_COLOR = '#34D399';
+const CALENDAR_PAGE_SIZE = 60;
 const RANKING_PAGE_SIZE = 50;
 
-type CyclingTabKey = 'latest' | 'calendar' | 'french_wins' | 'ranking';
+type CyclingTabKey = 'accueil' | 'courses' | 'classements';
+type CoursesSubView = 'resultats' | 'avenir';
+type ClassementsSubView = 'uci' | 'fdj';
 type CategoryFilter = 'all' | CyclingCategory;
-type StatusFilter = 'all' | 'ongoing' | 'finished' | 'upcoming';
 
 const MAIN_TABS: TabBarItem<CyclingTabKey>[] = [
-  { key: 'latest', label: 'Dernières' },
-  { key: 'calendar', label: 'Calendrier' },
-  { key: 'french_wins', label: 'Victoires FR' },
-  { key: 'ranking', label: 'UCI' },
+  { key: 'accueil', label: 'Accueil' },
+  { key: 'courses', label: 'Courses' },
+  { key: 'classements', label: 'Classements' },
 ];
 
 const CATEGORY_FILTER_OPTIONS: FilterChipOption<CategoryFilter>[] = [
-  { key: 'all', label: 'Tous', accentColor: ACCENT },
+  { key: 'all', label: 'Toutes', accentColor: ACCENT },
   ...CYCLING_CATEGORIES.map((cat) => ({
     key: cat as CategoryFilter,
     label: cat,
     accentColor: getCategoryMeta(cat).bgHex,
   })),
-];
-
-const STATUS_FILTER_OPTIONS: FilterChipOption<StatusFilter>[] = [
-  { key: 'all', label: 'Toutes' },
-  { key: 'ongoing', label: 'En cours', accentColor: COLORS.live },
-  { key: 'finished', label: 'Terminées' },
-  { key: 'upcoming', label: 'À venir', accentColor: COLORS.primary },
 ];
 
 const FRENCH_MONTHS_SHORT = [
@@ -108,6 +101,21 @@ const FRENCH_MONTHS_SHORT = [
   'oct.',
   'nov.',
   'déc.',
+] as const;
+
+const FRENCH_MONTHS_FULL = [
+  'Janvier',
+  'Février',
+  'Mars',
+  'Avril',
+  'Mai',
+  'Juin',
+  'Juillet',
+  'Août',
+  'Septembre',
+  'Octobre',
+  'Novembre',
+  'Décembre',
 ] as const;
 
 const DEFAULT_SEASON_OPTION: CyclingSeasonOption = {
@@ -129,31 +137,32 @@ function readSingleParam(value: string | string[] | undefined): string | undefin
 }
 
 function parseTabParam(value?: string): CyclingTabKey | null {
-  if (
-    value === 'latest' ||
-    value === 'calendar' ||
-    value === 'french_wins' ||
-    value === 'ranking'
-  ) {
-    return value;
+  if (!value) return null;
+  const v = value.toLowerCase();
+  if (v === 'accueil' || v === 'latest' || v === 'french_wins') {
+    return 'accueil';
+  }
+  if (v === 'courses' || v === 'calendar') {
+    return 'courses';
+  }
+  if (v === 'classements' || v === 'ranking' || v === 'uci') {
+    return 'classements';
   }
   return null;
 }
 
 function parseCategoryParam(value?: string): CategoryFilter | null {
-  if (!value) {
-    return null;
-  }
-  if (value.toLowerCase() === 'all') {
-    return 'all';
-  }
+  if (!value) return null;
+  if (value.toLowerCase() === 'all') return 'all';
   const exact = CYCLING_CATEGORIES.find(
     (cat) => cat.toLowerCase() === value.toLowerCase(),
   );
   return exact ?? null;
 }
 
-function parseIsoDate(iso?: string): { year: number; month: number; day: number } | null {
+function parseIsoDate(
+  iso?: string,
+): { year: number; month: number; day: number } | null {
   if (!iso) return null;
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso.trim());
   if (!match) return null;
@@ -164,21 +173,23 @@ function parseIsoDate(iso?: string): { year: number; month: number; day: number 
   return { year, month, day };
 }
 
+function formatShortDate(iso?: string): string {
+  const p = parseIsoDate(iso);
+  if (!p) return iso ?? '';
+  return `${p.day} ${FRENCH_MONTHS_SHORT[p.month - 1]}`;
+}
+
 function formatFrenchDate(iso?: string): string | null {
   const parsed = parseIsoDate(iso);
-  if (!parsed) {
-    return iso ?? null;
-  }
+  if (!parsed) return iso ?? null;
   return `${parsed.day} ${FRENCH_MONTHS_SHORT[parsed.month - 1]} ${parsed.year}`;
 }
 
-function formatDateRange(startDate?: string, endDate?: string): string | null {
+function formatCompactDateRange(startDate?: string, endDate?: string): string {
   const start = parseIsoDate(startDate);
   const end = parseIsoDate(endDate);
 
-  if (!start && !end) {
-    return startDate ?? endDate ?? null;
-  }
+  if (!start && !end) return startDate ?? endDate ?? '—';
   if (
     start &&
     (!end ||
@@ -186,21 +197,24 @@ function formatDateRange(startDate?: string, endDate?: string): string | null {
         start.month === end.month &&
         start.day === end.day))
   ) {
-    return `${start.day} ${FRENCH_MONTHS_SHORT[start.month - 1]} ${start.year}`;
+    return `${start.day} ${FRENCH_MONTHS_SHORT[start.month - 1]}`;
   }
   if (!start && end) {
-    return `${end.day} ${FRENCH_MONTHS_SHORT[end.month - 1]} ${end.year}`;
+    return `${end.day} ${FRENCH_MONTHS_SHORT[end.month - 1]}`;
   }
   if (start && end) {
     if (start.year === end.year && start.month === end.month) {
-      return `${start.day}–${end.day} ${FRENCH_MONTHS_SHORT[start.month - 1]} ${start.year}`;
+      return `${start.day}–${end.day} ${FRENCH_MONTHS_SHORT[start.month - 1]}`;
     }
-    if (start.year === end.year) {
-      return `${start.day} ${FRENCH_MONTHS_SHORT[start.month - 1]} – ${end.day} ${FRENCH_MONTHS_SHORT[end.month - 1]} ${start.year}`;
-    }
-    return `${start.day} ${FRENCH_MONTHS_SHORT[start.month - 1]} ${start.year} – ${end.day} ${FRENCH_MONTHS_SHORT[end.month - 1]} ${end.year}`;
+    return `${start.day} ${FRENCH_MONTHS_SHORT[start.month - 1]} – ${end.day} ${FRENCH_MONTHS_SHORT[end.month - 1]}`;
   }
-  return null;
+  return '—';
+}
+
+function getMonthHeader(iso?: string): string {
+  const p = parseIsoDate(iso);
+  if (!p) return 'DATE INCONNUE';
+  return `${FRENCH_MONTHS_FULL[p.month - 1].toUpperCase()} ${p.year}`;
 }
 
 function isRaceOngoingStatus(status?: string): boolean {
@@ -212,41 +226,137 @@ function isRaceOngoingStatus(status?: string): boolean {
   );
 }
 
-function isRaceUpcomingStatus(status?: string): boolean {
-  return (status ?? '').toLowerCase() === 'upcoming';
-}
-
 function matchesCategoryFilter(
   category: string | undefined,
   filter: CategoryFilter,
   raceId?: string,
   fdjRaceIds?: ReadonlySet<string>,
 ): boolean {
-  if (filter === 'all') {
-    return true;
-  }
-  if (filter === 'FDJ' && raceId && fdjRaceIds?.has(raceId)) {
-    return true;
-  }
-  if (!category) {
-    return false;
-  }
-  if (category === filter) {
-    return true;
-  }
-  const meta = getCategoryMeta(category);
-  return meta.key === filter;
+  if (filter === 'all') return true;
+  if (filter === 'FDJ' && raceId && fdjRaceIds?.has(raceId)) return true;
+  if (!category) return false;
+  if (category === filter) return true;
+  return getCategoryMeta(category).key === filter;
 }
 
 function formatPoints(points: number): string {
-  if (!Number.isFinite(points)) {
-    return '—';
-  }
+  if (!Number.isFinite(points)) return '—';
   const rounded = Math.round(points);
   if (Math.abs(points - rounded) < 0.05) {
-    return String(rounded);
+    return rounded.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   }
   return points.toFixed(1);
+}
+
+/* ---------- Shared Subcomponents ---------- */
+
+function SegmentedPillNav<T extends string>({
+  items,
+  activeKey,
+  onChange,
+}: {
+  items: { key: T; label: string }[];
+  activeKey: T;
+  onChange: (key: T) => void;
+}) {
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignSelf: 'flex-start',
+        backgroundColor: SEG_BG,
+        borderRadius: RADIUS.pill,
+        padding: 3,
+        gap: 2,
+      }}
+    >
+      {items.map((item) => {
+        const active = item.key === activeKey;
+        return (
+          <TouchableOpacity
+            key={item.key}
+            activeOpacity={0.78}
+            onPress={() => onChange(item.key)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            style={{
+              paddingHorizontal: 14,
+              paddingVertical: 7,
+              borderRadius: RADIUS.pill,
+              backgroundColor: active ? SEG_ACTIVE : 'transparent',
+            }}
+          >
+            <Text
+              style={[
+                TABULAR_NUMS,
+                {
+                  fontSize: 13,
+                  fontWeight: active ? '700' : '600',
+                  color: active ? COLORS.text : COLORS.textSecondary,
+                },
+              ]}
+            >
+              {item.label}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
+
+function ToggleSwitch({
+  label,
+  value,
+  onToggle,
+}: {
+  label: string;
+  value: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <TouchableOpacity
+      activeOpacity={0.78}
+      onPress={onToggle}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value }}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+      }}
+    >
+      <View
+        style={{
+          width: 34,
+          height: 20,
+          borderRadius: 99,
+          backgroundColor: value ? ACCENT : COLORS.border,
+          padding: 2,
+          justifyContent: 'center',
+          alignItems: value ? 'flex-end' : 'flex-start',
+        }}
+      >
+        <View
+          style={{
+            width: 16,
+            height: 16,
+            borderRadius: 8,
+            backgroundColor: '#FFFFFF',
+          }}
+        />
+      </View>
+      <Text
+        style={{
+          fontSize: 12.5,
+          fontWeight: '600',
+          color: COLORS.text,
+        }}
+      >
+        {label}
+      </Text>
+    </TouchableOpacity>
+  );
 }
 
 function MedalRankPill({ rank }: { rank: number }) {
@@ -287,28 +397,26 @@ function MedalRankPill({ rank }: { rank: number }) {
   );
 }
 
-interface SearchInputBarProps {
-  value: string;
-  onChangeText: (value: string) => void;
-  placeholder: string;
-}
-
 function SearchInputBar({
   value,
   onChangeText,
   placeholder,
-}: SearchInputBarProps) {
+}: {
+  value: string;
+  onChangeText: (value: string) => void;
+  placeholder: string;
+}) {
   return (
     <View
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: COLORS.surface,
+        backgroundColor: SEG_BG,
         borderWidth: 1,
         borderColor: COLORS.border,
-        borderRadius: RADIUS.tile,
-        paddingHorizontal: 12,
-        paddingVertical: 9,
+        borderRadius: RADIUS.sm,
+        paddingHorizontal: 10,
+        paddingVertical: 8,
       }}
     >
       <Search size={15} color={COLORS.textMuted} style={{ marginRight: 8 }} />
@@ -327,7 +435,8 @@ function SearchInputBar({
         }}
       />
       {value.length > 0 && (
-        <Pressable
+        <TouchableOpacity
+          activeOpacity={0.78}
           onPress={() => onChangeText('')}
           accessibilityRole="button"
           accessibilityLabel="Effacer la recherche"
@@ -340,272 +449,290 @@ function SearchInputBar({
           }}
         >
           <X size={13} color={COLORS.textSecondary} />
-        </Pressable>
+        </TouchableOpacity>
       )}
     </View>
   );
 }
 
-interface FdjStandingsCardProps {
-  data: FdjUnitedSeriesPayload;
-  expanded: boolean;
-  collapsible: boolean;
-  onToggle?: () => void;
-}
+/* ---------- Accueil: .une Hero Banner ---------- */
 
-function FdjStandingsCard({
-  data,
-  expanded,
-  collapsible,
-  onToggle,
-}: FdjStandingsCardProps) {
-  const rows = (data.individual ?? []).slice(0, 5);
-  if (rows.length === 0) {
-    return null;
-  }
+function FeaturedHeroBanner({
+  ongoingRace,
+  latestItem,
+  latestRaceMeta,
+  spoilerHidden,
+  onPress,
+}: {
+  ongoingRace?: CyclingRaceSummary;
+  latestItem?: CyclingLatestItem;
+  latestRaceMeta?: CyclingRaceSummary;
+  spoilerHidden: boolean;
+  onPress: () => void;
+}) {
+  if (!ongoingRace && !latestItem) return null;
+
+  const isOngoing = Boolean(ongoingRace);
+  const category = ongoingRace?.category ?? latestRaceMeta?.category;
+  const uciClass = ongoingRace?.uci_class ?? latestRaceMeta?.uci_class;
+  const catMeta = getCategoryMeta(category);
+  const flagEmoji = flagCodeToEmoji(
+    ongoingRace?.flag ??
+      ongoingRace?.country ??
+      latestRaceMeta?.flag ??
+      latestRaceMeta?.country,
+  );
+  const raceName = ongoingRace?.name ?? latestItem?.race_name ?? '';
+
+  const subText = ongoingRace
+    ? formatCompactDateRange(ongoingRace.start_date, ongoingRace.end_date)
+    : [
+        latestItem?.label?.trim() ||
+          (latestItem?.stage_number != null
+            ? formatStageChip(latestItem.stage_number)
+            : null),
+        latestItem?.date ? formatShortDate(latestItem.date) : null,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+
+  const isStageOngoing =
+    isOngoing &&
+    (ongoingRace?.race_type === 'stage_race' ||
+      (ongoingRace?.stages_total != null && ongoingRace.stages_total > 1));
+  const stagesDone = ongoingRace?.stages_done ?? 0;
+  const stagesTotal = ongoingRace?.stages_total ?? 0;
+  const progressPct =
+    stagesTotal > 0 ? Math.min(100, Math.round((stagesDone / stagesTotal) * 100)) : 0;
+
+  const featuredRider = ongoingRace?.leader ?? latestItem?.winner;
+  const featuredLabel = ongoingRace ? 'Leader' : 'Vainqueur';
 
   return (
-    <Card accentColor="#2563EB" compact>
-      <Pressable
-        onPress={collapsible ? onToggle : undefined}
-        disabled={!collapsible}
+    <TouchableOpacity
+      activeOpacity={0.85}
+      onPress={onPress}
+      accessibilityRole="button"
+      style={{
+        backgroundColor: catMeta.bgHex,
+        borderRadius: 14,
+        padding: 16,
+      }}
+    >
+      {/* Tag Pill */}
+      <View
+        style={{
+          alignSelf: 'flex-start',
+          backgroundColor: 'rgba(0, 0, 0, 0.30)',
+          borderRadius: RADIUS.pill,
+          paddingHorizontal: 8,
+          paddingVertical: 2.5,
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 10.5,
+            fontWeight: '800',
+            letterSpacing: 1,
+            color: '#FFFFFF',
+          }}
+        >
+          {isOngoing ? 'EN COURS' : 'DERNIER RÉSULTAT'}
+        </Text>
+      </View>
+
+      {/* Flag + 20px 800 White Race Name */}
+      <View
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          justifyContent: 'space-between',
+          gap: 8,
+          marginTop: 8,
         }}
       >
-        <View style={{ flex: 1, marginRight: 8 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-            <CategoryBadge category="FDJ" size="sm" />
-            <Text style={{ fontSize: 14, fontWeight: '700', color: COLORS.text }}>
-              FDJ United Series
+        {flagEmoji ? <Text style={{ fontSize: 18 }}>{flagEmoji}</Text> : null}
+        <Text
+          style={{
+            flex: 1,
+            fontSize: 20,
+            fontWeight: '800',
+            color: '#FFFFFF',
+            lineHeight: 24,
+            letterSpacing: -0.3,
+          }}
+          numberOfLines={2}
+        >
+          {raceName}
+        </Text>
+      </View>
+
+      {/* Dates + Translucent Category Badge */}
+      <View
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: 8,
+          marginTop: 5,
+        }}
+      >
+        {subText ? (
+          <Text
+            style={[
+              TABULAR_NUMS,
+              {
+                fontSize: 13.5,
+                fontWeight: '600',
+                color: 'rgba(255, 255, 255, 0.92)',
+              },
+            ]}
+          >
+            {subText}
+          </Text>
+        ) : null}
+
+        {(uciClass || category) ? (
+          <View
+            style={{
+              backgroundColor: 'rgba(0, 0, 0, 0.30)',
+              borderWidth: 1,
+              borderColor: 'rgba(255, 255, 255, 0.55)',
+              borderRadius: RADIUS.pill,
+              paddingHorizontal: 7,
+              paddingVertical: 1.5,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 10.5,
+                fontWeight: '700',
+                color: '#FFFFFF',
+              }}
+            >
+              {(uciClass && uciClass.trim()) || catMeta.shortLabel}
             </Text>
+          </View>
+        ) : null}
+      </View>
+
+      {/* White-on-dark 6px Progress Bar for Ongoing Stage Race */}
+      {isStageOngoing && stagesTotal > 0 && (
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
+            marginTop: 12,
+          }}
+        >
+          <View
+            style={{
+              flex: 1,
+              height: 6,
+              borderRadius: 3,
+              backgroundColor: 'rgba(0, 0, 0, 0.30)',
+              overflow: 'hidden',
+            }}
+          >
+            <View
+              style={{
+                width: `${progressPct}%`,
+                height: '100%',
+                backgroundColor: '#FFFFFF',
+                borderRadius: 3,
+              }}
+            />
           </View>
           <Text
             style={[
               TABULAR_NUMS,
-              { fontSize: 11.5, color: COLORS.textMuted, marginTop: 4 },
+              { fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
             ]}
           >
-            Classement individuel — Top {rows.length}
-            {data.updated
-              ? ` • MAJ ${formatFrenchDate(data.updated) ?? data.updated}`
-              : ''}
+            {stagesDone} / {stagesTotal} étapes
           </Text>
-        </View>
-        {collapsible && (
-          <View
-            style={{
-              width: 30,
-              height: 30,
-              borderRadius: RADIUS.sm,
-              backgroundColor: COLORS.surfaceElevated,
-              borderWidth: 1,
-              borderColor: COLORS.border,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            {expanded ? (
-              <ChevronUp size={15} color={COLORS.french} />
-            ) : (
-              <ChevronDown size={15} color={COLORS.french} />
-            )}
-          </View>
-        )}
-      </Pressable>
-
-      {expanded && (
-        <View
-          style={{
-            marginTop: 10,
-            paddingTop: 8,
-            borderTopWidth: 1,
-            borderTopColor: COLORS.borderSubtle,
-            gap: 7,
-          }}
-        >
-          {rows.map((row) => (
-            <View
-              key={`${row.rank}-${row.rider}`}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-              }}
-            >
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  flex: 1,
-                  marginRight: 10,
-                  minWidth: 0,
-                  gap: 8,
-                }}
-              >
-                <View style={{ width: 24, alignItems: 'center' }}>
-                  <MedalRankPill rank={row.rank} />
-                </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text
-                    style={{
-                      fontSize: 12.5,
-                      fontWeight: '700',
-                      color: COLORS.text,
-                    }}
-                    numberOfLines={1}
-                  >
-                    {row.rider}
-                  </Text>
-                  {row.team ? (
-                    <Text
-                      style={{ fontSize: 11, color: COLORS.textMuted }}
-                      numberOfLines={1}
-                    >
-                      {row.team}
-                    </Text>
-                  ) : null}
-                </View>
-              </View>
-              <View
-                style={{
-                  borderRadius: 6,
-                  backgroundColor: COLORS.surfaceElevated,
-                  borderWidth: 1,
-                  borderColor: COLORS.border,
-                  paddingHorizontal: 8,
-                  paddingVertical: 3,
-                }}
-              >
-                <Text
-                  style={[
-                    TABULAR_NUMS,
-                    { fontSize: 11.5, fontWeight: '700', color: COLORS.french },
-                  ]}
-                >
-                  {formatPoints(row.points)} pts
-                </Text>
-              </View>
-            </View>
-          ))}
         </View>
       )}
-    </Card>
-  );
-}
 
-interface UpcomingRaceCardProps {
-  race: CyclingUpcomingRace;
-}
-
-function UpcomingRaceCard({ race }: UpcomingRaceCardProps) {
-  const catMeta = getCategoryMeta(race.category);
-  const flagEmoji = flagCodeToEmoji(race.flag ?? race.country);
-  const dateLabel = formatDateRange(race.start_date, race.end_date);
-
-  return (
-    <Card
-      accentColor={catMeta.bgHex}
-      compact
-      style={{
-        paddingVertical: 10,
-        paddingHorizontal: 12,
-        borderRadius: RADIUS.tile,
-        opacity: 0.92,
-      }}
-    >
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'flex-start',
-          justifyContent: 'space-between',
-          gap: 8,
-        }}
-      >
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 7,
-            flex: 1,
-            minWidth: 0,
-          }}
-        >
-          {flagEmoji ? <Text style={{ fontSize: 16 }}>{flagEmoji}</Text> : null}
-          <Text
-            style={{
-              fontSize: 14.5,
-              fontWeight: '700',
-              color: COLORS.text,
-              flex: 1,
-              letterSpacing: -0.1,
-            }}
-            numberOfLines={2}
-          >
-            {race.name}
-          </Text>
-        </View>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 5,
-            flexShrink: 0,
-          }}
-        >
-          <CategoryBadge
-            category={race.category}
-            uciClass={race.uci_class}
-            size="sm"
-          />
-          <Badge variant="upcoming" label="À venir" />
-        </View>
-      </View>
-
-      {dateLabel ? (
-        <View
-          style={{
-            marginTop: 7,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 5,
-          }}
-        >
-          <Calendar size={12} color={COLORS.textMuted} />
-          <Text
-            style={[TABULAR_NUMS, { fontSize: 12, color: COLORS.textMuted }]}
-          >
-            {dateLabel}
-          </Text>
+      {/* Leader / Vainqueur Line */}
+      {featuredRider?.name ? (
+        <View style={{ marginTop: 12 }}>
+          {spoilerHidden ? (
+            <Text
+              style={{
+                fontSize: 13,
+                fontWeight: '600',
+                color: 'rgba(255, 255, 255, 0.85)',
+              }}
+            >
+              {featuredLabel} masqué (mode anti-spoiler)
+            </Text>
+          ) : (
+            <Text
+              style={{
+                fontSize: 14,
+                color: 'rgba(255, 255, 255, 0.92)',
+              }}
+              numberOfLines={1}
+            >
+              {featuredLabel} :{' '}
+              <Text style={{ fontWeight: '800', color: '#FFFFFF' }}>
+                {featuredRider.name}
+              </Text>
+              {featuredRider.team ? (
+                <Text
+                  style={{
+                    fontSize: 12.5,
+                    fontWeight: '600',
+                    color: 'rgba(255, 255, 255, 0.82)',
+                  }}
+                >
+                  {` · ${featuredRider.team}`}
+                </Text>
+              ) : null}
+            </Text>
+          )}
         </View>
       ) : null}
-    </Card>
+    </TouchableOpacity>
   );
 }
 
-interface LatestResultCardProps {
-  item: CyclingLatestItem;
-  spoilerHidden: boolean;
-  onPress: () => void;
-}
+/* ---------- Accueil: .rcard Latest Result Card ---------- */
 
 function LatestResultCard({
   item,
+  raceMeta,
   spoilerHidden,
   onPress,
-}: LatestResultCardProps) {
-  const dateLabel = formatFrenchDate(item.date);
+}: {
+  item: CyclingLatestItem;
+  raceMeta?: CyclingRaceSummary;
+  spoilerHidden: boolean;
+  onPress: () => void;
+}) {
+  const [summaryOpen, setSummaryOpen] = useState(false);
+
+  const catMeta = getCategoryMeta(raceMeta?.category);
+  const raceFlag = flagCodeToEmoji(raceMeta?.flag ?? raceMeta?.country);
+  const dateLabel = formatShortDate(item.date);
   const stageLabel =
     item.label?.trim() ||
     (item.stage_number != null ? formatStageChip(item.stage_number) : null);
+  const subline = [stageLabel, dateLabel].filter(Boolean).join(' · ');
 
   const winner = item.winner;
   const winnerFlag = winner
     ? flagCodeToEmoji(winner.flag ?? winner.nationality)
     : '';
+  const isFrenchWinner = Boolean(
+    winner?.is_french || winner?.nationality?.toUpperCase() === 'FRA',
+  );
+
   const bestFrench = item.best_french;
+  const showBestFrench = Boolean(
+    bestFrench?.rider?.name && bestFrench.rank !== 1,
+  );
 
   const spoilerResultText = (() => {
     const parts: string[] = [];
@@ -614,7 +741,7 @@ function LatestResultCard({
         `Vainqueur : ${winnerFlag ? `${winnerFlag} ` : ''}${winner.name}`,
       );
     }
-    if (bestFrench?.rider?.name) {
+    if (showBestFrench && bestFrench) {
       parts.push(
         `Meilleur FR : ${bestFrench.rider.name} (${formatRank(bestFrench.rank)})`,
       );
@@ -623,381 +750,377 @@ function LatestResultCard({
   })();
 
   return (
+    <View
+      style={{
+        backgroundColor: COLORS.surface,
+        borderWidth: 1,
+        borderColor: COLORS.border,
+        borderLeftWidth: 4,
+        borderLeftColor: raceMeta?.category ? catMeta.bgHex : COLORS.border,
+        borderRadius: RADIUS.card,
+        paddingVertical: 10,
+        paddingHorizontal: 12,
+      }}
+    >
+      <TouchableOpacity
+        activeOpacity={0.78}
+        onPress={onPress}
+        accessibilityRole="button"
+      >
+        {/* Flag + Bold Race Name + Category Badge */}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 6,
+          }}
+        >
+          {raceFlag ? <Text style={{ fontSize: 14 }}>{raceFlag}</Text> : null}
+          <Text
+            style={{
+              fontSize: 14.5,
+              fontWeight: '700',
+              color: COLORS.text,
+              flexShrink: 1,
+            }}
+            numberOfLines={2}
+          >
+            {item.race_name}
+          </Text>
+          {raceMeta?.category ? (
+            <CategoryBadge
+              category={raceMeta.category}
+              uciClass={raceMeta.uci_class}
+              size="sm"
+            />
+          ) : null}
+        </View>
+
+        {/* Stage / Date Subline */}
+        {subline ? (
+          <Text
+            style={[
+              TABULAR_NUMS,
+              { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
+            ]}
+          >
+            {subline}
+          </Text>
+        ) : null}
+
+        {/* Fixed-width uppercase VAINQUEUR / MEILLEUR FR lines */}
+        {(winner?.name || showBestFrench) && (
+          <View style={{ marginTop: 6, gap: 5 }}>
+            {spoilerHidden ? (
+              <SpoilerText
+                value={spoilerResultText}
+                hidden={true}
+                placeholder="Résultat masqué — toucher pour révéler"
+                className="text-xs"
+              />
+            ) : (
+              <>
+                {winner?.name ? (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        width: 76,
+                        flexShrink: 0,
+                        fontSize: 10,
+                        fontWeight: '700',
+                        textTransform: 'uppercase',
+                        letterSpacing: 0.4,
+                        color: COLORS.textMuted,
+                      }}
+                    >
+                      VAINQUEUR
+                    </Text>
+                    {winnerFlag ? (
+                      <Text style={{ fontSize: 13 }}>{winnerFlag}</Text>
+                    ) : null}
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 5,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 13,
+                            fontWeight: '700',
+                            color: COLORS.text,
+                            flexShrink: 1,
+                          }}
+                          numberOfLines={1}
+                        >
+                          {winner.name}
+                        </Text>
+                        {isFrenchWinner ? (
+                          <View
+                            style={{
+                              borderRadius: RADIUS.pill,
+                              backgroundColor: ACCENT_SOFT,
+                              borderWidth: 1,
+                              borderColor: ACCENT,
+                              paddingHorizontal: 5,
+                              paddingVertical: 0.5,
+                            }}
+                          >
+                            <Text
+                              style={{
+                                fontSize: 9.5,
+                                fontWeight: '700',
+                                color: ACCENT,
+                              }}
+                            >
+                              FR
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
+                      {winner.team ? (
+                        <Text
+                          style={{ fontSize: 11, color: COLORS.textMuted }}
+                          numberOfLines={1}
+                        >
+                          {winner.team}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </View>
+                ) : null}
+
+                {showBestFrench && bestFrench ? (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        width: 76,
+                        flexShrink: 0,
+                        fontSize: 10,
+                        fontWeight: '700',
+                        textTransform: 'uppercase',
+                        letterSpacing: 0.4,
+                        color: COLORS.textMuted,
+                      }}
+                    >
+                      MEILLEUR FR
+                    </Text>
+                    <Text style={{ fontSize: 13 }}>🇫🇷</Text>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text
+                        style={[
+                          TABULAR_NUMS,
+                          { fontSize: 12.5, color: COLORS.textSecondary },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        <Text style={{ fontWeight: '700', color: COLORS.text }}>
+                          {bestFrench.rider.name}
+                        </Text>
+                        {' · '}
+                        {formatRank(bestFrench.rank)}
+                        {bestFrench.classification === 'gc' ? ' au général' : ''}
+                      </Text>
+                    </View>
+                  </View>
+                ) : null}
+              </>
+            )}
+          </View>
+        )}
+      </TouchableOpacity>
+
+      {/* Collapsible "Résumé" toggle (collapsed by default, dashed top border, #6AA9FF trigger) */}
+      {!spoilerHidden && item.ai_summary ? (
+        <View
+          style={{
+            marginTop: 8,
+            paddingTop: 6,
+            borderTopWidth: 1,
+            borderStyle: 'dashed',
+            borderTopColor: COLORS.border,
+          }}
+        >
+          <TouchableOpacity
+            activeOpacity={0.78}
+            onPress={() => setSummaryOpen((prev) => !prev)}
+            accessibilityRole="button"
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 4,
+              paddingVertical: 2,
+            }}
+          >
+            {summaryOpen ? (
+              <ChevronDown size={13} color={ACCENT} />
+            ) : (
+              <ChevronRight size={13} color={ACCENT} />
+            )}
+            <Text
+              style={{
+                fontSize: 12.5,
+                fontWeight: '700',
+                color: ACCENT,
+              }}
+            >
+              Résumé
+            </Text>
+          </TouchableOpacity>
+          {summaryOpen && (
+            <Text
+              style={{
+                fontSize: 13,
+                color: COLORS.textSecondary,
+                lineHeight: 19,
+                marginTop: 5,
+              }}
+            >
+              {item.ai_summary}
+            </Text>
+          )}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/* ---------- Courses: Upcoming .cal-item Row ---------- */
+
+function UpcomingRaceRow({ race }: { race: CyclingUpcomingRace }) {
+  const catMeta = getCategoryMeta(race.category);
+  const flagEmoji = flagCodeToEmoji(race.flag ?? race.country);
+  const dateLabel = formatCompactDateRange(race.start_date, race.end_date);
+
+  return (
     <Card
-      onPress={onPress}
-      accentColor={ACCENT}
+      accentColor={catMeta.bgHex}
       compact
       style={{
         paddingVertical: 10,
         paddingHorizontal: 12,
-        borderRadius: RADIUS.tile,
+        borderRadius: RADIUS.card,
+        opacity: 0.6,
       }}
     >
       <View
         style={{
           flexDirection: 'row',
           alignItems: 'flex-start',
-          justifyContent: 'space-between',
-          gap: 8,
+          gap: 10,
         }}
       >
+        <Text
+          style={[
+            TABULAR_NUMS,
+            {
+              width: 66,
+              flexShrink: 0,
+              fontSize: 11.5,
+              fontWeight: '600',
+              color: COLORS.textMuted,
+              lineHeight: 16,
+              paddingTop: 2,
+            },
+          ]}
+        >
+          {dateLabel}
+        </Text>
+
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text
-            style={{
-              fontSize: 14.5,
-              fontWeight: '700',
-              color: COLORS.text,
-              letterSpacing: -0.1,
-            }}
-            numberOfLines={2}
-          >
-            {item.race_name}
-          </Text>
           <View
             style={{
-              marginTop: 5,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            {flagEmoji ? (
+              <Text style={{ fontSize: 14 }}>{flagEmoji}</Text>
+            ) : null}
+            <Text
+              style={{
+                fontSize: 14,
+                fontWeight: '600',
+                color: COLORS.text,
+                flex: 1,
+                lineHeight: 18,
+              }}
+              numberOfLines={2}
+            >
+              {race.name}
+            </Text>
+          </View>
+
+          <View
+            style={{
               flexDirection: 'row',
               flexWrap: 'wrap',
               alignItems: 'center',
-              gap: 7,
+              gap: 5,
+              marginTop: 4,
             }}
           >
-            {stageLabel ? (
-              <View
+            <CategoryBadge
+              category={race.category}
+              uciClass={race.uci_class}
+              size="sm"
+            />
+            <View
+              style={{
+                borderRadius: RADIUS.pill,
+                borderWidth: 1,
+                borderColor: COLORS.border,
+                backgroundColor: COLORS.surfaceElevated,
+                paddingHorizontal: 7,
+                paddingVertical: 1.5,
+              }}
+            >
+              <Text
                 style={{
-                  borderRadius: 6,
-                  backgroundColor: COLORS.warnSoft,
-                  borderWidth: 1,
-                  borderColor: 'rgba(245, 158, 11, 0.38)',
-                  paddingHorizontal: 7,
-                  paddingVertical: 2,
+                  fontSize: 10.5,
+                  fontWeight: '700',
+                  color: COLORS.textMuted,
                 }}
               >
-                <Text
-                  style={[
-                    TABULAR_NUMS,
-                    { fontSize: 11, fontWeight: '700', color: COLORS.warnText },
-                  ]}
-                >
-                  {stageLabel}
-                </Text>
-              </View>
-            ) : null}
-            {dateLabel ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <Calendar size={12} color={COLORS.textMuted} />
-                <Text
-                  style={[
-                    TABULAR_NUMS,
-                    { fontSize: 11.5, color: COLORS.textMuted },
-                  ]}
-                >
-                  {dateLabel}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-        </View>
-        <ChevronRight size={17} color={COLORS.placeholder} />
-      </View>
-
-      {(winner?.name || bestFrench?.rider?.name) && (
-        <View
-          style={{
-            marginTop: 9,
-            paddingTop: 8,
-            borderTopWidth: 1,
-            borderTopColor: COLORS.borderSubtle,
-          }}
-        >
-          {spoilerHidden ? (
-            <SpoilerText
-              value={spoilerResultText}
-              hidden={true}
-              placeholder="Résultat masqué — toucher pour révéler"
-              className="text-xs"
-            />
-          ) : (
-            <View style={{ gap: 5 }}>
-              {winner?.name ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Trophy size={12.5} color={ACCENT} />
-                  <Text style={{ fontSize: 12, color: COLORS.textMuted }}>
-                    Vainqueur :
-                  </Text>
-                  {winnerFlag ? (
-                    <Text style={{ fontSize: 12 }}>{winnerFlag}</Text>
-                  ) : null}
-                  <Text
-                    style={{
-                      fontSize: 12.5,
-                      fontWeight: '700',
-                      color: COLORS.text,
-                      flex: 1,
-                    }}
-                    numberOfLines={1}
-                  >
-                    {winner.name}
-                  </Text>
-                </View>
-              ) : null}
-
-              {bestFrench?.rider?.name ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <View
-                    style={{
-                      borderRadius: 4,
-                      backgroundColor: COLORS.frenchSoft,
-                      borderWidth: 1,
-                      borderColor: 'rgba(96, 165, 250, 0.38)',
-                      paddingHorizontal: 5,
-                      paddingVertical: 1,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 9.5,
-                        fontWeight: '800',
-                        color: COLORS.french,
-                      }}
-                    >
-                      FR
-                    </Text>
-                  </View>
-                  <Text
-                    style={[
-                      TABULAR_NUMS,
-                      { fontSize: 12, color: COLORS.textSecondary, flex: 1 },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    Meilleur FR :{' '}
-                    <Text style={{ fontWeight: '700', color: COLORS.text }}>
-                      {bestFrench.rider.name}
-                    </Text>{' '}
-                    ({formatRank(bestFrench.rank)})
-                  </Text>
-                </View>
-              ) : null}
+                à venir
+              </Text>
             </View>
-          )}
-        </View>
-      )}
-
-      {!spoilerHidden && item.ai_summary ? (
-        <View
-          style={{
-            marginTop: 8,
-            paddingTop: 7,
-            borderTopWidth: 1,
-            borderTopColor: COLORS.borderSubtle,
-            flexDirection: 'row',
-            alignItems: 'flex-start',
-            gap: 6,
-          }}
-        >
-          <Sparkles size={12} color={COLORS.warnText} style={{ marginTop: 2 }} />
-          <Text
-            style={{
-              fontSize: 12,
-              color: COLORS.textMuted,
-              lineHeight: 17,
-              flex: 1,
-            }}
-            numberOfLines={2}
-          >
-            {item.ai_summary}
-          </Text>
-        </View>
-      ) : null}
-    </Card>
-  );
-}
-
-interface FrenchWinCardProps {
-  win: CyclingFrenchWin;
-  spoilerHidden: boolean;
-  onPressRider?: () => void;
-  onPressRace: () => void;
-}
-
-function FrenchWinCard({
-  win,
-  spoilerHidden,
-  onPressRider,
-  onPressRace,
-}: FrenchWinCardProps) {
-  const dateLabel = formatFrenchDate(win.date);
-  const stageLabel =
-    win.label?.trim() ||
-    (win.stage_number != null ? formatStageChip(win.stage_number) : null);
-
-  return (
-    <Card
-      accentColor={COLORS.french}
-      highlightFrench
-      compact
-      style={{
-        paddingVertical: 10,
-        paddingHorizontal: 12,
-        borderRadius: RADIUS.tile,
-      }}
-    >
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8,
-          marginBottom: 6,
-        }}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text style={{ fontSize: 15 }}>🇫🇷</Text>
-          {dateLabel ? (
-            <Text
-              style={[TABULAR_NUMS, { fontSize: 11.5, color: COLORS.textMuted }]}
-            >
-              {dateLabel}
-            </Text>
-          ) : null}
-        </View>
-        {stageLabel ? (
-          <View
-            style={{
-              borderRadius: 6,
-              backgroundColor: COLORS.warnSoft,
-              borderWidth: 1,
-              borderColor: 'rgba(245, 158, 11, 0.38)',
-              paddingHorizontal: 7,
-              paddingVertical: 2,
-            }}
-          >
-            <Text
-              style={[
-                TABULAR_NUMS,
-                { fontSize: 11, fontWeight: '700', color: COLORS.warnText },
-              ]}
-            >
-              {stageLabel}
-            </Text>
           </View>
-        ) : null}
+        </View>
       </View>
-
-      {spoilerHidden ? (
-        <View style={{ marginBottom: 8 }}>
-          <SpoilerText
-            value={`Vainqueur : ${win.rider}`}
-            hidden={true}
-            placeholder="Vainqueur masqué — toucher pour révéler"
-            className="text-xs"
-          />
-        </View>
-      ) : onPressRider ? (
-        <Pressable
-          onPress={onPressRider}
-          style={({ pressed }) => ({
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            paddingVertical: 3,
-            marginBottom: 6,
-            opacity: pressed ? 0.75 : 1,
-          })}
-        >
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 7,
-              flex: 1,
-              minWidth: 0,
-            }}
-          >
-            <Trophy size={14} color={ACCENT} />
-            <Text
-              style={{
-                fontSize: 15,
-                fontWeight: '700',
-                color: COLORS.warnText,
-                flex: 1,
-              }}
-              numberOfLines={1}
-            >
-              {win.rider}
-            </Text>
-          </View>
-          <ChevronRight size={15} color={ACCENT} />
-        </Pressable>
-      ) : (
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 7,
-            paddingVertical: 3,
-            marginBottom: 6,
-          }}
-        >
-          <Trophy size={14} color={ACCENT} />
-          <Text
-            style={{
-              fontSize: 15,
-              fontWeight: '700',
-              color: COLORS.text,
-              flex: 1,
-            }}
-            numberOfLines={1}
-          >
-            {win.rider}
-          </Text>
-        </View>
-      )}
-
-      <Pressable
-        onPress={onPressRace}
-        style={({ pressed }) => ({
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingTop: 7,
-          borderTopWidth: 1,
-          borderTopColor: COLORS.borderSubtle,
-          opacity: pressed ? 0.75 : 1,
-        })}
-      >
-        <Text
-          style={{
-            fontSize: 12.5,
-            fontWeight: '600',
-            color: COLORS.textSecondary,
-            flex: 1,
-            marginRight: 8,
-          }}
-          numberOfLines={2}
-        >
-          {win.race_name}
-        </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-          <Text style={{ fontSize: 11, fontWeight: '600', color: COLORS.textMuted }}>
-            Course
-          </Text>
-          <ChevronRight size={14} color={COLORS.textMuted} />
-        </View>
-      </Pressable>
     </Card>
   );
 }
 
-interface RankingRowItemProps {
+/* ---------- Classements: UCI Ranking Row ---------- */
+
+function RankingRowItem({
+  row,
+  index,
+  isLast,
+  onPress,
+}: {
   row: CyclingRankingRow;
   index: number;
   isLast: boolean;
   onPress: () => void;
-}
-
-function RankingRowItem({ row, index, isLast, onPress }: RankingRowItemProps) {
+}) {
   const flag = flagCodeToEmoji(row.nationality);
   const displayName = row.name || row.rider;
   const isFrench = row.nationality?.toUpperCase() === 'FRA';
@@ -1008,79 +1131,44 @@ function RankingRowItem({ row, index, isLast, onPress }: RankingRowItemProps) {
       : null;
 
   return (
-    <Pressable
+    <TouchableOpacity
+      activeOpacity={0.78}
       onPress={onPress}
-      style={({ pressed }) => ({
+      style={{
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 10,
-        paddingVertical: 9,
-        backgroundColor: pressed
-          ? COLORS.surfaceHover
-          : isFrench
-            ? COLORS.frenchSoft
-            : index % 2 === 1
-              ? COLORS.zebra
-              : 'transparent',
+        paddingVertical: 8.5,
+        backgroundColor: isFrench
+          ? ACCENT_SOFT
+          : index % 2 === 1
+            ? COLORS.zebra
+            : 'transparent',
         borderLeftWidth: isFrench ? 3 : 0,
-        borderLeftColor: isFrench ? COLORS.french : 'transparent',
+        borderLeftColor: isFrench ? ACCENT : 'transparent',
         paddingLeft: isFrench ? 7 : 10,
         borderBottomWidth: isLast ? 0 : 1,
         borderBottomColor: COLORS.borderSubtle,
-      })}
+      }}
     >
       {/* Rank Medal + Delta */}
-      <View style={{ width: 44, alignItems: 'center', marginRight: 6 }}>
+      <View style={{ width: 42, alignItems: 'center', marginRight: 6 }}>
         <MedalRankPill rank={row.rank} />
-        {delta !== null ? (
-          delta > 0 ? (
-            <Text
-              style={[
-                TABULAR_NUMS,
-                {
-                  fontSize: 10,
-                  fontWeight: '700',
-                  color: COLORS.winText,
-                  marginTop: 2,
-                },
-              ]}
-            >
-              ▲{delta}
-            </Text>
-          ) : delta < 0 ? (
-            <Text
-              style={[
-                TABULAR_NUMS,
-                {
-                  fontSize: 10,
-                  fontWeight: '700',
-                  color: COLORS.lossText,
-                  marginTop: 2,
-                },
-              ]}
-            >
-              ▼{Math.abs(delta)}
-            </Text>
-          ) : (
-            <Text
-              style={[
-                TABULAR_NUMS,
-                { fontSize: 10, color: COLORS.placeholder, marginTop: 2 },
-              ]}
-            >
-              —
-            </Text>
-          )
-        ) : (
+        {delta !== null && delta !== 0 ? (
           <Text
             style={[
               TABULAR_NUMS,
-              { fontSize: 10, color: COLORS.placeholder, marginTop: 2 },
+              {
+                fontSize: 9.5,
+                fontWeight: '700',
+                color: delta > 0 ? OK_COLOR : COLORS.lossText,
+                marginTop: 1,
+              },
             ]}
           >
-            —
+            {delta > 0 ? `▲${delta}` : `▼${Math.abs(delta)}`}
           </Text>
-        )}
+        ) : null}
       </View>
 
       {/* Flag */}
@@ -1088,37 +1176,16 @@ function RankingRowItem({ row, index, isLast, onPress }: RankingRowItemProps) {
 
       {/* Rider + Team */}
       <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-          <Text
-            style={{
-              fontSize: 13.5,
-              fontWeight: row.rank <= 3 ? '700' : '600',
-              color: COLORS.text,
-              flexShrink: 1,
-            }}
-            numberOfLines={1}
-          >
-            {displayName}
-          </Text>
-          {isFrench ? (
-            <View
-              style={{
-                borderRadius: 4,
-                backgroundColor: COLORS.frenchSoft,
-                borderWidth: 1,
-                borderColor: 'rgba(96, 165, 250, 0.38)',
-                paddingHorizontal: 4,
-                paddingVertical: 0.5,
-              }}
-            >
-              <Text
-                style={{ fontSize: 9, fontWeight: '800', color: COLORS.french }}
-              >
-                FR
-              </Text>
-            </View>
-          ) : null}
-        </View>
+        <Text
+          style={{
+            fontSize: 13.5,
+            fontWeight: row.rank <= 3 ? '700' : '600',
+            color: COLORS.text,
+          }}
+          numberOfLines={1}
+        >
+          {displayName}
+        </Text>
         {row.team ? (
           <Text
             style={{ fontSize: 11.5, color: COLORS.textMuted, marginTop: 1 }}
@@ -1129,25 +1196,242 @@ function RankingRowItem({ row, index, isLast, onPress }: RankingRowItemProps) {
         ) : null}
       </View>
 
-      {/* Points */}
+      {/* Bold White Points */}
       <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
         <Text
           style={[
             TABULAR_NUMS,
-            { fontSize: 13.5, fontWeight: '800', color: COLORS.warnText },
+            { fontSize: 13.5, fontWeight: '700', color: COLORS.text },
           ]}
         >
           {formatPoints(row.points)}
         </Text>
         <Text style={{ fontSize: 10, color: COLORS.textMuted }}>pts</Text>
       </View>
-    </Pressable>
+    </TouchableOpacity>
   );
 }
 
-type CalendarDisplayItem =
-  | { kind: 'race'; key: string; race: CyclingRaceSummary }
-  | { kind: 'upcoming'; key: string; upcoming: CyclingUpcomingRace };
+/* ---------- Classements: FDJ United Series View ---------- */
+
+function FdjUnitedSeriesView({
+  data,
+  racesById,
+  onOpenRace,
+}: {
+  data?: FdjUnitedSeriesPayload | null;
+  racesById: Map<string, CyclingRaceSummary>;
+  onOpenRace: (raceId: string) => void;
+}) {
+  if (!data) {
+    return (
+      <EmptyState
+        title="FDJ United Series indisponible"
+        description="Le classement FDJ United Series n’est pas encore publié pour cette saison."
+      />
+    );
+  }
+
+  const indiv = data.individual ?? [];
+  const races = data.races ?? [];
+
+  return (
+    <View style={{ gap: 16 }}>
+      <View>
+        <SectionHeader
+          title={`Classement individuel${data.updated ? ` · ${formatFrenchDate(data.updated) ?? data.updated}` : ''}`}
+          accentColor={ACCENT}
+        />
+        {indiv.length === 0 ? (
+          <EmptyState
+            title="Classement non publié"
+            description="Aucun classement individuel FDJ United Series disponible."
+          />
+        ) : (
+          <View
+            style={{
+              borderRadius: RADIUS.card,
+              overflow: 'hidden',
+              borderWidth: 1,
+              borderColor: COLORS.border,
+              backgroundColor: COLORS.surface,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingHorizontal: 10,
+                paddingVertical: 8,
+                backgroundColor: SEG_BG,
+                borderBottomWidth: 1,
+                borderBottomColor: COLORS.border,
+              }}
+            >
+              <Text
+                style={{
+                  width: 38,
+                  textAlign: 'center',
+                  fontSize: 10.5,
+                  fontWeight: '700',
+                  textTransform: 'uppercase',
+                  color: COLORS.textMuted,
+                }}
+              >
+                Rang
+              </Text>
+              <Text
+                style={{
+                  flex: 1,
+                  fontSize: 10.5,
+                  fontWeight: '700',
+                  textTransform: 'uppercase',
+                  color: COLORS.textMuted,
+                }}
+              >
+                Coureur
+              </Text>
+              <Text
+                style={{
+                  fontSize: 10.5,
+                  fontWeight: '700',
+                  textTransform: 'uppercase',
+                  color: COLORS.textMuted,
+                }}
+              >
+                Points
+              </Text>
+            </View>
+            {indiv.map((row, idx) => (
+              <View
+                key={`${row.rank}-${row.rider}-${idx}`}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  paddingHorizontal: 10,
+                  paddingVertical: 8.5,
+                  backgroundColor: idx % 2 === 1 ? COLORS.zebra : 'transparent',
+                  borderBottomWidth: idx === indiv.length - 1 ? 0 : 1,
+                  borderBottomColor: COLORS.borderSubtle,
+                }}
+              >
+                <View style={{ width: 38, alignItems: 'center' }}>
+                  <MedalRankPill rank={row.rank} />
+                </View>
+                <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
+                  <Text
+                    style={{
+                      fontSize: 13.5,
+                      fontWeight: '600',
+                      color: COLORS.text,
+                    }}
+                    numberOfLines={1}
+                  >
+                    {row.rider}
+                  </Text>
+                  {row.team ? (
+                    <Text
+                      style={{ fontSize: 11.5, color: COLORS.textMuted }}
+                      numberOfLines={1}
+                    >
+                      {row.team}
+                    </Text>
+                  ) : null}
+                </View>
+                <Text
+                  style={[
+                    TABULAR_NUMS,
+                    { fontSize: 13.5, fontWeight: '700', color: COLORS.text },
+                  ]}
+                >
+                  {formatPoints(row.points)}{' '}
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontWeight: '500',
+                      color: COLORS.textMuted,
+                    }}
+                  >
+                    pts
+                  </Text>
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
+
+      {races.length > 0 && (
+        <View>
+          <SectionHeader title="Manches" accentColor={ACCENT} />
+          <View style={{ gap: 6 }}>
+            {races.map((m, idx) => {
+              const hasRace = Boolean(m.race_id && racesById.has(m.race_id));
+              return (
+                <Card
+                  key={`${m.name}-${idx}`}
+                  accentColor="#2563EB"
+                  compact
+                  onPress={
+                    hasRace && m.race_id
+                      ? () => onOpenRace(m.race_id!)
+                      : undefined
+                  }
+                  style={{
+                    paddingVertical: 10,
+                    paddingHorizontal: 12,
+                    borderRadius: RADIUS.card,
+                    opacity: hasRace ? 1 : 0.6,
+                  }}
+                >
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 10,
+                    }}
+                  >
+                    <Text
+                      style={[
+                        TABULAR_NUMS,
+                        {
+                          width: 66,
+                          fontSize: 11.5,
+                          fontWeight: '600',
+                          color: COLORS.textMuted,
+                        },
+                      ]}
+                    >
+                      {formatShortDate(m.date)}
+                    </Text>
+                    <Text
+                      style={{
+                        flex: 1,
+                        fontSize: 13.5,
+                        fontWeight: '700',
+                        color: COLORS.text,
+                      }}
+                      numberOfLines={2}
+                    >
+                      {m.name}
+                    </Text>
+                    {hasRace ? (
+                      <ChevronRight size={15} color={COLORS.textMuted} />
+                    ) : null}
+                  </View>
+                </Card>
+              );
+            })}
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
+/* ---------- Main Screen ---------- */
+
+type MonthGroup<T> = { month: string; items: T[] };
 
 export default function CyclingHubScreen() {
   const router = useRouter();
@@ -1165,25 +1449,24 @@ export default function CyclingHubScreen() {
   const categoryParam = readSingleParam(params.category);
 
   const [activeTab, setActiveTab] = useState<CyclingTabKey>(
-    () => parseTabParam(tabParam) ?? 'latest',
+    () => parseTabParam(tabParam) ?? 'accueil',
   );
+  const [coursesSubView, setCoursesSubView] =
+    useState<CoursesSubView>('resultats');
+  const [classementsSubView, setClassementsSubView] =
+    useState<ClassementsSubView>('uci');
+
   const [selectedSeason, setSelectedSeason] = useState<number | null>(() => {
     if (!seasonParam) return null;
     const parsed = Number.parseInt(seasonParam, 10);
     return Number.isFinite(parsed) ? parsed : null;
   });
+  const [seasonDropdownOpen, setSeasonDropdownOpen] = useState(false);
 
-  // Calendar filters & pagination
-  const [calendarSearch, setCalendarSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>(
     () => parseCategoryParam(categoryParam) ?? 'all',
   );
-  const [selectedStatus, setSelectedStatus] = useState<StatusFilter>('all');
-  const [fdjExpanded, setFdjExpanded] = useState(false);
   const [calendarLimit, setCalendarLimit] = useState(CALENDAR_PAGE_SIZE);
-
-  // French wins filter
-  const [frenchWinsSearch, setFrenchWinsSearch] = useState('');
 
   // UCI ranking filters & pagination
   const [rankingSearch, setRankingSearch] = useState('');
@@ -1193,24 +1476,18 @@ export default function CyclingHubScreen() {
   // Sync URL search params when navigated via deep links
   useEffect(() => {
     const nextTab = parseTabParam(tabParam);
-    if (nextTab) {
-      setActiveTab(nextTab);
-    }
+    if (nextTab) setActiveTab(nextTab);
   }, [tabParam]);
 
   useEffect(() => {
     const nextCategory = parseCategoryParam(categoryParam);
-    if (nextCategory) {
-      setSelectedCategory(nextCategory);
-    }
+    if (nextCategory) setSelectedCategory(nextCategory);
   }, [categoryParam]);
 
   useEffect(() => {
     if (!seasonParam) return;
     const parsed = Number.parseInt(seasonParam, 10);
-    if (Number.isFinite(parsed)) {
-      setSelectedSeason(parsed);
-    }
+    if (Number.isFinite(parsed)) setSelectedSeason(parsed);
   }, [seasonParam]);
 
   // 1. Load available seasons
@@ -1233,15 +1510,12 @@ export default function CyclingHubScreen() {
   const selectedSeasonOption = useMemo<CyclingSeasonOption>(() => {
     if (selectedSeason !== null) {
       const matched = seasonsList.find((opt) => opt.season === selectedSeason);
-      if (matched) {
-        return matched;
-      }
+      if (matched) return matched;
     }
     const currentOpt = seasonsList.find((opt) => opt.isCurrent);
     return currentOpt ?? seasonsList[0] ?? DEFAULT_SEASON_OPTION;
   }, [seasonsList, selectedSeason]);
 
-  // Reset pagination when season or filters change
   useEffect(() => {
     setCalendarLimit(CALENDAR_PAGE_SIZE);
     setRankingLimit(RANKING_PAGE_SIZE);
@@ -1249,7 +1523,7 @@ export default function CyclingHubScreen() {
 
   useEffect(() => {
     setCalendarLimit(CALENDAR_PAGE_SIZE);
-  }, [calendarSearch, selectedCategory, selectedStatus]);
+  }, [selectedCategory, coursesSubView]);
 
   useEffect(() => {
     setRankingLimit(RANKING_PAGE_SIZE);
@@ -1274,7 +1548,7 @@ export default function CyclingHubScreen() {
       ),
   });
 
-  // 3. Load UCI ranking (enabled when on UCI tab)
+  // 3. Load UCI ranking (used on Accueil Top 10 and Classements tab)
   const {
     data: rankingData,
     isLoading: isRankingLoading,
@@ -1291,25 +1565,35 @@ export default function CyclingHubScreen() {
         season: selectedSeasonOption.season,
         source: selectedSeasonOption.source,
       }),
-    enabled: activeTab === 'ranking',
+    enabled: activeTab === 'accueil' || activeTab === 'classements',
   });
 
   const handleRefresh = useCallback(() => {
     void refetchSeasons();
     void refetchIndex();
-    if (activeTab === 'ranking') {
+    if (activeTab === 'accueil' || activeTab === 'classements') {
       void refetchRanking();
     }
   }, [activeTab, refetchIndex, refetchRanking, refetchSeasons]);
 
   const isRefreshing =
-    isIndexRefetching || (activeTab === 'ranking' && isRankingRefetching);
+    isIndexRefetching ||
+    ((activeTab === 'accueil' || activeTab === 'classements') &&
+      isRankingRefetching);
 
   // Derived data from seasonIndex
   const allRaces = useMemo<CyclingRaceSummary[]>(
     () => (Array.isArray(seasonIndex?.races) ? seasonIndex.races : []),
     [seasonIndex],
   );
+
+  const racesById = useMemo(() => {
+    const map = new Map<string, CyclingRaceSummary>();
+    for (const r of allRaces) {
+      map.set(r.id, r);
+    }
+    return map;
+  }, [allRaces]);
 
   const allUpcoming = useMemo<CyclingUpcomingRace[]>(
     () => (Array.isArray(seasonIndex?.upcoming) ? seasonIndex.upcoming : []),
@@ -1321,11 +1605,14 @@ export default function CyclingHubScreen() {
     [seasonIndex],
   );
 
-  const frenchWins = useMemo<CyclingFrenchWin[]>(
-    () =>
-      Array.isArray(seasonIndex?.french_wins) ? seasonIndex.french_wins : [],
-    [seasonIndex],
-  );
+  const frenchWins = useMemo<CyclingFrenchWin[]>(() => {
+    const list = Array.isArray(seasonIndex?.french_wins)
+      ? seasonIndex.french_wins
+      : [];
+    return [...list].sort((a, b) =>
+      (b.date ?? '').localeCompare(a.date ?? ''),
+    );
+  }, [seasonIndex]);
 
   const ongoingRaces = useMemo<CyclingRaceSummary[]>(
     () => allRaces.filter((race) => isRaceOngoingStatus(race.status)),
@@ -1337,113 +1624,83 @@ export default function CyclingHubScreen() {
     const refs = seasonIndex?.fdj_united_series?.races;
     if (Array.isArray(refs)) {
       for (const ref of refs) {
-        if (ref.race_id) {
-          ids.add(ref.race_id);
-        }
+        if (ref.race_id) ids.add(ref.race_id);
       }
     }
     return ids;
   }, [seasonIndex]);
 
-  // Filtered calendar items
-  const filteredCalendarItems = useMemo<CalendarDisplayItem[]>(() => {
-    const query = normalizeText(calendarSearch);
-    const items: CalendarDisplayItem[] = [];
-
-    const includeRaces = selectedStatus !== 'upcoming';
-    const includeUpcomingRacesFromRaces =
-      selectedStatus === 'all' || selectedStatus === 'upcoming';
-
-    for (const race of allRaces) {
-      const ongoing = isRaceOngoingStatus(race.status);
-      const upcoming = isRaceUpcomingStatus(race.status);
-
-      if (selectedStatus === 'ongoing' && !ongoing) continue;
-      if (selectedStatus === 'finished' && (ongoing || upcoming)) continue;
-      if (selectedStatus === 'upcoming' && !upcoming) continue;
-      if (!includeRaces && !includeUpcomingRacesFromRaces) continue;
-
-      if (
-        !matchesCategoryFilter(
-          race.category,
-          selectedCategory,
-          race.id,
-          fdjRaceIds,
-        )
-      ) {
-        continue;
-      }
-
-      if (query) {
-        const haystack = normalizeText(
-          `${race.name} ${race.country ?? ''} ${race.uci_class ?? ''} ${race.winner?.name ?? ''} ${race.leader?.name ?? ''}`,
-        );
-        if (!haystack.includes(query)) {
-          continue;
-        }
-      }
-
-      items.push({ kind: 'race', key: `race-${race.id}`, race });
-    }
-
-    if (selectedStatus === 'all' || selectedStatus === 'upcoming') {
-      allUpcoming.forEach((upcoming, idx) => {
-        if (
-          !matchesCategoryFilter(
-            upcoming.category,
-            selectedCategory,
-            upcoming.id,
-            fdjRaceIds,
-          )
-        ) {
-          return;
-        }
-
-        if (query) {
-          const haystack = normalizeText(
-            `${upcoming.name} ${upcoming.country ?? ''} ${upcoming.uci_class ?? ''}`,
-          );
-          if (!haystack.includes(query)) {
-            return;
-          }
-        }
-
-        items.push({
-          kind: 'upcoming',
-          key: `upcoming-${upcoming.id ?? upcoming.name}-${idx}`,
-          upcoming,
-        });
-      });
-    }
-
-    return items;
-  }, [
-    allRaces,
-    allUpcoming,
-    calendarSearch,
-    fdjRaceIds,
-    selectedCategory,
-    selectedStatus,
-  ]);
-
-  const visibleCalendarItems = useMemo(
-    () => filteredCalendarItems.slice(0, calendarLimit),
-    [filteredCalendarItems, calendarLimit],
+  // Accueil derived lists (no duplicate between .une hero and Derniers résultats)
+  const heroOngoing = ongoingRaces[0];
+  const heroLatest = heroOngoing ? undefined : latestItems[0];
+  const otherOngoing = ongoingRaces.slice(1);
+  const accueilLatest = useMemo(
+    () => latestItems.slice(heroLatest ? 1 : 0, 6),
+    [latestItems, heroLatest],
+  );
+  const topFrenchWins = useMemo(() => frenchWins.slice(0, 5), [frenchWins]);
+  const top10Uci = useMemo(
+    () => (Array.isArray(rankingData?.rows) ? rankingData.rows.slice(0, 10) : []),
+    [rankingData],
   );
 
-  // Filtered French wins
-  const filteredFrenchWins = useMemo<CyclingFrenchWin[]>(() => {
-    const query = normalizeText(frenchWinsSearch);
-    if (!query) {
-      return frenchWins;
-    }
-    return frenchWins.filter((win) => {
-      const haystack = normalizeText(
-        `${win.rider} ${win.race_name} ${win.label ?? ''}`,
+  // Courses tab: filtered & sorted races or upcoming, grouped by month
+  const filteredResultsRaces = useMemo<CyclingRaceSummary[]>(() => {
+    return allRaces
+      .filter((r) =>
+        matchesCategoryFilter(r.category, selectedCategory, r.id, fdjRaceIds),
+      )
+      .sort(
+        (a, b) =>
+          (b.start_date ?? '').localeCompare(a.start_date ?? '') ||
+          (a.name ?? '').localeCompare(b.name ?? ''),
       );
-      return haystack.includes(query);
-    });
-  }, [frenchWins, frenchWinsSearch]);
+  }, [allRaces, selectedCategory, fdjRaceIds]);
+
+  const filteredUpcomingRaces = useMemo<CyclingUpcomingRace[]>(() => {
+    return allUpcoming
+      .filter((u) =>
+        matchesCategoryFilter(u.category, selectedCategory, u.id, fdjRaceIds),
+      )
+      .sort((a, b) => (a.start_date ?? '').localeCompare(b.start_date ?? ''));
+  }, [allUpcoming, selectedCategory, fdjRaceIds]);
+
+  const groupedResultsByMonth = useMemo<MonthGroup<CyclingRaceSummary>[]>(() => {
+    const visible = filteredResultsRaces.slice(0, calendarLimit);
+    const groups: MonthGroup<CyclingRaceSummary>[] = [];
+    for (const race of visible) {
+      const month = getMonthHeader(race.start_date);
+      const last = groups[groups.length - 1];
+      if (!last || last.month !== month) {
+        groups.push({ month, items: [race] });
+      } else {
+        last.items.push(race);
+      }
+    }
+    return groups;
+  }, [filteredResultsRaces, calendarLimit]);
+
+  const groupedUpcomingByMonth = useMemo<
+    MonthGroup<CyclingUpcomingRace>[]
+  >(() => {
+    const visible = filteredUpcomingRaces.slice(0, calendarLimit);
+    const groups: MonthGroup<CyclingUpcomingRace>[] = [];
+    for (const u of visible) {
+      const month = getMonthHeader(u.start_date);
+      const last = groups[groups.length - 1];
+      if (!last || last.month !== month) {
+        groups.push({ month, items: [u] });
+      } else {
+        last.items.push(u);
+      }
+    }
+    return groups;
+  }, [filteredUpcomingRaces, calendarLimit]);
+
+  const activeCoursesTotal =
+    coursesSubView === 'avenir'
+      ? filteredUpcomingRaces.length
+      : filteredResultsRaces.length;
 
   // Filtered UCI ranking rows
   const filteredRankingRows = useMemo<CyclingRankingRow[]>(() => {
@@ -1454,9 +1711,7 @@ export default function CyclingHubScreen() {
       if (frenchOnlyRanking && row.nationality?.toUpperCase() !== 'FRA') {
         return false;
       }
-      if (!query) {
-        return true;
-      }
+      if (!query) return true;
       const haystack = normalizeText(
         `${row.name} ${row.rider} ${row.team ?? ''} ${row.nationality ?? ''}`,
       );
@@ -1469,190 +1724,67 @@ export default function CyclingHubScreen() {
     [filteredRankingRows, rankingLimit],
   );
 
-  // Header subtitle
-  const totalSeasonRaces =
-    allRaces.length + allUpcoming.length ||
-    selectedSeasonOption.racesCount ||
-    0;
+  const openRace = useCallback(
+    (raceId: string, stage?: number | 'final') => {
+      router.push(
+        buildRaceDeepLink(raceId, {
+          season: selectedSeasonOption.season,
+          source: selectedSeasonOption.source,
+          stage,
+        }) as Href,
+      );
+    },
+    [router, selectedSeasonOption.season, selectedSeasonOption.source],
+  );
+
+  const openRider = useCallback(
+    (riderId: string) => {
+      router.push(
+        buildRiderDeepLink(riderId, {
+          season: selectedSeasonOption.season,
+        }) as Href,
+      );
+    },
+    [router, selectedSeasonOption.season],
+  );
 
   const headerSubtitle = spoilerHidden
     ? `Saison ${selectedSeasonOption.season} • Résultats masqués`
-    : totalSeasonRaces > 0
-      ? `Saison ${selectedSeasonOption.season} • ${totalSeasonRaces} course${totalSeasonRaces > 1 ? 's' : ''}`
-      : `Saison ${selectedSeasonOption.season}`;
-
-  const hasFdjStandings = Boolean(
-    seasonIndex?.fdj_united_series?.individual &&
-      seasonIndex.fdj_united_series.individual.length > 0,
-  );
-
-  const [seasonPickerOpen, setSeasonPickerOpen] = useState(false);
+    : `Saison ${selectedSeasonOption.season}`;
 
   return (
     <SafeAreaView
       style={{ flex: 1, backgroundColor: COLORS.bg }}
       edges={['top', 'left', 'right']}
     >
-      {/* Compact Header with Season Selector Pill on right */}
+      {/* Header */}
       <ScreenHeader
-        title="Cyclisme"
+        title="Courses cyclistes"
         subtitle={headerSubtitle}
         onBack={() => router.back()}
         accentColor={ACCENT}
         bordered={false}
         rightSlot={
-          <>
-            {spoilerHidden && (
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  borderRadius: RADIUS.pill,
-                  backgroundColor: COLORS.warnSoft,
-                  borderWidth: 1,
-                  borderColor: 'rgba(245, 158, 11, 0.38)',
-                  paddingHorizontal: 8,
-                  paddingVertical: 5,
-                }}
-              >
-                <EyeOff size={12} color={ACCENT} />
-              </View>
-            )}
-            <Pressable
-              onPress={() => setSeasonPickerOpen((prev) => !prev)}
-              accessibilityRole="button"
-              accessibilityLabel={`Changer de saison (${selectedSeasonOption.season})`}
-              style={({ pressed }) => ({
+          spoilerHidden ? (
+            <View
+              style={{
                 flexDirection: 'row',
                 alignItems: 'center',
-                gap: 5,
                 borderRadius: RADIUS.pill,
+                backgroundColor: ACCENT_SOFT,
                 borderWidth: 1,
-                paddingHorizontal: 11,
-                paddingVertical: 6,
-                backgroundColor: seasonPickerOpen
-                  ? COLORS.warnSoft
-                  : pressed
-                    ? COLORS.surfaceElevated
-                    : COLORS.surface,
-                borderColor: seasonPickerOpen
-                  ? 'rgba(245, 158, 11, 0.50)'
-                  : COLORS.border,
-              })}
+                borderColor: ACCENT,
+                paddingHorizontal: 8,
+                paddingVertical: 5,
+              }}
             >
-              <Text
-                style={[
-                  TABULAR_NUMS,
-                  {
-                    fontSize: 12.5,
-                    fontWeight: '700',
-                    color: seasonPickerOpen ? COLORS.warnText : COLORS.text,
-                  },
-                ]}
-              >
-                {selectedSeasonOption.season}
-              </Text>
-              {isSeasonsLoading ? (
-                <ActivityIndicator size="small" color={ACCENT} />
-              ) : seasonPickerOpen ? (
-                <ChevronUp size={13} color={COLORS.warnText} />
-              ) : (
-                <ChevronDown size={13} color={COLORS.textMuted} />
-              )}
-            </Pressable>
-          </>
+              <EyeOff size={12} color={ACCENT} />
+            </View>
+          ) : undefined
         }
       />
 
-      {/* Collapsible Season Picker Strip */}
-      {seasonPickerOpen && (
-        <View
-          style={{
-            backgroundColor: COLORS.surfaceInset,
-            borderTopWidth: 1,
-            borderBottomWidth: 1,
-            borderColor: COLORS.border,
-          }}
-        >
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{
-              paddingHorizontal: 14,
-              paddingVertical: 8,
-              gap: 6,
-            }}
-          >
-            {seasonsList.map((option) => {
-              const isActive = option.season === selectedSeasonOption.season;
-              return (
-                <Pressable
-                  key={`${option.season}-${option.source}`}
-                  onPress={() => {
-                    setSelectedSeason(option.season);
-                    setSeasonPickerOpen(false);
-                  }}
-                  style={({ pressed }) => ({
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    borderRadius: RADIUS.pill,
-                    borderWidth: 1,
-                    paddingHorizontal: 12,
-                    paddingVertical: 5,
-                    backgroundColor: isActive
-                      ? COLORS.warnSoft
-                      : pressed
-                        ? COLORS.surfaceHover
-                        : COLORS.surface,
-                    borderColor: isActive
-                      ? 'rgba(245, 158, 11, 0.55)'
-                      : COLORS.border,
-                  })}
-                >
-                  <Text
-                    style={[
-                      TABULAR_NUMS,
-                      {
-                        fontSize: 12,
-                        fontWeight: '700',
-                        color: isActive ? COLORS.warnText : COLORS.textSecondary,
-                      },
-                    ]}
-                  >
-                    {option.season}
-                  </Text>
-                  {option.source === 'archive' && (
-                    <View
-                      style={{
-                        marginLeft: 5,
-                        borderRadius: 4,
-                        paddingHorizontal: 4,
-                        paddingVertical: 1,
-                        backgroundColor: isActive
-                          ? 'rgba(245, 158, 11, 0.25)'
-                          : COLORS.surfaceElevated,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontSize: 9,
-                          fontWeight: '700',
-                          textTransform: 'uppercase',
-                          color: isActive ? COLORS.warnText : COLORS.textMuted,
-                        }}
-                      >
-                        Arch.
-                      </Text>
-                    </View>
-                  )}
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </View>
-      )}
-
-      {/* 4 Main Underline Tabs */}
+      {/* 3-Tab Top Navigation (Accueil | Courses | Classements) */}
       <TabsBar
         tabs={MAIN_TABS}
         activeKey={activeTab}
@@ -1671,8 +1803,8 @@ export default function CyclingHubScreen() {
           />
         }
       >
-        {/* TAB 1: DERNIÈRES */}
-        {activeTab === 'latest' && (
+        {/* ================= TAB 1: ACCUEIL ================= */}
+        {activeTab === 'accueil' && (
           <View style={{ gap: 18 }}>
             {isIndexLoading && !seasonIndex ? (
               <Card style={{ alignItems: 'center', paddingVertical: 36 }}>
@@ -1683,78 +1815,186 @@ export default function CyclingHubScreen() {
                     { fontSize: 12, color: COLORS.textMuted, marginTop: 10 },
                   ]}
                 >
-                  Chargement des résultats {selectedSeasonOption.season}...
+                  Chargement de la saison {selectedSeasonOption.season}…
                 </Text>
               </Card>
             ) : (
               <>
-                {/* Ongoing Races Highlight */}
-                {ongoingRaces.length > 0 && (
+                {/* Featured .une Hero Banner */}
+                {(heroOngoing || heroLatest) && (
+                  <FeaturedHeroBanner
+                    ongoingRace={heroOngoing}
+                    latestItem={heroLatest}
+                    latestRaceMeta={
+                      heroLatest ? racesById.get(heroLatest.race_id) : undefined
+                    }
+                    spoilerHidden={spoilerHidden}
+                    onPress={() => {
+                      if (heroOngoing) {
+                        openRace(heroOngoing.id);
+                      } else if (heroLatest) {
+                        openRace(
+                          heroLatest.race_id,
+                          heroLatest.stage_number ?? 'final',
+                        );
+                      }
+                    }}
+                  />
+                )}
+
+                {/* Aussi en cours (if multiple ongoing races) */}
+                {otherOngoing.length > 0 && (
                   <View>
                     <SectionHeader
-                      title="En cours"
-                      accentColor={COLORS.live}
+                      title="Aussi en cours"
+                      accentColor={ACCENT}
                       rightSlot={
-                        <Badge
-                          variant="live"
-                          label={`${ongoingRaces.length} en cours`}
-                        />
+                        <TouchableOpacity
+                          activeOpacity={0.78}
+                          onPress={() => {
+                            setCoursesSubView('resultats');
+                            setActiveTab('courses');
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 12.5,
+                              fontWeight: '600',
+                              color: ACCENT,
+                            }}
+                          >
+                            Courses →
+                          </Text>
+                        </TouchableOpacity>
                       }
                     />
-                    <View style={{ gap: 9 }}>
-                      {ongoingRaces.map((race) => (
-                        <RaceCard
-                          key={`ongoing-${race.id}`}
-                          race={race}
-                          spoilerHidden={spoilerHidden}
-                          highlighted={true}
-                          onPress={() =>
-                            router.push(
-                              buildRaceDeepLink(race.id, {
-                                season: selectedSeasonOption.season,
-                                source: selectedSeasonOption.source,
-                              }) as Href,
-                            )
-                          }
-                        />
-                      ))}
+                    <View
+                      style={{
+                        borderRadius: RADIUS.card,
+                        borderWidth: 1,
+                        borderColor: COLORS.border,
+                        backgroundColor: COLORS.surface,
+                        overflow: 'hidden',
+                      }}
+                    >
+                      {otherOngoing.map((race, idx) => {
+                        const cat = getCategoryMeta(race.category);
+                        const flag = flagCodeToEmoji(race.flag ?? race.country);
+                        return (
+                          <TouchableOpacity
+                            key={`other-ongoing-${race.id}`}
+                            activeOpacity={0.78}
+                            onPress={() => openRace(race.id)}
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              gap: 8,
+                              paddingVertical: 10,
+                              paddingHorizontal: 12,
+                              borderLeftWidth: 4,
+                              borderLeftColor: cat.bgHex,
+                              borderTopWidth: idx === 0 ? 0 : 1,
+                              borderTopColor: COLORS.borderSubtle,
+                            }}
+                          >
+                            <Text
+                              style={[
+                                TABULAR_NUMS,
+                                {
+                                  width: 62,
+                                  fontSize: 11.5,
+                                  fontWeight: '600',
+                                  color: COLORS.textMuted,
+                                },
+                              ]}
+                            >
+                              {formatCompactDateRange(
+                                race.start_date,
+                                race.end_date,
+                              )}
+                            </Text>
+                            <View style={{ flex: 1, minWidth: 0 }}>
+                              <Text
+                                style={{
+                                  fontSize: 13.5,
+                                  fontWeight: '700',
+                                  color: COLORS.text,
+                                }}
+                                numberOfLines={1}
+                              >
+                                {flag ? `${flag} ` : ''}
+                                {race.name}
+                              </Text>
+                              <Text
+                                style={[
+                                  TABULAR_NUMS,
+                                  { fontSize: 11.5, color: COLORS.textMuted },
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {race.race_type === 'stage_race'
+                                  ? `${race.stages_done ?? 0}${race.stages_total ? `/${race.stages_total}` : ''} étapes`
+                                  : "course d'un jour"}
+                                {!spoilerHidden && race.leader?.name
+                                  ? ` · leader : ${race.leader.name}`
+                                  : ''}
+                              </Text>
+                            </View>
+                            <CategoryBadge
+                              category={race.category}
+                              uciClass={race.uci_class}
+                              size="sm"
+                            />
+                          </TouchableOpacity>
+                        );
+                      })}
                     </View>
                   </View>
                 )}
 
-                {/* Latest Results */}
+                {/* Derniers résultats (.rcard with 4px category stripe & collapsible Résumé) */}
                 <View>
                   <SectionHeader
                     title="Derniers résultats"
                     accentColor={ACCENT}
                     rightSlot={
-                      <Badge
-                        variant="neutral"
-                        color={ACCENT}
-                        label={String(latestItems.length)}
-                      />
+                      <TouchableOpacity
+                        activeOpacity={0.78}
+                        onPress={() => {
+                          setCoursesSubView('resultats');
+                          setActiveTab('courses');
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 12.5,
+                            fontWeight: '600',
+                            color: ACCENT,
+                          }}
+                        >
+                          Tous les résultats →
+                        </Text>
+                      </TouchableOpacity>
                     }
                   />
 
-                  {latestItems.length === 0 ? (
+                  {accueilLatest.length === 0 ? (
                     <EmptyState
                       title="Aucun résultat récent"
                       description={`Aucun résultat disponible pour la saison ${selectedSeasonOption.season}.`}
                     />
                   ) : (
-                    <View style={{ gap: 9 }}>
-                      {latestItems.map((item, idx) => (
+                    <View style={{ gap: 10 }}>
+                      {accueilLatest.map((item, idx) => (
                         <LatestResultCard
                           key={`${item.race_id}-${item.stage_number ?? 'final'}-${idx}`}
                           item={item}
+                          raceMeta={racesById.get(item.race_id)}
                           spoilerHidden={spoilerHidden}
                           onPress={() =>
-                            router.push(
-                              buildRaceDeepLink(item.race_id, {
-                                season: selectedSeasonOption.season,
-                                source: selectedSeasonOption.source,
-                                stage: item.stage_number ?? 'final',
-                              }) as Href,
+                            openRace(
+                              item.race_id,
+                              item.stage_number ?? 'final',
                             )
                           }
                         />
@@ -1762,21 +2002,315 @@ export default function CyclingHubScreen() {
                     </View>
                   )}
                 </View>
+
+                {/* Français à la une (Top 5 recent French wins + total count line) */}
+                {topFrenchWins.length > 0 && (
+                  <View>
+                    <SectionHeader
+                      title="Français à la une"
+                      accentColor={ACCENT}
+                    />
+                    <View
+                      style={{
+                        borderRadius: RADIUS.card,
+                        borderWidth: 1,
+                        borderColor: COLORS.border,
+                        backgroundColor: COLORS.surface,
+                        overflow: 'hidden',
+                      }}
+                    >
+                      {topFrenchWins.map((win, idx) => (
+                        <TouchableOpacity
+                          key={`${win.race_id}-${win.stage_number ?? 'final'}-${win.rider}-${idx}`}
+                          activeOpacity={0.78}
+                          onPress={() =>
+                            openRace(
+                              win.race_id,
+                              win.stage_number ?? 'final',
+                            )
+                          }
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 10,
+                            paddingVertical: 9,
+                            paddingHorizontal: 12,
+                            borderTopWidth: idx === 0 ? 0 : 1,
+                            borderTopColor: COLORS.borderSubtle,
+                          }}
+                        >
+                          <Text
+                            style={[
+                              TABULAR_NUMS,
+                              {
+                                width: 58,
+                                fontSize: 11.5,
+                                fontWeight: '600',
+                                color: COLORS.textMuted,
+                              },
+                            ]}
+                          >
+                            {formatShortDate(win.date)}
+                          </Text>
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            {spoilerHidden ? (
+                              <Text
+                                style={{
+                                  fontSize: 12.5,
+                                  color: COLORS.textMuted,
+                                }}
+                              >
+                                Vainqueur masqué
+                              </Text>
+                            ) : (
+                              <Text
+                                style={{
+                                  fontSize: 13.5,
+                                  fontWeight: '700',
+                                  color: COLORS.text,
+                                }}
+                                numberOfLines={1}
+                              >
+                                {win.rider}
+                              </Text>
+                            )}
+                            <Text
+                              style={{
+                                fontSize: 11.5,
+                                color: COLORS.textMuted,
+                                marginTop: 1,
+                              }}
+                              numberOfLines={1}
+                            >
+                              {win.race_name}
+                              {win.label && win.label !== 'Course'
+                                ? ` · ${win.label}`
+                                : ''}
+                            </Text>
+                          </View>
+                          <View
+                            style={{
+                              borderRadius: RADIUS.pill,
+                              backgroundColor: ACCENT_SOFT,
+                              borderWidth: 1,
+                              borderColor: ACCENT,
+                              paddingHorizontal: 7,
+                              paddingVertical: 1.5,
+                            }}
+                          >
+                            <Text
+                              style={{
+                                fontSize: 10.5,
+                                fontWeight: '700',
+                                color: ACCENT,
+                              }}
+                            >
+                              1er
+                            </Text>
+                          </View>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                    <Text
+                      style={[
+                        TABULAR_NUMS,
+                        {
+                          fontSize: 12,
+                          color: COLORS.textMuted,
+                          marginTop: 6,
+                          paddingHorizontal: 2,
+                        },
+                      ]}
+                    >
+                      {frenchWins.length} victoire
+                      {frenchWins.length > 1 ? 's' : ''} française
+                      {frenchWins.length > 1 ? 's' : ''} en{' '}
+                      {selectedSeasonOption.season}
+                    </Text>
+                  </View>
+                )}
+
+                {/* Classement UCI (Top 10 preview) */}
+                {top10Uci.length > 0 && (
+                  <View>
+                    <SectionHeader
+                      title="Classement UCI"
+                      accentColor={ACCENT}
+                      rightSlot={
+                        <TouchableOpacity
+                          activeOpacity={0.78}
+                          onPress={() => {
+                            setClassementsSubView('uci');
+                            setActiveTab('classements');
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 12.5,
+                              fontWeight: '600',
+                              color: ACCENT,
+                            }}
+                          >
+                            Classement complet →
+                          </Text>
+                        </TouchableOpacity>
+                      }
+                    />
+                    <View
+                      style={{
+                        borderRadius: RADIUS.card,
+                        overflow: 'hidden',
+                        borderWidth: 1,
+                        borderColor: COLORS.border,
+                        backgroundColor: COLORS.surface,
+                      }}
+                    >
+                      <View
+                        style={{
+                          paddingHorizontal: 12,
+                          paddingVertical: 7,
+                          backgroundColor: SEG_BG,
+                          borderBottomWidth: 1,
+                          borderBottomColor: COLORS.border,
+                        }}
+                      >
+                        <Text
+                          style={[
+                            TABULAR_NUMS,
+                            {
+                              fontSize: 11,
+                              fontWeight: '700',
+                              textTransform: 'uppercase',
+                              letterSpacing: 0.5,
+                              color: COLORS.textMuted,
+                            },
+                          ]}
+                        >
+                          {rankingData?.name || 'Classement UCI'}
+                          {rankingData?.date
+                            ? ` · au ${formatFrenchDate(rankingData.date) ?? rankingData.date}`
+                            : ''}
+                        </Text>
+                      </View>
+                      {top10Uci.map((row, idx) => (
+                        <RankingRowItem
+                          key={`home-uci-${row.rider_id}-${row.rank}`}
+                          row={row}
+                          index={idx}
+                          isLast={idx === top10Uci.length - 1}
+                          onPress={() => openRider(row.rider_id)}
+                        />
+                      ))}
+                    </View>
+                  </View>
+                )}
               </>
             )}
           </View>
         )}
 
-        {/* TAB 2: CALENDRIER */}
-        {activeTab === 'calendar' && (
-          <View style={{ gap: 11 }}>
-            <SearchInputBar
-              value={calendarSearch}
-              onChangeText={setCalendarSearch}
-              placeholder="Rechercher une course, un pays, un vainqueur..."
+        {/* ================= TAB 2: COURSES ================= */}
+        {activeTab === 'courses' && (
+          <View style={{ gap: 12 }}>
+            {/* Segmented Pill Sub-Nav: Résultats | À venir */}
+            <SegmentedPillNav<CoursesSubView>
+              items={[
+                { key: 'resultats', label: `Résultats (${allRaces.length})` },
+                { key: 'avenir', label: `À venir (${allUpcoming.length})` },
+              ]}
+              activeKey={coursesSubView}
+              onChange={setCoursesSubView}
             />
 
-            {/* Category Filter Chips */}
+            {/* Collapsible Full-Width Season Selector Card */}
+            <View style={{ gap: 6 }}>
+              <TouchableOpacity
+                activeOpacity={0.78}
+                onPress={() => setSeasonDropdownOpen((prev) => !prev)}
+                accessibilityRole="button"
+                accessibilityLabel={`Saison ${selectedSeasonOption.season}`}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  backgroundColor: COLORS.surface,
+                  borderWidth: 1,
+                  borderColor: seasonDropdownOpen ? ACCENT : COLORS.border,
+                  borderRadius: RADIUS.md,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                }}
+              >
+                <Text
+                  style={[
+                    TABULAR_NUMS,
+                    {
+                      fontSize: 14,
+                      fontWeight: '600',
+                      color: COLORS.text,
+                    },
+                  ]}
+                >
+                  Saison {selectedSeasonOption.season}
+                  {selectedSeasonOption.source === 'archive' ? ' (archives)' : ''}
+                </Text>
+                {isSeasonsLoading ? (
+                  <ActivityIndicator size="small" color={ACCENT} />
+                ) : seasonDropdownOpen ? (
+                  <ChevronUp size={16} color={ACCENT} />
+                ) : (
+                  <ChevronDown size={16} color={COLORS.textMuted} />
+                )}
+              </TouchableOpacity>
+
+              {seasonDropdownOpen && (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 6, paddingVertical: 2 }}
+                >
+                  {seasonsList.map((option) => {
+                    const active =
+                      option.season === selectedSeasonOption.season;
+                    return (
+                      <TouchableOpacity
+                        key={`${option.season}-${option.source}`}
+                        activeOpacity={0.78}
+                        onPress={() => {
+                          setSelectedSeason(option.season);
+                          setSeasonDropdownOpen(false);
+                        }}
+                        style={{
+                          borderRadius: RADIUS.pill,
+                          borderWidth: 1,
+                          paddingHorizontal: 12,
+                          paddingVertical: 6,
+                          backgroundColor: active ? ACCENT : COLORS.surface,
+                          borderColor: active ? ACCENT : COLORS.border,
+                        }}
+                      >
+                        <Text
+                          style={[
+                            TABULAR_NUMS,
+                            {
+                              fontSize: 12.5,
+                              fontWeight: '700',
+                              color: active
+                                ? COLORS.onBright
+                                : COLORS.textSecondary,
+                            },
+                          ]}
+                        >
+                          {option.season}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              )}
+            </View>
+
+            {/* Single Horizontal Category FilterChips */}
             <View style={{ marginHorizontal: -14 }}>
               <FilterChips
                 options={CATEGORY_FILTER_OPTIONS}
@@ -1786,70 +2320,7 @@ export default function CyclingHubScreen() {
               />
             </View>
 
-            {/* Status Filter Chips */}
-            <View style={{ marginHorizontal: -14 }}>
-              <FilterChips
-                options={STATUS_FILTER_OPTIONS}
-                activeKey={selectedStatus}
-                onChange={setSelectedStatus}
-                accentColor={ACCENT}
-              />
-            </View>
-
-            {/* FDJ United Series Standings Card */}
-            {hasFdjStandings &&
-              seasonIndex?.fdj_united_series &&
-              (selectedCategory === 'FDJ' || selectedCategory === 'all') && (
-                <FdjStandingsCard
-                  data={seasonIndex.fdj_united_series}
-                  expanded={selectedCategory === 'FDJ' ? true : fdjExpanded}
-                  collapsible={selectedCategory === 'all'}
-                  onToggle={() => setFdjExpanded((prev) => !prev)}
-                />
-              )}
-
-            {/* Results Count */}
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                paddingTop: 2,
-              }}
-            >
-              <Text
-                style={[
-                  TABULAR_NUMS,
-                  { fontSize: 12, fontWeight: '600', color: COLORS.textMuted },
-                ]}
-              >
-                {filteredCalendarItems.length} course
-                {filteredCalendarItems.length > 1 ? 's' : ''}
-              </Text>
-              {(calendarSearch.length > 0 ||
-                selectedCategory !== 'all' ||
-                selectedStatus !== 'all') && (
-                <Pressable
-                  onPress={() => {
-                    setCalendarSearch('');
-                    setSelectedCategory('all');
-                    setSelectedStatus('all');
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      fontWeight: '700',
-                      color: ACCENT,
-                    }}
-                  >
-                    Réinitialiser
-                  </Text>
-                </Pressable>
-              )}
-            </View>
-
-            {/* Race List */}
+            {/* Month-Grouped Race List */}
             {isIndexLoading && !seasonIndex ? (
               <Card style={{ alignItems: 'center', paddingVertical: 36 }}>
                 <ActivityIndicator size="small" color={ACCENT} />
@@ -1859,93 +2330,185 @@ export default function CyclingHubScreen() {
                     { fontSize: 12, color: COLORS.textMuted, marginTop: 10 },
                   ]}
                 >
-                  Chargement du calendrier {selectedSeasonOption.season}...
+                  Chargement des courses {selectedSeasonOption.season}…
                 </Text>
               </Card>
-            ) : visibleCalendarItems.length === 0 ? (
+            ) : activeCoursesTotal === 0 ? (
               <EmptyState
                 title="Aucune course trouvée"
-                description="Essayez d’élargir vos filtres ou votre recherche."
+                description={
+                  selectedCategory !== 'all'
+                    ? 'Aucune course dans cette catégorie.'
+                    : coursesSubView === 'avenir'
+                      ? 'Aucune course à venir dans le calendrier.'
+                      : 'Aucune course courue pour cette saison.'
+                }
               />
-            ) : (
-              <View style={{ gap: 9 }}>
-                {visibleCalendarItems.map((entry) =>
-                  entry.kind === 'race' ? (
-                    <RaceCard
-                      key={entry.key}
-                      race={entry.race}
-                      spoilerHidden={spoilerHidden}
-                      highlighted={isRaceOngoingStatus(entry.race.status)}
-                      onPress={() =>
-                        router.push(
-                          buildRaceDeepLink(entry.race.id, {
-                            season: selectedSeasonOption.season,
-                            source: selectedSeasonOption.source,
-                          }) as Href,
-                        )
-                      }
-                    />
-                  ) : (
-                    <UpcomingRaceCard
-                      key={entry.key}
-                      race={entry.upcoming}
-                    />
-                  ),
-                )}
+            ) : coursesSubView === 'resultats' ? (
+              <View style={{ gap: 6 }}>
+                {groupedResultsByMonth.map((group) => (
+                  <View key={group.month} style={{ gap: 6 }}>
+                    <Text
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: '700',
+                        textTransform: 'uppercase',
+                        letterSpacing: 0.7,
+                        color: COLORS.textMuted,
+                        marginTop: 8,
+                        marginBottom: 2,
+                      }}
+                    >
+                      {group.month}
+                    </Text>
+                    {group.items.map((race) => (
+                      <RaceCard
+                        key={`res-${race.id}`}
+                        race={race}
+                        spoilerHidden={spoilerHidden}
+                        highlighted={isRaceOngoingStatus(race.status)}
+                        onPress={() => openRace(race.id)}
+                      />
+                    ))}
+                  </View>
+                ))}
 
-                {filteredCalendarItems.length > visibleCalendarItems.length && (
-                  <Pressable
+                {filteredResultsRaces.length > calendarLimit && (
+                  <TouchableOpacity
+                    activeOpacity={0.78}
                     onPress={() =>
                       setCalendarLimit((prev) => prev + CALENDAR_PAGE_SIZE)
                     }
-                    style={({ pressed }) => ({
+                    style={{
                       alignItems: 'center',
                       justifyContent: 'center',
                       borderRadius: RADIUS.tile,
-                      backgroundColor: pressed
-                        ? COLORS.surfaceHover
-                        : COLORS.surface,
+                      backgroundColor: COLORS.surface,
                       borderWidth: 1,
-                      borderColor: 'rgba(245, 158, 11, 0.45)',
+                      borderColor: COLORS.border,
                       paddingVertical: 11,
-                      marginTop: 4,
-                    })}
+                      marginTop: 6,
+                    }}
                   >
                     <Text
                       style={[
                         TABULAR_NUMS,
-                        {
-                          fontSize: 13,
-                          fontWeight: '700',
-                          color: COLORS.warnText,
-                        },
+                        { fontSize: 13, fontWeight: '700', color: ACCENT },
                       ]}
                     >
-                      Voir plus (
-                      {filteredCalendarItems.length -
-                        visibleCalendarItems.length}{' '}
+                      Afficher plus ({filteredResultsRaces.length - calendarLimit}{' '}
                       restantes)
                     </Text>
-                  </Pressable>
+                  </TouchableOpacity>
+                )}
+              </View>
+            ) : (
+              <View style={{ gap: 6 }}>
+                {groupedUpcomingByMonth.map((group) => (
+                  <View key={group.month} style={{ gap: 6 }}>
+                    <Text
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: '700',
+                        textTransform: 'uppercase',
+                        letterSpacing: 0.7,
+                        color: COLORS.textMuted,
+                        marginTop: 8,
+                        marginBottom: 2,
+                      }}
+                    >
+                      {group.month}
+                    </Text>
+                    {group.items.map((u, idx) => (
+                      <UpcomingRaceRow
+                        key={`up-${u.id ?? u.name}-${idx}`}
+                        race={u}
+                      />
+                    ))}
+                  </View>
+                ))}
+
+                {filteredUpcomingRaces.length > calendarLimit && (
+                  <TouchableOpacity
+                    activeOpacity={0.78}
+                    onPress={() =>
+                      setCalendarLimit((prev) => prev + CALENDAR_PAGE_SIZE)
+                    }
+                    style={{
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderRadius: RADIUS.tile,
+                      backgroundColor: COLORS.surface,
+                      borderWidth: 1,
+                      borderColor: COLORS.border,
+                      paddingVertical: 11,
+                      marginTop: 6,
+                    }}
+                  >
+                    <Text
+                      style={[
+                        TABULAR_NUMS,
+                        { fontSize: 13, fontWeight: '700', color: ACCENT },
+                      ]}
+                    >
+                      Afficher plus (
+                      {filteredUpcomingRaces.length - calendarLimit} restantes)
+                    </Text>
+                  </TouchableOpacity>
                 )}
               </View>
             )}
           </View>
         )}
 
-        {/* TAB 3: VICTOIRES FR */}
-        {activeTab === 'french_wins' && (
-          <View style={{ gap: 11 }}>
-            {/* Summary Card */}
-            <Card accentColor={COLORS.french} highlightFrench compact>
+        {/* ================= TAB 3: CLASSEMENTS ================= */}
+        {activeTab === 'classements' && (
+          <View style={{ gap: 12 }}>
+            {/* Segmented Pill Sub-Nav: UCI | FDJ United Series */}
+            <SegmentedPillNav<ClassementsSubView>
+              items={[
+                { key: 'uci', label: 'UCI' },
+                { key: 'fdj', label: 'FDJ United Series' },
+              ]}
+              activeKey={classementsSubView}
+              onChange={setClassementsSubView}
+            />
+
+            {classementsSubView === 'fdj' ? (
+              <FdjUnitedSeriesView
+                data={seasonIndex?.fdj_united_series}
+                racesById={racesById}
+                onOpenRace={(raceId) => openRace(raceId)}
+              />
+            ) : isRankingLoading && !rankingData ? (
+              <Card style={{ alignItems: 'center', paddingVertical: 36 }}>
+                <ActivityIndicator size="small" color={ACCENT} />
+                <Text
+                  style={{ fontSize: 12, color: COLORS.textMuted, marginTop: 10 }}
+                >
+                  Chargement du classement UCI…
+                </Text>
+              </Card>
+            ) : (
               <View
                 style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
+                  borderRadius: RADIUS.card,
+                  overflow: 'hidden',
+                  borderWidth: 1,
+                  borderColor: COLORS.border,
+                  backgroundColor: COLORS.surface,
                 }}
               >
-                <View style={{ flex: 1, marginRight: 12 }}>
+                {/* Header strip */}
+                <View
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 8,
+                    backgroundColor: SEG_BG,
+                    borderBottomWidth: 1,
+                    borderBottomColor: COLORS.border,
+                  }}
+                >
                   <Text
                     style={[
                       TABULAR_NUMS,
@@ -1953,331 +2516,111 @@ export default function CyclingHubScreen() {
                         fontSize: 11,
                         fontWeight: '700',
                         textTransform: 'uppercase',
-                        letterSpacing: 0.7,
-                        color: COLORS.french,
+                        letterSpacing: 0.5,
+                        color: COLORS.textMuted,
                       },
                     ]}
                   >
-                    Bilan tricolore {selectedSeasonOption.season}
+                    {rankingData?.name ||
+                      `Classement UCI ${selectedSeasonOption.season}`}
+                    {rankingData?.date
+                      ? ` · au ${formatFrenchDate(rankingData.date) ?? rankingData.date}`
+                      : ''}
                   </Text>
-                  {spoilerHidden ? (
-                    <View style={{ marginTop: 6 }}>
-                      <SpoilerText
-                        value={`${frenchWins.length} victoire${frenchWins.length > 1 ? 's' : ''} française${frenchWins.length > 1 ? 's' : ''}`}
-                        hidden={true}
-                        placeholder="Total masqué — toucher pour révéler"
-                        className="text-sm font-bold"
-                      />
-                    </View>
-                  ) : (
-                    <Text
-                      style={[
-                        TABULAR_NUMS,
-                        {
-                          fontSize: 22,
-                          fontWeight: '800',
-                          color: COLORS.text,
-                          marginTop: 3,
-                        },
-                      ]}
-                    >
-                      {frenchWins.length} victoire
-                      {frenchWins.length > 1 ? 's' : ''} 🇫🇷
-                    </Text>
-                  )}
                 </View>
+
+                {/* Search + Français seulement switch & count */}
                 <View
                   style={{
-                    width: 42,
-                    height: 42,
-                    borderRadius: RADIUS.tile,
-                    backgroundColor: COLORS.warnSoft,
-                    borderWidth: 1,
-                    borderColor: 'rgba(245, 158, 11, 0.38)',
-                    alignItems: 'center',
-                    justifyContent: 'center',
+                    paddingHorizontal: 12,
+                    paddingVertical: 10,
+                    gap: 8,
+                    borderBottomWidth: 1,
+                    borderBottomColor: COLORS.border,
                   }}
                 >
-                  <Trophy size={20} color={ACCENT} />
-                </View>
-              </View>
-            </Card>
-
-            <SearchInputBar
-              value={frenchWinsSearch}
-              onChangeText={setFrenchWinsSearch}
-              placeholder="Filtrer par coureur ou course..."
-            />
-
-            {isIndexLoading && !seasonIndex ? (
-              <Card style={{ alignItems: 'center', paddingVertical: 36 }}>
-                <ActivityIndicator size="small" color={ACCENT} />
-                <Text
-                  style={{ fontSize: 12, color: COLORS.textMuted, marginTop: 10 }}
-                >
-                  Chargement des victoires françaises...
-                </Text>
-              </Card>
-            ) : filteredFrenchWins.length === 0 ? (
-              <EmptyState
-                title="Aucune victoire française"
-                description={
-                  frenchWinsSearch
-                    ? 'Aucun résultat ne correspond à votre recherche.'
-                    : `Aucune victoire française enregistrée pour la saison ${selectedSeasonOption.season}.`
-                }
-              />
-            ) : (
-              <View style={{ gap: 9 }}>
-                {filteredFrenchWins.map((win, idx) => (
-                  <FrenchWinCard
-                    key={`${win.race_id}-${win.stage_number ?? 'final'}-${win.rider}-${idx}`}
-                    win={win}
-                    spoilerHidden={spoilerHidden}
-                    onPressRider={
-                      win.rider_id
-                        ? () =>
-                            router.push(
-                              buildRiderDeepLink(win.rider_id!, {
-                                season: selectedSeasonOption.season,
-                              }) as Href,
-                            )
-                        : undefined
-                    }
-                    onPressRace={() =>
-                      router.push(
-                        buildRaceDeepLink(win.race_id, {
-                          season: selectedSeasonOption.season,
-                          source: selectedSeasonOption.source,
-                          stage: win.stage_number ?? 'final',
-                        }) as Href,
-                      )
-                    }
+                  <SearchInputBar
+                    value={rankingSearch}
+                    onChangeText={setRankingSearch}
+                    placeholder="Coureur, équipe, pays…"
                   />
-                ))}
-              </View>
-            )}
-          </View>
-        )}
-
-        {/* TAB 4: CLASSEMENT UCI */}
-        {activeTab === 'ranking' && (
-          <View style={{ gap: 11 }}>
-            {/* Ranking Header Meta */}
-            <Card accentColor={ACCENT} compact>
-              <Text
-                style={{
-                  fontSize: 15,
-                  fontWeight: '700',
-                  color: COLORS.text,
-                  letterSpacing: -0.2,
-                }}
-              >
-                {rankingData?.name ||
-                  `Classement UCI ${selectedSeasonOption.season}`}
-              </Text>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  marginTop: 4,
-                }}
-              >
-                <Text
-                  style={[
-                    TABULAR_NUMS,
-                    { fontSize: 12, color: COLORS.textMuted },
-                  ]}
-                >
-                  {rankingData?.date
-                    ? `Mis à jour le ${formatFrenchDate(rankingData.date) ?? rankingData.date}`
-                    : `Saison ${selectedSeasonOption.season}`}
-                </Text>
-                <Text
-                  style={[
-                    TABULAR_NUMS,
-                    { fontSize: 12, fontWeight: '700', color: COLORS.warnText },
-                  ]}
-                >
-                  {filteredRankingRows.length} coureur
-                  {filteredRankingRows.length > 1 ? 's' : ''}
-                </Text>
-              </View>
-            </Card>
-
-            <SearchInputBar
-              value={rankingSearch}
-              onChangeText={setRankingSearch}
-              placeholder="Rechercher un coureur, une équipe, un pays..."
-            />
-
-            {/* French Only Toggle */}
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Pressable
-                onPress={() => setFrenchOnlyRanking((prev) => !prev)}
-                style={({ pressed }) => ({
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  borderRadius: RADIUS.pill,
-                  borderWidth: 1,
-                  paddingHorizontal: 13,
-                  paddingVertical: 7,
-                  backgroundColor: frenchOnlyRanking
-                    ? COLORS.frenchSoft
-                    : pressed
-                      ? COLORS.surfaceHover
-                      : COLORS.surface,
-                  borderColor: frenchOnlyRanking
-                    ? COLORS.french
-                    : COLORS.border,
-                })}
-              >
-                <Text style={{ fontSize: 13, marginRight: 6 }}>🇫🇷</Text>
-                <Text
-                  style={{
-                    fontSize: 12.5,
-                    fontWeight: '700',
-                    color: frenchOnlyRanking
-                      ? COLORS.french
-                      : COLORS.textSecondary,
-                  }}
-                >
-                  Français uniquement
-                </Text>
-              </Pressable>
-            </View>
-
-            {isRankingLoading && !rankingData ? (
-              <Card style={{ alignItems: 'center', paddingVertical: 36 }}>
-                <ActivityIndicator size="small" color={ACCENT} />
-                <Text
-                  style={{ fontSize: 12, color: COLORS.textMuted, marginTop: 10 }}
-                >
-                  Chargement du classement UCI...
-                </Text>
-              </Card>
-            ) : visibleRankingRows.length === 0 ? (
-              <EmptyState
-                title="Classement indisponible"
-                description={
-                  rankingSearch || frenchOnlyRanking
-                    ? 'Aucun coureur ne correspond à vos filtres.'
-                    : `Aucun classement UCI disponible pour la saison ${selectedSeasonOption.season}.`
-                }
-              />
-            ) : (
-              <View>
-                <View
-                  style={{
-                    borderRadius: RADIUS.tile,
-                    overflow: 'hidden',
-                    borderWidth: 1,
-                    borderColor: COLORS.border,
-                    backgroundColor: COLORS.surface,
-                  }}
-                >
-                  {/* Table Header */}
                   <View
                     style={{
                       flexDirection: 'row',
                       alignItems: 'center',
-                      paddingHorizontal: 10,
-                      paddingVertical: 8,
-                      backgroundColor: COLORS.surfaceInset,
-                      borderBottomWidth: 1,
-                      borderBottomColor: COLORS.border,
+                      justifyContent: 'space-between',
                     }}
                   >
-                    <Text
-                      style={{
-                        width: 44,
-                        textAlign: 'center',
-                        fontSize: 10.5,
-                        fontWeight: '700',
-                        textTransform: 'uppercase',
-                        letterSpacing: 0.6,
-                        color: COLORS.textMuted,
-                        marginRight: 6,
-                      }}
-                    >
-                      Rang
-                    </Text>
-                    <Text
-                      style={{
-                        flex: 1,
-                        fontSize: 10.5,
-                        fontWeight: '700',
-                        textTransform: 'uppercase',
-                        letterSpacing: 0.6,
-                        color: COLORS.textMuted,
-                      }}
-                    >
-                      Coureur / Équipe
-                    </Text>
-                    <Text
-                      style={{
-                        fontSize: 10.5,
-                        fontWeight: '700',
-                        textTransform: 'uppercase',
-                        letterSpacing: 0.6,
-                        color: COLORS.textMuted,
-                      }}
-                    >
-                      Points
-                    </Text>
-                  </View>
-
-                  {visibleRankingRows.map((row, idx) => (
-                    <RankingRowItem
-                      key={`${row.rider_id}-${row.rank}`}
-                      row={row}
-                      index={idx}
-                      isLast={idx === visibleRankingRows.length - 1}
-                      onPress={() =>
-                        router.push(
-                          buildRiderDeepLink(row.rider_id, {
-                            season: selectedSeasonOption.season,
-                          }) as Href,
-                        )
-                      }
+                    <ToggleSwitch
+                      label="Français seulement"
+                      value={frenchOnlyRanking}
+                      onToggle={() => setFrenchOnlyRanking((prev) => !prev)}
                     />
-                  ))}
-                </View>
-
-                {filteredRankingRows.length > visibleRankingRows.length && (
-                  <Pressable
-                    onPress={() =>
-                      setRankingLimit((prev) => prev + RANKING_PAGE_SIZE)
-                    }
-                    style={({ pressed }) => ({
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      borderRadius: RADIUS.tile,
-                      backgroundColor: pressed
-                        ? COLORS.surfaceHover
-                        : COLORS.surface,
-                      borderWidth: 1,
-                      borderColor: 'rgba(245, 158, 11, 0.45)',
-                      paddingVertical: 11,
-                      marginTop: 10,
-                    })}
-                  >
                     <Text
                       style={[
                         TABULAR_NUMS,
-                        {
-                          fontSize: 13,
-                          fontWeight: '700',
-                          color: COLORS.warnText,
-                        },
+                        { fontSize: 12, color: COLORS.textMuted },
                       ]}
                     >
-                      Afficher plus (
-                      {filteredRankingRows.length - visibleRankingRows.length}{' '}
-                      restants)
+                      {filteredRankingRows.length} coureur
+                      {filteredRankingRows.length > 1 ? 's' : ''}
                     </Text>
-                  </Pressable>
+                  </View>
+                </View>
+
+                {/* Rows */}
+                {visibleRankingRows.length === 0 ? (
+                  <View style={{ padding: 24, alignItems: 'center' }}>
+                    <Text style={{ fontSize: 13, color: COLORS.textMuted }}>
+                      {rankingSearch || frenchOnlyRanking
+                        ? 'Aucun coureur ne correspond à vos filtres.'
+                        : `Aucun classement UCI disponible pour la saison ${selectedSeasonOption.season}.`}
+                    </Text>
+                  </View>
+                ) : (
+                  <>
+                    {visibleRankingRows.map((row, idx) => (
+                      <RankingRowItem
+                        key={`${row.rider_id}-${row.rank}`}
+                        row={row}
+                        index={idx}
+                        isLast={idx === visibleRankingRows.length - 1}
+                        onPress={() => openRider(row.rider_id)}
+                      />
+                    ))}
+
+                    {filteredRankingRows.length > visibleRankingRows.length && (
+                      <TouchableOpacity
+                        activeOpacity={0.78}
+                        onPress={() =>
+                          setRankingLimit((prev) => prev + RANKING_PAGE_SIZE)
+                        }
+                        style={{
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          borderTopWidth: 1,
+                          borderTopColor: COLORS.border,
+                          paddingVertical: 11,
+                        }}
+                      >
+                        <Text
+                          style={[
+                            TABULAR_NUMS,
+                            {
+                              fontSize: 13,
+                              fontWeight: '700',
+                              color: ACCENT,
+                            },
+                          ]}
+                        >
+                          Afficher plus (
+                          {filteredRankingRows.length -
+                            visibleRankingRows.length}{' '}
+                          restants)
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                  </>
                 )}
               </View>
             )}

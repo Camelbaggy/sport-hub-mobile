@@ -3,10 +3,10 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
-  Pressable,
   ScrollView,
   Switch,
   Text,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -303,9 +303,10 @@ export default function SettingsScreen() {
           </View>
 
           {user ? (
-            <Pressable
+            <TouchableOpacity
+              activeOpacity={0.78}
               onPress={handleConfirmSignOut}
-              style={({ pressed }) => ({
+              style={{
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -315,8 +316,7 @@ export default function SettingsScreen() {
                 borderRadius: RADIUS.md,
                 minHeight: 42,
                 paddingVertical: 9,
-                opacity: pressed ? 0.8 : 1,
-              })}
+              }}
             >
               <LogOut size={15} color={COLORS.lossText} style={{ marginRight: 7 }} />
               <Text
@@ -328,13 +328,14 @@ export default function SettingsScreen() {
               >
                 Se déconnecter
               </Text>
-            </Pressable>
+            </TouchableOpacity>
           ) : (
-            <Pressable
+            <TouchableOpacity
+              activeOpacity={0.78}
               onPress={() => {
                 void handleAuthAction();
               }}
-              style={({ pressed }) => ({
+              style={{
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -342,8 +343,7 @@ export default function SettingsScreen() {
                 borderRadius: RADIUS.md,
                 minHeight: 42,
                 paddingVertical: 9,
-                opacity: pressed ? 0.85 : 1,
-              })}
+              }}
             >
               <LogIn size={15} color={COLORS.onBright} style={{ marginRight: 7 }} />
               <Text
@@ -355,7 +355,7 @@ export default function SettingsScreen() {
               >
                 Se connecter avec un compte
               </Text>
-            </Pressable>
+            </TouchableOpacity>
           )}
         </Card>
 
@@ -660,12 +660,13 @@ export default function SettingsScreen() {
 
           {/* Actions */}
           <View style={{ padding: 14, gap: 8 }}>
-            <Pressable
+            <TouchableOpacity
+              activeOpacity={0.78}
               onPress={() => {
                 void handleRefreshWidgets();
               }}
               disabled={isRefreshingWidgets}
-              style={({ pressed }) => ({
+              style={{
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -675,8 +676,8 @@ export default function SettingsScreen() {
                 borderRadius: RADIUS.md,
                 minHeight: 42,
                 paddingVertical: 9,
-                opacity: pressed || isRefreshingWidgets ? 0.75 : 1,
-              })}
+                opacity: isRefreshingWidgets ? 0.75 : 1,
+              }}
             >
               {isRefreshingWidgets ? (
                 <ActivityIndicator
@@ -692,7 +693,7 @@ export default function SettingsScreen() {
                   ? 'Actualisation en cours...'
                   : 'Actualiser les widgets'}
               </Text>
-            </Pressable>
+            </TouchableOpacity>
 
             {widgetRefreshNotice && (
               <Text
@@ -707,23 +708,24 @@ export default function SettingsScreen() {
               </Text>
             )}
 
-            <Pressable
+            <TouchableOpacity
+              activeOpacity={0.78}
               onPress={() => {
                 void handleTestLiveTracking();
               }}
               disabled={isTestingLive}
-              style={({ pressed }) => ({
+              style={{
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: pressed ? COLORS.surfaceHover : COLORS.surfaceElevated,
+                backgroundColor: COLORS.surfaceElevated,
                 borderWidth: 1,
                 borderColor: COLORS.border,
                 borderRadius: RADIUS.md,
                 minHeight: 42,
                 paddingVertical: 9,
                 opacity: isTestingLive ? 0.75 : 1,
-              })}
+              }}
             >
               {isTestingLive ? (
                 <ActivityIndicator
@@ -739,7 +741,7 @@ export default function SettingsScreen() {
                   ? 'Envoi du test...'
                   : 'Tester le suivi en direct'}
               </Text>
-            </Pressable>
+            </TouchableOpacity>
 
             {liveTestNotice && (
               <Text
@@ -782,25 +784,26 @@ export default function SettingsScreen() {
           </View>
 
           <View style={{ padding: 14 }}>
-            <Pressable
+            <TouchableOpacity
+              activeOpacity={0.78}
               onPress={handleClearCache}
-              style={({ pressed }) => ({
+              style={{
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: pressed ? COLORS.surfaceHover : COLORS.surfaceElevated,
+                backgroundColor: COLORS.surfaceElevated,
                 borderWidth: 1,
                 borderColor: COLORS.border,
                 borderRadius: RADIUS.md,
                 minHeight: 42,
                 paddingVertical: 9,
-              })}
+              }}
             >
               <Trash2 size={15} color={COLORS.text} style={{ marginRight: 8 }} />
               <Text style={{ fontSize: 13.5, fontWeight: '600', color: COLORS.text }}>
                 Vider le cache local
               </Text>
-            </Pressable>
+            </TouchableOpacity>
 
             {cacheClearedNotice && (
               <Text

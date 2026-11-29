@@ -2,10 +2,10 @@ import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
-  Pressable,
   ScrollView,
   Share,
   Text,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -169,24 +169,25 @@ export default function FootballPlayerScreen() {
         accentColor={COLORS.primary}
         bordered
         rightSlot={
-          <Pressable
+          <TouchableOpacity
             onPress={() => void handleShare()}
             hitSlop={8}
-            style={({ pressed }) => ({
+            activeOpacity={0.78}
+            style={{
               width: 36,
               height: 36,
               borderRadius: RADIUS.md,
-              backgroundColor: pressed ? COLORS.surfaceElevated : COLORS.surface,
+              backgroundColor: COLORS.surface,
               borderWidth: 1,
               borderColor: COLORS.border,
               alignItems: 'center',
               justifyContent: 'center',
-            })}
+            }}
             accessibilityRole="button"
             accessibilityLabel="Partager la fiche joueur"
           >
             <Share2 size={16} color={COLORS.text} />
-          </Pressable>
+          </TouchableOpacity>
         }
       />
 
@@ -307,19 +308,20 @@ export default function FootballPlayerScreen() {
                   }}
                 >
                   {player.equipes.map((eq, idx) => (
-                    <Pressable
+                    <TouchableOpacity
                       key={`${eq.id}-${idx}`}
                       onPress={() => handleOpenTeam(eq)}
-                      style={({ pressed }) => ({
+                      activeOpacity={0.78}
+                      style={{
                         flexDirection: 'row',
                         alignItems: 'center',
-                        backgroundColor: pressed ? COLORS.surfaceElevated : COLORS.surfaceInset,
+                        backgroundColor: COLORS.surfaceInset,
                         borderWidth: 1,
                         borderColor: COLORS.border,
                         borderRadius: RADIUS.pill,
                         paddingHorizontal: 11,
                         paddingVertical: 6,
-                      })}
+                      }}
                     >
                       <Shield size={12} color={COLORS.primary} />
                       <Text
@@ -332,7 +334,7 @@ export default function FootballPlayerScreen() {
                       >
                         {eq.nom}
                       </Text>
-                    </Pressable>
+                    </TouchableOpacity>
                   ))}
                 </View>
               ) : fallbackTeam ? (

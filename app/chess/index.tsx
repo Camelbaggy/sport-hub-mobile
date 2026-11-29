@@ -1,25 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   RefreshControl,
   ScrollView,
   Text,
   TextInput,
+  TouchableOpacity,
   View,
+  type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
-import {
-  Calendar,
-  ChevronRight,
-  Radio,
-  Search,
-  Sparkles,
-  Trophy,
-  X,
-} from 'lucide-react-native';
+import { Search, X } from 'lucide-react-native';
 
 import {
   buildGameDeepLink,
@@ -32,11 +25,7 @@ import {
   flagCodeToEmoji,
   formatDisplayName,
 } from '@/portals/chess/api';
-import {
-  ChessCategoryBadge,
-  TitleBadge,
-  TournamentCard,
-} from '@/portals/chess/components';
+import { TitleBadge, TournamentCard } from '@/portals/chess/components';
 import type {
   ChessCategory,
   ChessFrenchRecentGame,
@@ -52,15 +41,11 @@ import { normalizeText } from '@/portals/http';
 import { usePreferences } from '@/store';
 import {
   Badge,
-  Card,
   COLORS,
   EmptyState,
-  FilterChips,
-  type FilterChipOption,
   RADIUS,
   ScorePill,
   ScreenHeader,
-  SectionHeader,
   SpoilerText,
   TabsBar,
   type TabBarItem,
@@ -70,52 +55,41 @@ import {
 const ACCENT = COLORS.primary;
 const ARCHIVES_PAGE_SIZE = 24;
 
-type ChessTabKey = 'circuit' | 'fide' | 'france';
+type ChessTabKey = 'accueil' | 'fide';
 type CategoryFilter = 'all' | 'en_cours' | ChessCategory;
 type YearFilter = 'all' | number;
 
 const MAIN_TABS: TabBarItem<ChessTabKey>[] = [
-  { key: 'circuit', label: 'Circuit OTB' },
+  { key: 'accueil', label: 'Accueil' },
   { key: 'fide', label: 'Classement FIDE' },
-  { key: 'france', label: 'Français' },
 ];
 
-const CATEGORY_FILTERS: FilterChipOption<CategoryFilter>[] = [
+interface SegOption<T extends string> {
+  key: T;
+  label: string;
+}
+
+const CATEGORY_OPTIONS: SegOption<CategoryFilter>[] = [
   { key: 'all', label: 'Tous' },
-  { key: 'en_cours', label: 'En cours', accentColor: COLORS.win },
-  { key: 'fide', label: 'Cycles FIDE', accentColor: COLORS.fide },
-  { key: 'super', label: 'Super-tournois', accentColor: COLORS.primary },
-  { key: 'europe', label: 'Europe', accentColor: '#34D399' },
-  { key: 'france', label: 'France', accentColor: COLORS.french },
+  { key: 'en_cours', label: 'En cours' },
+  { key: 'fide', label: 'Cycles FIDE' },
+  { key: 'super', label: 'Super-tournois' },
+  { key: 'europe', label: 'Europe' },
+  { key: 'france', label: 'France' },
 ];
 
-const FIDE_GROUPS: FilterChipOption<FideRankingGroup>[] = [
+const FIDE_GROUP_OPTIONS: SegOption<FideRankingGroup>[] = [
   { key: 'monde', label: 'Monde' },
-  { key: 'france', label: 'France', accentColor: COLORS.french },
-  { key: 'femmes', label: 'Femmes', accentColor: COLORS.fide },
-  { key: 'juniors', label: 'Juniors', accentColor: COLORS.elo },
+  { key: 'france', label: 'France' },
+  { key: 'femmes', label: 'Femmes' },
+  { key: 'juniors', label: 'Juniors' },
 ];
 
-const FIDE_TIME_CONTROLS: FilterChipOption<FideTimeControl>[] = [
-  { key: 'standard', label: 'Classique', accentColor: COLORS.elo },
-  { key: 'rapid', label: 'Rapide', accentColor: COLORS.primary },
-  { key: 'blitz', label: 'Blitz', accentColor: COLORS.chess },
+const FIDE_CADENCE_OPTIONS: SegOption<FideTimeControl>[] = [
+  { key: 'standard', label: 'Classique' },
+  { key: 'rapid', label: 'Rapide' },
+  { key: 'blitz', label: 'Blitz' },
 ];
-
-const FRENCH_MONTHS_SHORT = [
-  'janv.',
-  'févr.',
-  'mars',
-  'avr.',
-  'mai',
-  'juin',
-  'juil.',
-  'août',
-  'sept.',
-  'oct.',
-  'nov.',
-  'déc.',
-] as const;
 
 interface AggregatedFrenchGame {
   tournamentId: string;
@@ -137,35 +111,40 @@ function readSingleParam(value: string | string[] | undefined): string | undefin
 }
 
 function parseTabParam(value?: string): ChessTabKey | null {
-  if (value === 'circuit' || value === 'fide' || value === 'france') {
-    return value;
+  if (!value) return null;
+  const normalized = value.toLowerCase();
+  if (normalized === 'fide') return 'fide';
+  if (
+    normalized === 'accueil' ||
+    normalized === 'circuit' ||
+    normalized === 'french' ||
+    normalized === 'france'
+  ) {
+    return 'accueil';
   }
   return null;
 }
 
 function parseCategoryParam(value?: string): CategoryFilter | null {
-  if (!value) {
-    return null;
-  }
+  if (!value) return null;
   const normalized = value.toLowerCase();
   if (
     normalized === 'all' ||
+    normalized === 'tous' ||
     normalized === 'en_cours' ||
     normalized === 'fide' ||
     normalized === 'super' ||
     normalized === 'europe' ||
     normalized === 'france'
   ) {
-    return normalized;
+    return normalized === 'tous' ? 'all' : normalized;
   }
   return null;
 }
 
 function parseYearParam(value?: string): YearFilter | null {
-  if (!value) {
-    return null;
-  }
-  if (value.toLowerCase() === 'all') {
+  if (!value) return null;
+  if (value.toLowerCase() === 'all' || value.toLowerCase() === 'toutes') {
     return 'all';
   }
   if (/^\d{4}$/.test(value)) {
@@ -177,34 +156,10 @@ function parseYearParam(value?: string): YearFilter | null {
   return null;
 }
 
-function formatFrenchDate(iso?: string | null): string | null {
-  if (!iso) {
-    return null;
-  }
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso.trim());
-  if (!match) {
-    return iso;
-  }
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  if (month < 1 || month > 12 || day < 1 || day > 31) {
-    return iso;
-  }
-  return `${day} ${FRENCH_MONTHS_SHORT[month - 1]} ${year}`;
-}
-
 function formatResultLabel(result: ChessGameResult): string {
   if (result === '1/2-1/2') return '½-½';
   if (result === '*') return 'LIVE';
   return result;
-}
-
-function formatPrecision(value: number): string {
-  if (!Number.isFinite(value)) {
-    return '—';
-  }
-  return `${value.toFixed(1)}%`;
 }
 
 function compareDateDesc(a?: string, b?: string): number {
@@ -215,308 +170,193 @@ function compareDateAsc(a?: string, b?: string): number {
   return (a || '9999-99-99').localeCompare(b || '9999-99-99');
 }
 
-interface SearchInputBarProps {
-  value: string;
-  onChangeText: (value: string) => void;
-  placeholder: string;
-}
+const MINI_PILL_STYLE: ViewStyle = {
+  borderRadius: 6,
+  backgroundColor: '#202B3D',
+  paddingHorizontal: 7,
+  paddingVertical: 2.5,
+};
 
-function SearchInputBar({ value, onChangeText, placeholder }: SearchInputBarProps) {
+function LiveRedPill({ label }: { label: string }) {
   return (
     <View
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        borderRadius: RADIUS.tile,
+        gap: 5,
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: RADIUS.pill,
+        backgroundColor: 'rgba(220, 38, 38, 0.18)',
         borderWidth: 1,
-        borderColor: COLORS.border,
-        backgroundColor: COLORS.surface,
-        paddingHorizontal: 12,
-        paddingVertical: 9,
+        borderColor: 'rgba(220, 38, 38, 0.4)',
       }}
     >
-      <Search size={15} color={COLORS.textMuted} style={{ marginRight: 8 }} />
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={COLORS.placeholder}
-        autoCapitalize="none"
-        autoCorrect={false}
-        returnKeyType="search"
+      <View
         style={{
-          flex: 1,
-          fontSize: 13.5,
-          color: COLORS.text,
-          padding: 0,
+          width: 6,
+          height: 6,
+          borderRadius: 3,
+          backgroundColor: '#EF4444',
         }}
       />
-      {value.length > 0 && (
-        <Pressable
-          onPress={() => onChangeText('')}
-          accessibilityRole="button"
-          accessibilityLabel="Effacer la recherche"
-          hitSlop={8}
-          style={{
-            marginLeft: 8,
-            borderRadius: RADIUS.pill,
-            backgroundColor: COLORS.surfaceElevated,
-            padding: 4,
-          }}
-        >
-          <X size={13} color={COLORS.textSecondary} />
-        </Pressable>
-      )}
-    </View>
-  );
-}
-
-function CountPill({ count }: { count: number }) {
-  return (
-    <View
-      style={{
-        borderRadius: RADIUS.pill,
-        borderWidth: 1,
-        borderColor: COLORS.border,
-        backgroundColor: COLORS.surface,
-        paddingHorizontal: 8,
-        paddingVertical: 2,
-      }}
-    >
       <Text
         style={[
           TABULAR_NUMS,
-          { fontSize: 11, fontWeight: '700', color: COLORS.textMuted },
+          { fontSize: 11, fontWeight: '700', color: '#FCA5A5' },
         ]}
       >
-        {count}
+        {label}
       </Text>
     </View>
   );
 }
 
-interface LiveBroadcastBannerProps {
-  broadcasts: LichessBroadcastItem[];
-  onPressBroadcast: (item: LichessBroadcastItem) => void;
+function SecHead({
+  title,
+  actionLabel,
+  onAction,
+  first = false,
+}: {
+  title: string;
+  actionLabel?: string;
+  onAction?: () => void;
+  first?: boolean;
+}) {
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 8,
+        marginTop: first ? 2 : 18,
+        marginBottom: 10,
+      }}
+    >
+      <Text
+        style={{
+          fontSize: 13.5,
+          fontWeight: '700',
+          textTransform: 'uppercase',
+          letterSpacing: 0.55,
+          color: COLORS.textMuted,
+          flex: 1,
+        }}
+        numberOfLines={1}
+      >
+        {title}
+      </Text>
+      {actionLabel && onAction ? (
+        <TouchableOpacity
+          onPress={onAction}
+          activeOpacity={0.78}
+          hitSlop={8}
+        >
+          <Text
+            style={{
+              fontSize: 12.5,
+              fontWeight: '600',
+              color: '#38BDF8',
+            }}
+          >
+            {actionLabel}
+          </Text>
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  );
 }
 
-function LiveBroadcastBanner({
-  broadcasts,
-  onPressBroadcast,
-}: LiveBroadcastBannerProps) {
-  if (broadcasts.length === 0) {
-    return null;
-  }
-
-  return (
-    <Card accentColor={COLORS.live} compact>
-      <View
-        style={{
-          marginBottom: 8,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Badge label="EN DIRECT" variant="live" />
-          <Text
-            style={[
-              TABULAR_NUMS,
-              { fontSize: 12, fontWeight: '700', color: COLORS.textSecondary },
-            ]}
-          >
-            Lichess ({broadcasts.length})
-          </Text>
-        </View>
-        <Radio size={14} color={COLORS.liveText} />
-      </View>
-
-      <View style={{ gap: 6 }}>
-        {broadcasts.map((item) => {
-          const roundName = item.round?.name?.trim();
-          const location = item.tour.info?.location?.trim();
-
+function GoldSegBar<T extends string>({
+  options,
+  activeKey,
+  onChange,
+  stretch = false,
+}: {
+  options: SegOption<T>[];
+  activeKey: T;
+  onChange: (key: T) => void;
+  stretch?: boolean;
+}) {
+  if (stretch) {
+    return (
+      <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
+        {options.map((opt) => {
+          const active = opt.key === activeKey;
           return (
-            <Pressable
-              key={`${item.tour.id}-${item.round?.id ?? 'live'}`}
-              onPress={() => onPressBroadcast(item)}
-              style={({ pressed }) => ({
-                flexDirection: 'row',
+            <TouchableOpacity
+              key={opt.key}
+              onPress={() => onChange(opt.key)}
+              activeOpacity={0.78}
+              style={{
+                flex: 1,
                 alignItems: 'center',
-                justifyContent: 'space-between',
-                borderRadius: RADIUS.md,
+                justifyContent: 'center',
+                backgroundColor: active ? '#202B3D' : '#151C28',
                 borderWidth: 1,
-                borderColor: COLORS.border,
-                backgroundColor: pressed
-                  ? COLORS.surfaceHover
-                  : COLORS.surfaceInset,
-                paddingHorizontal: 11,
-                paddingVertical: 9,
-              })}
+                borderColor: active ? 'rgba(251, 191, 36, 0.45)' : '#263248',
+                borderRadius: 10,
+                paddingVertical: 7,
+                paddingHorizontal: 8,
+              }}
             >
-              <View style={{ marginRight: 8, flex: 1, minWidth: 0 }}>
-                <Text
-                  style={{ fontSize: 13.5, fontWeight: '700', color: COLORS.text }}
-                  numberOfLines={1}
-                >
-                  {item.tour.name}
-                </Text>
-                {(roundName || location) && (
-                  <Text
-                    style={{
-                      marginTop: 2,
-                      fontSize: 11.5,
-                      color: COLORS.textMuted,
-                    }}
-                    numberOfLines={1}
-                  >
-                    {[roundName, location].filter(Boolean).join(' · ')}
-                  </Text>
-                )}
-              </View>
-              <ChevronRight size={15} color={COLORS.liveText} />
-            </Pressable>
+              <Text
+                style={{
+                  fontSize: 12.5,
+                  fontWeight: '600',
+                  color: active ? '#FBBF24' : COLORS.textMuted,
+                }}
+                numberOfLines={1}
+              >
+                {opt.label}
+              </Text>
+            </TouchableOpacity>
           );
         })}
       </View>
-    </Card>
-  );
-}
-
-interface FidePlayerRowProps {
-  entry: FidePlayerEntry;
-  index: number;
-  isLast: boolean;
-  compact?: boolean;
-  onPress: () => void;
-}
-
-function FidePlayerRow({
-  entry,
-  index,
-  isLast,
-  compact = false,
-  onPress,
-}: FidePlayerRowProps) {
-  const flag = flagCodeToEmoji(entry.drapeau || entry.fed);
-  const displayName = formatDisplayName(entry.nom);
-  const rankColor =
-    entry.rang === 1
-      ? COLORS.gold
-      : entry.rang === 2
-        ? COLORS.silver
-        : entry.rang === 3
-          ? COLORS.bronze
-          : COLORS.textMuted;
+    );
+  }
 
   return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => ({
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 12,
-        paddingVertical: compact ? 9 : 10,
-        backgroundColor: pressed
-          ? COLORS.surfaceHover
-          : entry.francais
-            ? '#162033'
-            : index % 2 === 1
-              ? COLORS.zebra
-              : 'transparent',
-        borderBottomWidth: isLast ? 0 : 1,
-        borderBottomColor: COLORS.borderSubtle,
-        borderLeftWidth: entry.francais ? 3 : 0,
-        borderLeftColor: entry.francais ? COLORS.french : 'transparent',
-      })}
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={{ marginBottom: 10 }}
+      contentContainerStyle={{ gap: 6 }}
     >
-      <Text
-        style={[
-          TABULAR_NUMS,
-          {
-            width: 34,
-            fontSize: 12,
-            fontWeight: '800',
-            color: rankColor,
-          },
-        ]}
-        numberOfLines={1}
-      >
-        #{entry.rang}
-      </Text>
-
-      <View style={{ flex: 1, minWidth: 0, paddingRight: 8 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          {flag ? <Text style={{ fontSize: 13 }}>{flag}</Text> : null}
-          <TitleBadge title={entry.titre} compact />
-          <Text
+      {options.map((opt) => {
+        const active = opt.key === activeKey;
+        return (
+          <TouchableOpacity
+            key={opt.key}
+            onPress={() => onChange(opt.key)}
+            activeOpacity={0.78}
             style={{
-              flex: 1,
-              fontSize: 13.5,
-              fontWeight: entry.francais ? '700' : '600',
-              color: entry.francais ? '#BFDBFE' : COLORS.text,
+              backgroundColor: active ? '#202B3D' : '#151C28',
+              borderWidth: 1,
+              borderColor: active ? 'rgba(251, 191, 36, 0.45)' : '#263248',
+              borderRadius: 10,
+              paddingVertical: 7,
+              paddingHorizontal: 11,
             }}
-            numberOfLines={1}
           >
-            {displayName}
-          </Text>
-        </View>
-
-        <View
-          style={{
-            marginTop: 2,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 8,
-          }}
-        >
-          {entry.fed ? (
             <Text
-              style={{
-                fontSize: 11,
-                fontWeight: '600',
-                color: COLORS.textMuted,
-              }}
+              style={[
+                TABULAR_NUMS,
+                {
+                  fontSize: 12.5,
+                  fontWeight: '600',
+                  color: active ? '#FBBF24' : COLORS.textMuted,
+                },
+              ]}
             >
-              {entry.fed}
+              {opt.label}
             </Text>
-          ) : null}
-          {entry.naissance > 0 ? (
-            <Text
-              style={[TABULAR_NUMS, { fontSize: 11, color: COLORS.placeholder }]}
-            >
-              Né {entry.naissance}
-            </Text>
-          ) : null}
-        </View>
-      </View>
-
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <View
-          style={{
-            borderRadius: RADIUS.sm,
-            borderWidth: 1,
-            borderColor: 'rgba(251, 191, 36, 0.35)',
-            backgroundColor: 'rgba(251, 191, 36, 0.12)',
-            paddingHorizontal: 8,
-            paddingVertical: 3.5,
-            minWidth: 50,
-            alignItems: 'center',
-          }}
-        >
-          <Text
-            style={[
-              TABULAR_NUMS,
-              { fontSize: 12.5, fontWeight: '800', color: COLORS.elo },
-            ]}
-          >
-            {entry.elo}
-          </Text>
-        </View>
-        <ChevronRight size={14} color={COLORS.placeholder} />
-      </View>
-    </Pressable>
+          </TouchableOpacity>
+        );
+      })}
+    </ScrollView>
   );
 }
 
@@ -533,15 +373,15 @@ function FrenchGamePlayerLine({
   const displayName = formatDisplayName(player.nom);
 
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 }}>
       <View
         style={{
           width: 9,
           height: 9,
           borderRadius: 2,
           borderWidth: 1,
-          backgroundColor: side === 'white' ? COLORS.text : COLORS.bg,
-          borderColor: side === 'white' ? COLORS.textMuted : '#475569',
+          backgroundColor: side === 'white' ? '#F8FAFC' : '#1E293B',
+          borderColor: '#475569',
         }}
       />
       {flag ? <Text style={{ fontSize: 12 }}>{flag}</Text> : null}
@@ -550,12 +390,8 @@ function FrenchGamePlayerLine({
         style={{
           flex: 1,
           fontSize: 14,
-          fontWeight: player.francais || isWinner ? '700' : '500',
-          color: player.francais
-            ? '#BFDBFE'
-            : isWinner
-              ? COLORS.text
-              : COLORS.textSecondary,
+          fontWeight: isWinner ? '700' : '600',
+          color: isWinner ? '#FFFFFF' : COLORS.text,
         }}
         numberOfLines={1}
       >
@@ -565,7 +401,7 @@ function FrenchGamePlayerLine({
         <Text
           style={[
             TABULAR_NUMS,
-            { fontSize: 11.5, color: COLORS.textMuted, fontWeight: '600' },
+            { fontSize: 12, color: COLORS.textMuted, fontWeight: '500' },
           ]}
         >
           {player.elo}
@@ -575,89 +411,78 @@ function FrenchGamePlayerLine({
   );
 }
 
-interface FrenchRecentGameCardProps {
-  item: AggregatedFrenchGame;
-  spoilerHidden: boolean;
-  onPress: () => void;
-}
-
-function FrenchRecentGameCard({
+function FocusFrenchCard({
   item,
   spoilerHidden,
   onPress,
-}: FrenchRecentGameCardProps) {
-  const { game, tournamentName, tournamentCategory } = item;
-  const dateLabel = formatFrenchDate(game.date);
+}: {
+  item: AggregatedFrenchGame;
+  spoilerHidden: boolean;
+  onPress: () => void;
+}) {
+  const { game, tournamentName } = item;
   const resultLabel = formatResultLabel(game.resultat);
   const isLive = game.resultat === '*';
   const shouldMaskResult = spoilerHidden && !isLive;
-
   const whiteWon = !shouldMaskResult && game.resultat === '1-0';
   const blackWon = !shouldMaskResult && game.resultat === '0-1';
-  const openingLabel = [game.eco, game.ouverture].filter(Boolean).join(' · ');
+  const pb = game.precision?.blancs;
+  const pn = game.precision?.noirs;
+  const openingText = [game.eco, game.ouverture].filter(Boolean).join(' · ');
 
   return (
-    <Card onPress={onPress} accentColor={COLORS.french} highlightFrench compact>
-      {/* Tournament + Round + Date */}
+    <TouchableOpacity
+      onPress={onPress}
+      activeOpacity={0.78}
+      style={{
+        backgroundColor: '#151C28',
+        borderWidth: 1,
+        borderColor: '#263248',
+        borderLeftWidth: 3,
+        borderLeftColor: '#60A5FA',
+        borderRadius: 14,
+        paddingVertical: 12,
+        paddingHorizontal: 14,
+      }}
+    >
+      {/* .focus-meta: tournoi · ronde | date */}
       <View
         style={{
-          marginBottom: 8,
           flexDirection: 'row',
-          alignItems: 'flex-start',
           justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 8,
+          marginBottom: 6,
+        }}
+      >
+        <Text
+          style={{ flex: 1, fontSize: 11.5, color: COLORS.textMuted }}
+          numberOfLines={1}
+        >
+          {[tournamentName, game.ronde].filter(Boolean).join(' · ')}
+        </Text>
+        {game.date ? (
+          <Text
+            style={[
+              TABULAR_NUMS,
+              { fontSize: 11.5, color: COLORS.textMuted, flexShrink: 0 },
+            ]}
+          >
+            {game.date}
+          </Text>
+        ) : null}
+      </View>
+
+      {/* Players + Result pill */}
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
           gap: 8,
         }}
       >
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text
-            style={{ fontSize: 12.5, fontWeight: '700', color: COLORS.text }}
-            numberOfLines={1}
-          >
-            {tournamentName}
-          </Text>
-          <View
-            style={{
-              marginTop: 2,
-              flexDirection: 'row',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              columnGap: 8,
-              rowGap: 2,
-            }}
-          >
-            {game.ronde ? (
-              <Text style={{ fontSize: 11, color: COLORS.textMuted }}>
-                {game.ronde}
-              </Text>
-            ) : null}
-            {dateLabel ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <Calendar size={10} color={COLORS.placeholder} />
-                <Text
-                  style={[
-                    TABULAR_NUMS,
-                    { fontSize: 11, color: COLORS.textMuted },
-                  ]}
-                >
-                  {dateLabel}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-        </View>
-        <ChessCategoryBadge category={tournamentCategory} compact />
-      </View>
-
-      {/* Players & Result */}
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 10,
-        }}
-      >
-        <View style={{ flex: 1, gap: 5, minWidth: 0 }}>
+        <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
           <FrenchGamePlayerLine
             player={game.blancs}
             side="white"
@@ -670,13 +495,7 @@ function FrenchRecentGameCard({
           />
         </View>
 
-        <View
-          style={{
-            flexShrink: 0,
-            alignItems: 'flex-end',
-            justifyContent: 'center',
-          }}
-        >
+        <View style={{ flexShrink: 0 }}>
           {shouldMaskResult ? (
             <SpoilerText
               value={resultLabel}
@@ -685,136 +504,234 @@ function FrenchRecentGameCard({
               className="px-2 py-1 text-xs"
             />
           ) : (
-            <ScorePill value={resultLabel} live={isLive} minWidth={50} />
+            <ScorePill value={resultLabel} live={isLive} minWidth={48} />
           )}
         </View>
       </View>
 
-      {/* Deterministic summary snippet */}
+      {/* .focus-summary */}
       {!spoilerHidden && game.resume ? (
-        <View
+        <Text
           style={{
-            marginTop: 9,
-            paddingTop: 8,
-            borderTopWidth: 1,
-            borderTopColor: COLORS.borderSubtle,
-            flexDirection: 'row',
-            alignItems: 'flex-start',
-            gap: 6,
+            marginTop: 8,
+            fontSize: 13,
+            lineHeight: 19.5,
+            color: '#CBD5E1',
           }}
         >
-          <Sparkles size={12} color={COLORS.primary} style={{ marginTop: 3 }} />
-          <Text
-            style={{
-              flex: 1,
-              fontSize: 12.5,
-              lineHeight: 18,
-              color: '#CBD5E1',
-            }}
-            numberOfLines={3}
-          >
-            {game.resume}
-          </Text>
-        </View>
+          {game.resume}
+        </Text>
       ) : null}
 
-      {/* Footer: Opening + Precision chips */}
-      {(openingLabel || game.precision) && (
-        <View
-          style={{
-            marginTop: 9,
-            paddingTop: 7,
-            borderTopWidth: 1,
-            borderTopColor: COLORS.borderSubtle,
-            flexDirection: 'row',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 8,
-          }}
-        >
-          <Text
-            style={{ flex: 1, fontSize: 11, color: COLORS.textMuted }}
-            numberOfLines={1}
-          >
-            {openingLabel || `${game.nb_coups} coups`}
-          </Text>
+      {/* .focus-pills */}
+      <View
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          gap: 6,
+          marginTop: 8,
+        }}
+      >
+        {openingText ? (
+          <View style={MINI_PILL_STYLE}>
+            <Text style={{ fontSize: 11, color: COLORS.textMuted }} numberOfLines={1}>
+              {openingText}
+            </Text>
+          </View>
+        ) : null}
+        {pb != null && pn != null ? (
+          <View style={MINI_PILL_STYLE}>
+            <Text
+              style={[TABULAR_NUMS, { fontSize: 11, color: COLORS.textMuted }]}
+            >
+              Précision{' '}
+              <Text style={{ fontWeight: '700', color: COLORS.text }}>
+                {pb.toFixed(1).replace('.', ',')} %
+              </Text>{' '}
+              /{' '}
+              <Text style={{ fontWeight: '700', color: COLORS.text }}>
+                {pn.toFixed(1).replace('.', ',')} %
+              </Text>
+            </Text>
+          </View>
+        ) : null}
+        {game.nb_coups > 0 ? (
+          <View style={MINI_PILL_STYLE}>
+            <Text
+              style={[TABULAR_NUMS, { fontSize: 11, color: COLORS.textMuted }]}
+            >
+              {game.nb_coups} coups
+            </Text>
+          </View>
+        ) : null}
+      </View>
+    </TouchableOpacity>
+  );
+}
 
-          {game.precision && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 4,
-                  borderRadius: 6,
-                  borderWidth: 1,
-                  borderColor: COLORS.border,
-                  backgroundColor: COLORS.surfaceElevated,
-                  paddingHorizontal: 6,
-                  paddingVertical: 2,
-                }}
-              >
-                <View
-                  style={{
-                    width: 7,
-                    height: 7,
-                    borderRadius: 1.5,
-                    borderWidth: 1,
-                    borderColor: COLORS.textMuted,
-                    backgroundColor: COLORS.text,
-                  }}
-                />
-                <Text
-                  style={[
-                    TABULAR_NUMS,
-                    { fontSize: 10.5, fontWeight: '700', color: COLORS.text },
-                  ]}
-                >
-                  {formatPrecision(game.precision.blancs)}
-                </Text>
-              </View>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 4,
-                  borderRadius: 6,
-                  borderWidth: 1,
-                  borderColor: COLORS.border,
-                  backgroundColor: COLORS.surfaceElevated,
-                  paddingHorizontal: 6,
-                  paddingVertical: 2,
-                }}
-              >
-                <View
-                  style={{
-                    width: 7,
-                    height: 7,
-                    borderRadius: 1.5,
-                    borderWidth: 1,
-                    borderColor: '#475569',
-                    backgroundColor: COLORS.bg,
-                  }}
-                />
-                <Text
-                  style={[
-                    TABULAR_NUMS,
-                    {
-                      fontSize: 10.5,
-                      fontWeight: '700',
-                      color: COLORS.textSecondary,
-                    },
-                  ]}
-                >
-                  {formatPrecision(game.precision.noirs)}
-                </Text>
-              </View>
-            </View>
-          )}
-        </View>
-      )}
-    </Card>
+function LiveBroadcastCard({
+  item,
+  onPress,
+}: {
+  item: LichessBroadcastItem;
+  onPress: () => void;
+}) {
+  const roundName = item.round?.name?.trim() ?? '';
+  const location = item.tour.info?.location?.trim() ?? '';
+  const subline = [roundName, location].filter(Boolean).join(' · ');
+
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      activeOpacity={0.78}
+      style={{
+        backgroundColor: '#151C28',
+        borderWidth: 1,
+        borderColor: '#263248',
+        borderLeftWidth: 3,
+        borderLeftColor: '#EF4444',
+        borderRadius: 14,
+        paddingVertical: 12,
+        paddingHorizontal: 14,
+      }}
+    >
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 8,
+        }}
+      >
+        <Text
+          style={{
+            flex: 1,
+            fontSize: 14.5,
+            fontWeight: '700',
+            color: COLORS.text,
+          }}
+          numberOfLines={1}
+        >
+          {item.tour.name}
+        </Text>
+        <LiveRedPill label="En cours" />
+      </View>
+      {subline ? (
+        <Text
+          style={{
+            marginTop: 4,
+            fontSize: 11.5,
+            color: COLORS.textMuted,
+          }}
+          numberOfLines={1}
+        >
+          {subline}
+        </Text>
+      ) : null}
+    </TouchableOpacity>
+  );
+}
+
+function FideTableRow({
+  entry,
+  isLast,
+  showBirthYear,
+  onPress,
+}: {
+  entry: FidePlayerEntry;
+  isLast: boolean;
+  showBirthYear: boolean;
+  onPress: () => void;
+}) {
+  const flag = flagCodeToEmoji(entry.drapeau || entry.fed);
+  const displayName = formatDisplayName(entry.nom);
+
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      activeOpacity={0.78}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 10,
+        paddingVertical: 9,
+        backgroundColor: '#151C28',
+        borderBottomWidth: isLast ? 0 : 1,
+        borderBottomColor: 'rgba(38, 50, 72, 0.55)',
+        borderLeftWidth: entry.francais ? 3 : 0,
+        borderLeftColor: entry.francais ? '#60A5FA' : 'transparent',
+      }}
+    >
+      <Text
+        style={[
+          TABULAR_NUMS,
+          {
+            width: 34,
+            fontSize: 13,
+            color: COLORS.text,
+          },
+        ]}
+        numberOfLines={1}
+      >
+        {entry.rang}
+      </Text>
+
+      <View
+        style={{
+          flex: 1,
+          minWidth: 0,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 6,
+          paddingRight: 8,
+        }}
+      >
+        {flag ? <Text style={{ fontSize: 13 }}>{flag}</Text> : null}
+        <TitleBadge title={entry.titre} compact />
+        <Text
+          style={{
+            flex: 1,
+            fontSize: 13,
+            fontWeight: '500',
+            color: COLORS.text,
+          }}
+          numberOfLines={1}
+        >
+          {displayName}
+        </Text>
+      </View>
+
+      <Text
+        style={[
+          TABULAR_NUMS,
+          {
+            width: 52,
+            textAlign: 'right',
+            fontSize: 13,
+            fontWeight: '700',
+            color: COLORS.text,
+          },
+        ]}
+      >
+        {entry.elo}
+      </Text>
+
+      {showBirthYear ? (
+        <Text
+          style={[
+            TABULAR_NUMS,
+            {
+              width: 46,
+              textAlign: 'right',
+              fontSize: 12.5,
+              color: COLORS.textMuted,
+            },
+          ]}
+        >
+          {entry.naissance || '—'}
+        </Text>
+      ) : null}
+    </TouchableOpacity>
   );
 }
 
@@ -833,7 +750,7 @@ export default function ChessHubScreen() {
   const yearParam = readSingleParam(params.year);
 
   const [activeTab, setActiveTab] = useState<ChessTabKey>(
-    () => parseTabParam(tabParam) ?? 'circuit',
+    () => parseTabParam(tabParam) ?? 'accueil',
   );
   const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>(
     () => parseCategoryParam(categoryParam) ?? 'all',
@@ -841,7 +758,6 @@ export default function ChessHubScreen() {
   const [selectedYear, setSelectedYear] = useState<YearFilter>(
     () => parseYearParam(yearParam) ?? 'all',
   );
-  const [circuitSearch, setCircuitSearch] = useState('');
   const [archivesLimit, setArchivesLimit] = useState(ARCHIVES_PAGE_SIZE);
 
   // FIDE tab state
@@ -878,7 +794,7 @@ export default function ChessHubScreen() {
   // Reset archives pagination when filters change
   useEffect(() => {
     setArchivesLimit(ARCHIVES_PAGE_SIZE);
-  }, [selectedCategory, selectedYear, circuitSearch]);
+  }, [selectedCategory, selectedYear]);
 
   // Force standard time control when Juniors group is active
   const handleSelectFideGroup = useCallback((group: FideRankingGroup) => {
@@ -932,10 +848,9 @@ export default function ChessHubScreen() {
   const allTournaments = mergedQuery.data?.tournaments ?? [];
   const availableYears = mergedQuery.data?.years ?? [];
 
-  // Filtered & grouped tournaments for Circuit OTB
+  // Filtered & grouped tournaments
   const { ongoingTournaments, upcomingTournaments, archiveTournaments } =
     useMemo(() => {
-      const query = normalizeText(circuitSearch);
       const ongoing: ChessMergedTournamentItem[] = [];
       const upcoming: ChessMergedTournamentItem[] = [];
       const archives: ChessMergedTournamentItem[] = [];
@@ -949,13 +864,6 @@ export default function ChessHubScreen() {
 
         if (selectedYear !== 'all' && t.annee !== selectedYear) {
           continue;
-        }
-
-        if (query) {
-          const haystack = normalizeText(`${t.nom} ${t.lieu ?? ''}`);
-          if (!haystack.includes(query)) {
-            continue;
-          }
         }
 
         if (t.statut === 'en_cours') {
@@ -985,7 +893,7 @@ export default function ChessHubScreen() {
         upcomingTournaments: upcoming,
         archiveTournaments: archives,
       };
-    }, [allTournaments, selectedCategory, selectedYear, circuitSearch]);
+    }, [allTournaments, selectedCategory, selectedYear]);
 
   const visibleArchives = useMemo(
     () => archiveTournaments.slice(0, archivesLimit),
@@ -1000,48 +908,13 @@ export default function ChessHubScreen() {
     upcomingTournaments.length +
     archiveTournaments.length;
 
-  const hasActiveCircuitFilters =
-    selectedCategory !== 'all' ||
-    selectedYear !== 'all' ||
-    circuitSearch.trim().length > 0;
+  const nonEmptyGroupCount =
+    (ongoingTournaments.length > 0 ? 1 : 0) +
+    (upcomingTournaments.length > 0 ? 1 : 0) +
+    (archiveTournaments.length > 0 ? 1 : 0);
+  const showGroupHeaders = nonEmptyGroupCount > 1;
 
-  const resetCircuitFilters = useCallback(() => {
-    setSelectedCategory('all');
-    setSelectedYear('all');
-    setCircuitSearch('');
-  }, []);
-
-  // FIDE Ranking rows
-  const effectiveTimeControl: FideTimeControl =
-    fideGroup === 'juniors' ? 'standard' : fideTimeControl;
-
-  const fideEntries = useMemo<FidePlayerEntry[]>(() => {
-    const data = fideQuery.data;
-    if (!data) {
-      return [];
-    }
-
-    let list: FidePlayerEntry[];
-    if (fideGroup === 'juniors') {
-      list = data.juniors?.standard ?? [];
-    } else {
-      list = data[fideGroup]?.[effectiveTimeControl] ?? [];
-    }
-
-    const query = normalizeText(fideSearch);
-    if (!query) {
-      return list;
-    }
-
-    return list.filter((entry) => {
-      const haystack = normalizeText(
-        `${entry.nom} ${formatDisplayName(entry.nom)} ${entry.fed} ${entry.titre}`,
-      );
-      return haystack.includes(query);
-    });
-  }, [fideQuery.data, fideGroup, effectiveTimeControl, fideSearch]);
-
-  // Français tab: aggregated recent French games sorted by date desc
+  // Recent French games (max 6 on Accueil)
   const frenchRecentGames = useMemo<AggregatedFrenchGame[]>(() => {
     const tournois = tournoisIndexQuery.data?.tournois ?? [];
     const seen = new Set<string>();
@@ -1061,37 +934,53 @@ export default function ChessHubScreen() {
       }
     }
 
-    aggregated.sort((a, b) => compareDateDesc(a.game.date, b.game.date));
-    return aggregated;
+    return aggregated.slice(0, 6);
   }, [tournoisIndexQuery.data]);
 
-  const top10France = useMemo<FidePlayerEntry[]>(
-    () => (fideQuery.data?.france?.standard ?? []).slice(0, 10),
+  const top5France = useMemo<FidePlayerEntry[]>(
+    () => (fideQuery.data?.france?.standard ?? []).slice(0, 5),
     [fideQuery.data],
   );
 
-  // Header subtitle
-  const updatedDateLabel = formatFrenchDate(
-    mergedQuery.data?.updatedAt ?? tournoisIndexQuery.data?.maj ?? null,
-  );
-  const headerSubtitle = useMemo(() => {
-    const parts: string[] = [];
-    if (liveBroadcasts.length > 0) {
-      parts.push(
-        `${liveBroadcasts.length} en direct`,
+  // FIDE Ranking rows
+  const effectiveTimeControl: FideTimeControl =
+    fideGroup === 'juniors' ? 'standard' : fideTimeControl;
+
+  const fideEntries = useMemo<FidePlayerEntry[]>(() => {
+    const data = fideQuery.data;
+    if (!data) return [];
+
+    const list =
+      fideGroup === 'juniors'
+        ? data.juniors?.standard ?? []
+        : data[fideGroup]?.[effectiveTimeControl] ?? [];
+
+    const query = normalizeText(fideSearch);
+    if (!query) return list;
+
+    return list.filter((entry) => {
+      const haystack = normalizeText(
+        `${entry.nom} ${formatDisplayName(entry.nom)} ${entry.fed} ${entry.titre}`,
       );
-    }
-    if (spoilerHidden) {
-      parts.push('Résultats masqués');
-    } else if (updatedDateLabel) {
-      parts.push(`Màj ${updatedDateLabel}`);
-    } else if (allTournaments.length > 0) {
-      parts.push(`${allTournaments.length} tournois`);
-    } else {
-      parts.push('Circuit OTB & FIDE');
-    }
-    return parts.join(' • ');
-  }, [liveBroadcasts.length, spoilerHidden, updatedDateLabel, allTournaments.length]);
+      return haystack.includes(query);
+    });
+  }, [fideQuery.data, fideGroup, effectiveTimeControl, fideSearch]);
+
+  const yearOptions = useMemo<SegOption<string>[]>(
+    () => [
+      { key: 'all', label: 'Toutes années' },
+      ...availableYears.map((y) => ({ key: String(y), label: String(y) })),
+    ],
+    [availableYears],
+  );
+
+  const fideCadenceOptions = useMemo<SegOption<FideTimeControl>[]>(
+    () =>
+      fideGroup === 'juniors'
+        ? [FIDE_CADENCE_OPTIONS[0]]
+        : FIDE_CADENCE_OPTIONS,
+    [fideGroup],
+  );
 
   const navigateTo = useCallback(
     (href: string) => {
@@ -1100,42 +989,30 @@ export default function ChessHubScreen() {
     [router],
   );
 
-  const yearChipOptions = useMemo<FilterChipOption<string>[]>(
-    () => [
-      { key: 'all', label: 'Toutes' },
-      ...availableYears.map((y) => ({ key: String(y), label: String(y) })),
-    ],
-    [availableYears],
-  );
-
-  const fideCadenceOptions = useMemo<FilterChipOption<FideTimeControl>[]>(
-    () =>
-      fideGroup === 'juniors'
-        ? [FIDE_TIME_CONTROLS[0]]
-        : FIDE_TIME_CONTROLS,
-    [fideGroup],
-  );
-
   return (
     <SafeAreaView
       style={{ flex: 1, backgroundColor: COLORS.bg }}
       edges={['top', 'left', 'right']}
     >
-      {/* Compact Header */}
+      {/* Header matching Echecs/index.html */}
       <ScreenHeader
-        title="Échecs"
-        subtitle={headerSubtitle}
+        title="♔ Échecs"
         onBack={() => router.back()}
         accentColor={COLORS.chess}
         bordered={false}
         rightSlot={
-          spoilerHidden ? (
-            <Badge label="Anti-spoiler" variant="spoiler" />
-          ) : undefined
+          <>
+            {liveBroadcasts.length > 0 ? (
+              <LiveRedPill label={`Direct · ${liveBroadcasts.length}`} />
+            ) : null}
+            {spoilerHidden ? (
+              <Badge label="Anti-spoiler" variant="spoiler" />
+            ) : null}
+          </>
         }
       />
 
-      {/* Underline TabsBar */}
+      {/* Clean 2-tab TabsBar: Accueil | Classement FIDE */}
       <TabsBar
         tabs={MAIN_TABS}
         activeKey={activeTab}
@@ -1143,9 +1020,12 @@ export default function ChessHubScreen() {
         accentColor={ACCENT}
       />
 
-      {/* Main Scrollable Content */}
       <ScrollView
-        contentContainerStyle={{ paddingVertical: 14, paddingBottom: 40 }}
+        contentContainerStyle={{
+          paddingHorizontal: 14,
+          paddingTop: 12,
+          paddingBottom: 44,
+        }}
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
@@ -1156,391 +1036,42 @@ export default function ChessHubScreen() {
           />
         }
       >
-        {/* TAB 1: CIRCUIT OTB */}
-        {activeTab === 'circuit' && (
-          <View style={{ gap: 12 }}>
-            {/* Live Lichess Broadcasts Banner */}
-            {liveBroadcasts.length > 0 && (
-              <View style={{ paddingHorizontal: 14 }}>
-                <LiveBroadcastBanner
-                  broadcasts={liveBroadcasts}
-                  onPressBroadcast={(item) =>
-                    navigateTo(
-                      buildTournamentDeepLink(item.tour.id, {
-                        roundId: item.round?.id,
-                        live: true,
-                      }),
-                    )
-                  }
-                />
-              </View>
-            )}
-
-            {/* Search Input */}
-            <View style={{ paddingHorizontal: 14 }}>
-              <SearchInputBar
-                value={circuitSearch}
-                onChangeText={setCircuitSearch}
-                placeholder="Rechercher un tournoi ou un lieu..."
-              />
-            </View>
-
-            {/* Category Filter Chips */}
-            <FilterChips
-              options={CATEGORY_FILTERS}
-              activeKey={selectedCategory}
-              onChange={setSelectedCategory}
-              accentColor={ACCENT}
-            />
-
-            {/* Year Filter Chips */}
-            {availableYears.length > 0 && (
-              <FilterChips
-                options={yearChipOptions}
-                activeKey={selectedYear === 'all' ? 'all' : String(selectedYear)}
-                onChange={(key) =>
-                  setSelectedYear(key === 'all' ? 'all' : Number(key))
-                }
-                accentColor={ACCENT}
-              />
-            )}
-
-            {/* Loading / Error / Content */}
-            <View style={{ paddingHorizontal: 14, marginTop: 2 }}>
-              {mergedQuery.isLoading ? (
-                <View style={{ alignItems: 'center', paddingVertical: 48 }}>
-                  <ActivityIndicator size="large" color={ACCENT} />
-                  <Text
-                    style={{
-                      marginTop: 12,
-                      fontSize: 12.5,
-                      color: COLORS.textMuted,
-                    }}
-                  >
-                    Chargement des tournois OTB...
-                  </Text>
-                </View>
-              ) : totalFilteredTournaments === 0 ? (
-                <EmptyState
-                  title="Aucun tournoi trouvé"
-                  description={
-                    hasActiveCircuitFilters
-                      ? 'Essayez de modifier vos filtres ou votre recherche.'
-                      : 'Les données du circuit OTB sont indisponibles pour le moment.'
-                  }
-                  actionLabel={
-                    hasActiveCircuitFilters
-                      ? 'Réinitialiser les filtres'
-                      : undefined
-                  }
-                  onAction={
-                    hasActiveCircuitFilters ? resetCircuitFilters : undefined
-                  }
-                />
-              ) : (
-                <View style={{ gap: 20 }}>
-                  {/* En cours */}
-                  {ongoingTournaments.length > 0 && (
-                    <View>
-                      <SectionHeader
-                        title="En cours"
-                        accentColor={COLORS.win}
-                        rightSlot={<CountPill count={ongoingTournaments.length} />}
-                      />
-                      <View style={{ gap: 10 }}>
-                        {ongoingTournaments.map((t) => (
-                          <TournamentCard
-                            key={t.id}
-                            tournament={t}
-                            spoilerHidden={spoilerHidden}
-                            onPress={() =>
-                              navigateTo(buildTournamentDeepLink(t.id))
-                            }
-                          />
-                        ))}
-                      </View>
-                    </View>
-                  )}
-
-                  {/* À venir */}
-                  {upcomingTournaments.length > 0 && (
-                    <View>
-                      <SectionHeader
-                        title="À venir"
-                        accentColor={COLORS.primary}
-                        rightSlot={<CountPill count={upcomingTournaments.length} />}
-                      />
-                      <View style={{ gap: 10 }}>
-                        {upcomingTournaments.map((t) => (
-                          <TournamentCard
-                            key={t.id}
-                            tournament={t}
-                            spoilerHidden={spoilerHidden}
-                            onPress={() =>
-                              navigateTo(buildTournamentDeepLink(t.id))
-                            }
-                          />
-                        ))}
-                      </View>
-                    </View>
-                  )}
-
-                  {/* Terminés & archives */}
-                  {archiveTournaments.length > 0 && (
-                    <View>
-                      <SectionHeader
-                        title="Terminés & archives"
-                        accentColor={COLORS.textMuted}
-                        rightSlot={<CountPill count={archiveTournaments.length} />}
-                      />
-                      <View style={{ gap: 10 }}>
-                        {visibleArchives.map((t) => (
-                          <TournamentCard
-                            key={t.id}
-                            tournament={t}
-                            spoilerHidden={spoilerHidden}
-                            onPress={() =>
-                              navigateTo(buildTournamentDeepLink(t.id))
-                            }
-                          />
-                        ))}
-                      </View>
-
-                      {remainingArchivesCount > 0 && (
-                        <Pressable
-                          onPress={() =>
-                            setArchivesLimit((prev) => prev + ARCHIVES_PAGE_SIZE)
-                          }
-                          style={({ pressed }) => ({
-                            marginTop: 14,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            borderRadius: RADIUS.tile,
-                            borderWidth: 1,
-                            borderColor: 'rgba(56, 189, 248, 0.40)',
-                            backgroundColor: pressed
-                              ? COLORS.surfaceHover
-                              : COLORS.primarySoft,
-                            paddingVertical: 11,
-                          })}
-                        >
-                          <Text
-                            style={[
-                              TABULAR_NUMS,
-                              {
-                                fontSize: 12.5,
-                                fontWeight: '700',
-                                color: COLORS.primary,
-                              },
-                            ]}
-                          >
-                            Afficher les {remainingArchivesCount} autres éditions
-                          </Text>
-                        </Pressable>
-                      )}
-                    </View>
-                  )}
-                </View>
-              )}
-            </View>
-          </View>
-        )}
-
-        {/* TAB 2: CLASSEMENT FIDE */}
-        {activeTab === 'fide' && (
-          <View style={{ gap: 12 }}>
-            {/* Period & Source Metadata */}
-            {fideQuery.data && (
-              <View style={{ paddingHorizontal: 14 }}>
-                <Card compact>
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      flexWrap: 'wrap',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 8,
-                    }}
-                  >
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 7,
-                      }}
-                    >
-                      <Trophy size={14} color={COLORS.elo} />
-                      <Text
-                        style={{
-                          fontSize: 12.5,
-                          fontWeight: '700',
-                          color: COLORS.text,
-                        }}
-                      >
-                        {fideQuery.data.periode || 'Classement officiel FIDE'}
-                      </Text>
-                    </View>
-                    {fideQuery.data.source ? (
-                      <Text style={{ fontSize: 11, color: COLORS.textMuted }}>
-                        Source : {fideQuery.data.source}
-                      </Text>
-                    ) : null}
-                  </View>
-                </Card>
-              </View>
-            )}
-
-            {/* Group Selector Chips */}
-            <FilterChips
-              options={FIDE_GROUPS}
-              activeKey={fideGroup}
-              onChange={handleSelectFideGroup}
-              accentColor={ACCENT}
-            />
-
-            {/* Time Control Selector Chips */}
-            <FilterChips
-              options={fideCadenceOptions}
-              activeKey={effectiveTimeControl}
-              onChange={setFideTimeControl}
-              accentColor={COLORS.elo}
-            />
-
-            {/* Search Filter */}
-            <View style={{ paddingHorizontal: 14 }}>
-              <SearchInputBar
-                value={fideSearch}
-                onChangeText={setFideSearch}
-                placeholder="Rechercher un joueur ou une fédération (FRA, NOR...)"
-              />
-            </View>
-
-            {/* Compact FIDE Table */}
-            <View style={{ paddingHorizontal: 14 }}>
-              {fideQuery.isLoading ? (
-                <View style={{ alignItems: 'center', paddingVertical: 48 }}>
-                  <ActivityIndicator size="large" color={ACCENT} />
-                  <Text
-                    style={{
-                      marginTop: 12,
-                      fontSize: 12.5,
-                      color: COLORS.textMuted,
-                    }}
-                  >
-                    Chargement du classement FIDE...
-                  </Text>
-                </View>
-              ) : fideEntries.length === 0 ? (
-                <EmptyState
-                  title="Aucun joueur trouvé"
-                  description={
-                    fideSearch.trim().length > 0
-                      ? 'Aucun joueur ne correspond à cette recherche.'
-                      : 'Classement FIDE indisponible pour le moment.'
-                  }
-                />
-              ) : (
-                <Card noPadding style={{ overflow: 'hidden' }}>
-                  {/* Table Header */}
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      paddingHorizontal: 12,
-                      paddingVertical: 8,
-                      backgroundColor: COLORS.surfaceElevated,
-                      borderBottomWidth: 1,
-                      borderBottomColor: COLORS.border,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        width: 34,
-                        fontSize: 10,
-                        fontWeight: '700',
-                        textTransform: 'uppercase',
-                        letterSpacing: 0.6,
-                        color: COLORS.textMuted,
-                      }}
-                    >
-                      Rg
-                    </Text>
-                    <Text
-                      style={{
-                        flex: 1,
-                        fontSize: 10,
-                        fontWeight: '700',
-                        textTransform: 'uppercase',
-                        letterSpacing: 0.6,
-                        color: COLORS.textMuted,
-                      }}
-                    >
-                      Joueur
-                    </Text>
-                    <Text
-                      style={{
-                        width: 70,
-                        fontSize: 10,
-                        fontWeight: '700',
-                        textTransform: 'uppercase',
-                        letterSpacing: 0.6,
-                        color: COLORS.textMuted,
-                        textAlign: 'right',
-                        paddingRight: 20,
-                      }}
-                    >
-                      Elo
-                    </Text>
-                  </View>
-
-                  {fideEntries.map((entry, idx) => (
-                    <FidePlayerRow
-                      key={`${fideGroup}-${effectiveTimeControl}-${entry.id}-${entry.rang}`}
-                      entry={entry}
-                      index={idx}
-                      isLast={idx === fideEntries.length - 1}
-                      onPress={() => navigateTo(buildPlayerDeepLink(entry.id))}
+        {/* TAB 1: ACCUEIL */}
+        {activeTab === 'accueil' && (
+          <View>
+            {/* 1. En direct (Lichess) — max 4 */}
+            {liveBroadcasts.length > 0 ? (
+              <View>
+                <SecHead title="En direct (Lichess)" first />
+                <View style={{ gap: 10 }}>
+                  {liveBroadcasts.slice(0, 4).map((item) => (
+                    <LiveBroadcastCard
+                      key={`${item.tour.id}-${item.round?.id ?? 'live'}`}
+                      item={item}
+                      onPress={() =>
+                        navigateTo(
+                          buildTournamentDeepLink(item.tour.id, {
+                            roundId: item.round?.id,
+                            live: true,
+                          }),
+                        )
+                      }
                     />
                   ))}
-                </Card>
-              )}
-            </View>
-          </View>
-        )}
-
-        {/* TAB 3: FRANÇAIS */}
-        {activeTab === 'france' && (
-          <View style={{ paddingHorizontal: 14, gap: 22 }}>
-            {/* Recent French Games */}
-            <View>
-              <SectionHeader
-                title="Parties récentes des Français"
-                accentColor={COLORS.french}
-                rightSlot={<CountPill count={frenchRecentGames.length} />}
-              />
-
-              {tournoisIndexQuery.isLoading ? (
-                <View style={{ alignItems: 'center', paddingVertical: 40 }}>
-                  <ActivityIndicator size="large" color={ACCENT} />
-                  <Text
-                    style={{
-                      marginTop: 12,
-                      fontSize: 12.5,
-                      color: COLORS.textMuted,
-                    }}
-                  >
-                    Chargement des parties françaises...
-                  </Text>
                 </View>
-              ) : frenchRecentGames.length === 0 ? (
-                <EmptyState
-                  title="Aucune partie récente"
-                  description="Les parties récentes des joueurs français apparaîtront ici."
+              </View>
+            ) : null}
+
+            {/* 2. Focus joueurs français — max 6 */}
+            {frenchRecentGames.length > 0 ? (
+              <View>
+                <SecHead
+                  title="Focus joueurs français"
+                  first={liveBroadcasts.length === 0}
                 />
-              ) : (
                 <View style={{ gap: 10 }}>
                   {frenchRecentGames.map((item) => (
-                    <FrenchRecentGameCard
+                    <FocusFrenchCard
                       key={item.game.partie_id}
                       item={item}
                       spoilerHidden={spoilerHidden}
@@ -1555,67 +1086,474 @@ export default function ChessHubScreen() {
                     />
                   ))}
                 </View>
-              )}
-            </View>
+              </View>
+            ) : null}
 
-            {/* Compact Top 10 France (FIDE Classique) */}
-            <View>
-              <SectionHeader
-                title="🇫🇷 Top 10 France (FIDE Classique)"
-                accentColor={COLORS.french}
-                rightSlot={
-                  <Pressable
-                    onPress={() => {
-                      setFideGroup('france');
-                      setFideTimeControl('standard');
-                      setActiveTab('fide');
+            {/* 3. Tournois majeurs du circuit (N) */}
+            <SecHead
+              title={`Tournois majeurs du circuit (${allTournaments.length})`}
+              first={
+                liveBroadcasts.length === 0 && frenchRecentGames.length === 0
+              }
+            />
+
+            <GoldSegBar
+              options={CATEGORY_OPTIONS}
+              activeKey={selectedCategory}
+              onChange={setSelectedCategory}
+            />
+
+            {availableYears.length > 1 ? (
+              <View style={{ marginTop: -4 }}>
+                <GoldSegBar
+                  options={yearOptions}
+                  activeKey={
+                    selectedYear === 'all' ? 'all' : String(selectedYear)
+                  }
+                  onChange={(key) =>
+                    setSelectedYear(key === 'all' ? 'all' : Number(key))
+                  }
+                />
+              </View>
+            ) : null}
+
+            {mergedQuery.isLoading ? (
+              <View style={{ alignItems: 'center', paddingVertical: 40 }}>
+                <ActivityIndicator size="large" color={ACCENT} />
+                <Text
+                  style={{
+                    marginTop: 10,
+                    fontSize: 12.5,
+                    color: COLORS.textMuted,
+                  }}
+                >
+                  Chargement des tournois…
+                </Text>
+              </View>
+            ) : totalFilteredTournaments === 0 ? (
+              <View style={{ paddingVertical: 28, alignItems: 'center' }}>
+                <Text style={{ fontSize: 13.5, color: COLORS.textMuted }}>
+                  Aucun tournoi dans cette sélection.
+                </Text>
+              </View>
+            ) : (
+              <View>
+                {/* En cours */}
+                {ongoingTournaments.length > 0 ? (
+                  <View>
+                    {showGroupHeaders ? (
+                      <Text
+                        style={{
+                          marginTop: 8,
+                          marginBottom: 6,
+                          marginHorizontal: 2,
+                          fontSize: 11,
+                          fontWeight: '700',
+                          textTransform: 'uppercase',
+                          letterSpacing: 0.5,
+                          color: COLORS.textMuted,
+                        }}
+                      >
+                        En cours ({ongoingTournaments.length})
+                      </Text>
+                    ) : null}
+                    <View style={{ gap: 10 }}>
+                      {ongoingTournaments.map((t) => (
+                        <TournamentCard
+                          key={t.id}
+                          tournament={t}
+                          spoilerHidden={spoilerHidden}
+                          onPress={() =>
+                            navigateTo(buildTournamentDeepLink(t.id))
+                          }
+                        />
+                      ))}
+                    </View>
+                  </View>
+                ) : null}
+
+                {/* À venir */}
+                {upcomingTournaments.length > 0 ? (
+                  <View style={{ marginTop: ongoingTournaments.length > 0 ? 10 : 0 }}>
+                    {showGroupHeaders ? (
+                      <Text
+                        style={{
+                          marginTop: 8,
+                          marginBottom: 6,
+                          marginHorizontal: 2,
+                          fontSize: 11,
+                          fontWeight: '700',
+                          textTransform: 'uppercase',
+                          letterSpacing: 0.5,
+                          color: COLORS.textMuted,
+                        }}
+                      >
+                        À venir ({upcomingTournaments.length})
+                      </Text>
+                    ) : null}
+                    <View style={{ gap: 10 }}>
+                      {upcomingTournaments.map((t) => (
+                        <TournamentCard
+                          key={t.id}
+                          tournament={t}
+                          spoilerHidden={spoilerHidden}
+                          onPress={() =>
+                            navigateTo(buildTournamentDeepLink(t.id))
+                          }
+                        />
+                      ))}
+                    </View>
+                  </View>
+                ) : null}
+
+                {/* Terminés & archives */}
+                {archiveTournaments.length > 0 ? (
+                  <View
+                    style={{
+                      marginTop:
+                        ongoingTournaments.length > 0 ||
+                        upcomingTournaments.length > 0
+                          ? 10
+                          : 0,
                     }}
-                    hitSlop={8}
-                    style={({ pressed }) => ({
+                  >
+                    {showGroupHeaders ? (
+                      <Text
+                        style={{
+                          marginTop: 8,
+                          marginBottom: 6,
+                          marginHorizontal: 2,
+                          fontSize: 11,
+                          fontWeight: '700',
+                          textTransform: 'uppercase',
+                          letterSpacing: 0.5,
+                          color: COLORS.textMuted,
+                        }}
+                      >
+                        Terminés & archives ({archiveTournaments.length})
+                      </Text>
+                    ) : null}
+                    <View style={{ gap: 10 }}>
+                      {visibleArchives.map((t) => (
+                        <TournamentCard
+                          key={t.id}
+                          tournament={t}
+                          spoilerHidden={spoilerHidden}
+                          onPress={() =>
+                            navigateTo(buildTournamentDeepLink(t.id))
+                          }
+                        />
+                      ))}
+                    </View>
+
+                    {remainingArchivesCount > 0 ? (
+                      <TouchableOpacity
+                        onPress={() =>
+                          setArchivesLimit(archiveTournaments.length)
+                        }
+                        activeOpacity={0.78}
+                        style={{
+                          marginTop: 10,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          backgroundColor: '#151C28',
+                          borderWidth: 1,
+                          borderColor: '#263248',
+                          borderRadius: 12,
+                          paddingVertical: 11,
+                          paddingHorizontal: 14,
+                        }}
+                      >
+                        <Text
+                          style={[
+                            TABULAR_NUMS,
+                            {
+                              fontSize: 13,
+                              fontWeight: '600',
+                              color: '#38BDF8',
+                            },
+                          ]}
+                        >
+                          Afficher les {remainingArchivesCount} autres éditions du circuit
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+                ) : null}
+              </View>
+            )}
+
+            {/* 4. Top France FIDE (Top 5, 3-col table) */}
+            {top5France.length > 0 ? (
+              <View>
+                <SecHead
+                  title={`Top France FIDE${
+                    fideQuery.data?.periode ? ` (${fideQuery.data.periode})` : ''
+                  }`}
+                  actionLabel="Voir tout →"
+                  onAction={() => {
+                    setFideGroup('france');
+                    setFideTimeControl('standard');
+                    setActiveTab('fide');
+                  }}
+                />
+                <View
+                  style={{
+                    backgroundColor: '#151C28',
+                    borderWidth: 1,
+                    borderColor: '#263248',
+                    borderRadius: 14,
+                    overflow: 'hidden',
+                  }}
+                >
+                  {/* 3-col Table Header: # | Joueur | Elo */}
+                  <View
+                    style={{
                       flexDirection: 'row',
                       alignItems: 'center',
-                      gap: 2,
-                      opacity: pressed ? 0.75 : 1,
-                    })}
+                      paddingHorizontal: 10,
+                      paddingVertical: 9,
+                      borderBottomWidth: 1,
+                      borderBottomColor: '#263248',
+                    }}
                   >
                     <Text
                       style={{
-                        fontSize: 12,
+                        width: 34,
+                        fontSize: 11,
                         fontWeight: '700',
-                        color: COLORS.primary,
+                        textTransform: 'uppercase',
+                        letterSpacing: 0.4,
+                        color: COLORS.textMuted,
                       }}
                     >
-                      Tout voir
+                      #
                     </Text>
-                    <ChevronRight size={13} color={COLORS.primary} />
-                  </Pressable>
-                }
-              />
+                    <Text
+                      style={{
+                        flex: 1,
+                        fontSize: 11,
+                        fontWeight: '700',
+                        textTransform: 'uppercase',
+                        letterSpacing: 0.4,
+                        color: COLORS.textMuted,
+                      }}
+                    >
+                      Joueur
+                    </Text>
+                    <Text
+                      style={{
+                        width: 52,
+                        textAlign: 'right',
+                        fontSize: 11,
+                        fontWeight: '700',
+                        textTransform: 'uppercase',
+                        letterSpacing: 0.4,
+                        color: COLORS.textMuted,
+                      }}
+                    >
+                      Elo
+                    </Text>
+                  </View>
 
-              {fideQuery.isLoading ? (
-                <View style={{ alignItems: 'center', paddingVertical: 32 }}>
-                  <ActivityIndicator size="small" color={ACCENT} />
-                </View>
-              ) : top10France.length === 0 ? (
-                <EmptyState
-                  title="Top 10 indisponible"
-                  description="Le classement FIDE France n'a pas pu être chargé."
-                />
-              ) : (
-                <Card noPadding style={{ overflow: 'hidden' }}>
-                  {top10France.map((player, idx) => (
-                    <FidePlayerRow
-                      key={`top10-fr-${player.id}-${player.rang}`}
-                      entry={player}
-                      index={idx}
-                      isLast={idx === top10France.length - 1}
-                      compact
-                      onPress={() => navigateTo(buildPlayerDeepLink(player.id))}
+                  {top5France.map((entry, idx) => (
+                    <FideTableRow
+                      key={`top-fra-${entry.id}-${entry.rang}`}
+                      entry={entry}
+                      isLast={idx === top5France.length - 1}
+                      showBirthYear={false}
+                      onPress={() => navigateTo(buildPlayerDeepLink(entry.id))}
                     />
                   ))}
-                </Card>
-              )}
+                </View>
+              </View>
+            ) : null}
+          </View>
+        )}
+
+        {/* TAB 2: CLASSEMENT FIDE */}
+        {activeTab === 'fide' && (
+          <View>
+            <SecHead
+              title={`Classement FIDE${
+                fideQuery.data?.periode ? ` · ${fideQuery.data.periode}` : ''
+              }`}
+              first
+            />
+
+            <GoldSegBar
+              options={FIDE_GROUP_OPTIONS}
+              activeKey={fideGroup}
+              onChange={handleSelectFideGroup}
+              stretch
+            />
+
+            <GoldSegBar
+              options={fideCadenceOptions}
+              activeKey={effectiveTimeControl}
+              onChange={setFideTimeControl}
+              stretch
+            />
+
+            {/* Search input */}
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                borderRadius: 10,
+                borderWidth: 1,
+                borderColor: '#263248',
+                backgroundColor: '#151C28',
+                paddingHorizontal: 12,
+                paddingVertical: 9,
+                marginBottom: 10,
+              }}
+            >
+              <Search
+                size={15}
+                color={COLORS.textMuted}
+                style={{ marginRight: 8 }}
+              />
+              <TextInput
+                value={fideSearch}
+                onChangeText={setFideSearch}
+                placeholder="Filtrer un joueur ou une fédération (ex. FRA, Carlsen)…"
+                placeholderTextColor={COLORS.textMuted}
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="search"
+                style={{
+                  flex: 1,
+                  fontSize: 13.5,
+                  color: COLORS.text,
+                  padding: 0,
+                }}
+              />
+              {fideSearch.length > 0 ? (
+                <TouchableOpacity
+                  onPress={() => setFideSearch('')}
+                  activeOpacity={0.78}
+                  hitSlop={8}
+                  style={{
+                    marginLeft: 8,
+                    borderRadius: RADIUS.pill,
+                    backgroundColor: '#202B3D',
+                    padding: 4,
+                  }}
+                  accessibilityLabel="Effacer la recherche"
+                >
+                  <X size={13} color={COLORS.textSecondary} />
+                </TouchableOpacity>
+              ) : null}
             </View>
+
+            {fideQuery.isLoading ? (
+              <View style={{ alignItems: 'center', paddingVertical: 48 }}>
+                <ActivityIndicator size="large" color={ACCENT} />
+                <Text
+                  style={{
+                    marginTop: 12,
+                    fontSize: 12.5,
+                    color: COLORS.textMuted,
+                  }}
+                >
+                  Chargement du classement FIDE…
+                </Text>
+              </View>
+            ) : !fideQuery.data ? (
+              <EmptyState
+                title="Classement FIDE indisponible"
+                description="Classement FIDE non encore collecté."
+              />
+            ) : fideEntries.length === 0 ? (
+              <EmptyState
+                title="Aucun joueur trouvé"
+                description="Aucun joueur ne correspond à cette recherche."
+              />
+            ) : (
+              <View
+                style={{
+                  backgroundColor: '#151C28',
+                  borderWidth: 1,
+                  borderColor: '#263248',
+                  borderRadius: 14,
+                  overflow: 'hidden',
+                }}
+              >
+                {/* 4-column Table Header: # | Joueur | Elo | Né */}
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    paddingHorizontal: 10,
+                    paddingVertical: 9,
+                    borderBottomWidth: 1,
+                    borderBottomColor: '#263248',
+                  }}
+                >
+                  <Text
+                    style={{
+                      width: 34,
+                      fontSize: 11,
+                      fontWeight: '700',
+                      textTransform: 'uppercase',
+                      letterSpacing: 0.4,
+                      color: COLORS.textMuted,
+                    }}
+                  >
+                    #
+                  </Text>
+                  <Text
+                    style={{
+                      flex: 1,
+                      fontSize: 11,
+                      fontWeight: '700',
+                      textTransform: 'uppercase',
+                      letterSpacing: 0.4,
+                      color: COLORS.textMuted,
+                    }}
+                  >
+                    Joueur
+                  </Text>
+                  <Text
+                    style={{
+                      width: 52,
+                      textAlign: 'right',
+                      fontSize: 11,
+                      fontWeight: '700',
+                      textTransform: 'uppercase',
+                      letterSpacing: 0.4,
+                      color: COLORS.textMuted,
+                    }}
+                  >
+                    Elo
+                  </Text>
+                  <Text
+                    style={{
+                      width: 46,
+                      textAlign: 'right',
+                      fontSize: 11,
+                      fontWeight: '700',
+                      textTransform: 'uppercase',
+                      letterSpacing: 0.4,
+                      color: COLORS.textMuted,
+                    }}
+                  >
+                    Né
+                  </Text>
+                </View>
+
+                {fideEntries.map((entry, idx) => (
+                  <FideTableRow
+                    key={`${fideGroup}-${effectiveTimeControl}-${entry.id}-${entry.rang}`}
+                    entry={entry}
+                    isLast={idx === fideEntries.length - 1}
+                    showBirthYear={true}
+                    onPress={() => navigateTo(buildPlayerDeepLink(entry.id))}
+                  />
+                ))}
+              </View>
+            )}
           </View>
         )}
       </ScrollView>

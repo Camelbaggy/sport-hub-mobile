@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
@@ -104,15 +104,15 @@ export default function AuthCallbackScreen() {
           >
             {errorMsg}
           </Text>
-          <Pressable
+          <TouchableOpacity
+            activeOpacity={0.78}
             onPress={() => router.replace('/(auth)/login')}
-            style={({ pressed }) => ({
+            style={{
               backgroundColor: COLORS.primary,
               paddingHorizontal: 18,
               paddingVertical: 10,
               borderRadius: RADIUS.md,
-              opacity: pressed ? 0.85 : 1,
-            })}
+            }}
           >
             <Text
               style={{
@@ -123,7 +123,7 @@ export default function AuthCallbackScreen() {
             >
               Retour à la connexion
             </Text>
-          </Pressable>
+          </TouchableOpacity>
         </Card>
       ) : (
         <View style={{ alignItems: 'center' }}>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 
 import { PortalIcon } from './PortalIcon';
 import { COLORS, RADIUS } from './theme';
@@ -72,21 +72,21 @@ export function EmptyState({
         {description}
       </Text>
       {actionLabel && onAction ? (
-        <Pressable
+        <TouchableOpacity
+          activeOpacity={0.78}
           onPress={onAction}
-          style={({ pressed }) => ({
+          style={{
             marginTop: 14,
             backgroundColor: COLORS.primary,
             paddingHorizontal: 16,
             paddingVertical: 9,
             borderRadius: RADIUS.md,
-            opacity: pressed ? 0.85 : 1,
-          })}
+          }}
         >
           <Text style={{ fontSize: 13, fontWeight: '700', color: COLORS.onBright }}>
             {actionLabel}
           </Text>
-        </Pressable>
+        </TouchableOpacity>
       ) : null}
     </View>
   );

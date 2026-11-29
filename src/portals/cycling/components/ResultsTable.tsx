@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, Text, View, type ViewStyle } from 'react-native';
+import { Text, TouchableOpacity, View, type ViewStyle } from 'react-native';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
 
 import { COLORS, RADIUS, TABULAR_NUMS } from '@/ui';
@@ -282,17 +282,16 @@ export function ResultsTable({
         })}
 
         {hasMoreTeams && (
-          <Pressable
+          <TouchableOpacity
+            activeOpacity={0.78}
             onPress={() => setShowAll(true)}
-            style={({ pressed }) => ({
+            style={{
               borderTopWidth: 1,
               borderTopColor: COLORS.border,
-              backgroundColor: pressed
-                ? COLORS.surfaceHover
-                : COLORS.surfaceInset,
+              backgroundColor: COLORS.surfaceInset,
               paddingVertical: 11,
               alignItems: 'center',
-            })}
+            }}
             accessibilityRole="button"
           >
             <Text
@@ -303,7 +302,7 @@ export function ResultsTable({
             >
               Voir tout ({allTeams.length})
             </Text>
-          </Pressable>
+          </TouchableOpacity>
         )}
       </View>
     );
@@ -520,18 +519,16 @@ export function ResultsTable({
 
           if (onPressRider) {
             return (
-              <Pressable
+              <TouchableOpacity
+                activeOpacity={0.78}
                 key={`${row.rider_id}-${row.rank ?? index}`}
                 onPress={() => onPressRider(row.rider_id)}
-                style={({ pressed }) => [
-                  rowStyle,
-                  pressed ? { backgroundColor: COLORS.surfaceHover } : undefined,
-                ]}
+                style={rowStyle}
                 accessibilityRole="button"
                 accessibilityLabel={`${formatRank(row.rank)} ${riderName}`}
               >
                 {rowContent}
-              </Pressable>
+              </TouchableOpacity>
             );
           }
 
@@ -547,17 +544,16 @@ export function ResultsTable({
 
         {/* Expand All Button */}
         {hasMoreRows && (
-          <Pressable
+          <TouchableOpacity
+            activeOpacity={0.78}
             onPress={() => setShowAll(true)}
-            style={({ pressed }) => ({
+            style={{
               borderTopWidth: 1,
               borderTopColor: COLORS.border,
-              backgroundColor: pressed
-                ? COLORS.surfaceHover
-                : COLORS.surfaceInset,
+              backgroundColor: COLORS.surfaceInset,
               paddingVertical: 11,
               alignItems: 'center',
-            })}
+            }}
             accessibilityRole="button"
           >
             <Text
@@ -568,7 +564,7 @@ export function ResultsTable({
             >
               Voir tout ({rankedRows.length})
             </Text>
-          </Pressable>
+          </TouchableOpacity>
         )}
       </View>
 
@@ -583,16 +579,17 @@ export function ResultsTable({
             overflow: 'hidden',
           }}
         >
-          <Pressable
+          <TouchableOpacity
+            activeOpacity={0.78}
             onPress={() => setShowNonFinishers((prev) => !prev)}
-            style={({ pressed }) => ({
+            style={{
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'space-between',
               paddingHorizontal: 12,
               paddingVertical: 10,
-              backgroundColor: pressed ? COLORS.surfaceHover : 'transparent',
-            })}
+              backgroundColor: 'transparent',
+            }}
             accessibilityRole="button"
           >
             <Text
@@ -608,7 +605,7 @@ export function ResultsTable({
             ) : (
               <ChevronDown size={16} color={COLORS.textMuted} />
             )}
-          </Pressable>
+          </TouchableOpacity>
 
           {showNonFinishers && (
             <View
@@ -752,19 +749,15 @@ export function ResultsTable({
 
                 if (onPressRider) {
                   return (
-                    <Pressable
+                    <TouchableOpacity
+                      activeOpacity={0.78}
                       key={`dnf-${row.rider_id}-${index}`}
                       onPress={() => onPressRider(row.rider_id)}
-                      style={({ pressed }) => [
-                        dnfStyle,
-                        pressed
-                          ? { backgroundColor: COLORS.surfaceHover }
-                          : undefined,
-                      ]}
+                      style={dnfStyle}
                       accessibilityRole="button"
                     >
                       {inner}
-                    </Pressable>
+                    </TouchableOpacity>
                   );
                 }
 
