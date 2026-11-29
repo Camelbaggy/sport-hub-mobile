@@ -198,8 +198,8 @@ function computePitchLayout(
       const k = row.length;
       row.forEach((p, i) => {
         const displayName = pickShortDisplayName(p, k, pitchWidth);
-        const prefix = (p.captain ? '© ' : '') + (p.potm ? '⭐ ' : '');
-        const labelW = Math.min(84, Math.max(38, estimateLabelWidth(prefix + displayName)));
+        const prefix = (p.captain ? '© ' : '') + (p.potm ? '★ ' : '');
+        const labelW = Math.min(104, Math.max(46, estimateLabelWidth(prefix + displayName) + 12));
         const hasRating = p.rating != null && !spoilerHidden;
         const minDotW = hasRating ? 54 : 36;
         const nodeW = Math.max(minDotW, labelW);
@@ -586,7 +586,6 @@ export const FootballPitch: React.FC<FootballPitchProps> = ({
           const showRating = p.rating != null && !spoilerHidden;
           const ratingStyle =
             showRating && p.rating != null ? getRatingColors(p.rating) : null;
-          const labelText = `${p.captain ? '© ' : ''}${p.potm ? '⭐ ' : ''}${node.displayName}`;
 
           return (
             <TouchableOpacity
@@ -644,9 +643,15 @@ export const FootballPitch: React.FC<FootballPitchProps> = ({
                 ) : null}
               </View>
 
-              <View style={styles.namePill}>
-                <Text style={styles.nameText} numberOfLines={1}>
-                  {labelText}
+              <View style={[styles.namePill, { maxWidth: 104, flexDirection: 'row', alignItems: 'center' }]}>
+                {p.captain ? (
+                  <Text style={styles.nameText}>© </Text>
+                ) : null}
+                {p.potm ? (
+                  <Text style={[styles.nameText, { color: '#FACC15' }]}>★ </Text>
+                ) : null}
+                <Text style={[styles.nameText, { flexShrink: 1 }]} numberOfLines={1} ellipsizeMode="tail">
+                  {node.displayName}
                 </Text>
               </View>
 

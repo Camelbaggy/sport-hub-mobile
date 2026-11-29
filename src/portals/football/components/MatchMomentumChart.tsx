@@ -258,10 +258,10 @@ export function MatchMomentumChart({
         onResponderMove={handleTouch}
       >
         <Svg
-          width="100%"
-          height={155}
+          width={chartWidth > 0 ? chartWidth : '100%'}
+          height={chartWidth > 0 ? Math.round((chartWidth * MO.VIEW_H) / MO.VIEW_W) : 172}
           viewBox={`0 0 ${MO.VIEW_W} ${MO.VIEW_H}`}
-          preserveAspectRatio="none"
+          preserveAspectRatio="xMidYMid meet"
         >
           <Defs>
             <ClipPath id={clipHomeId}>
